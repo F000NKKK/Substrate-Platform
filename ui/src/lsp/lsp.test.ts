@@ -42,11 +42,11 @@ function fakeHost(answers: Record<string, unknown> = {}) {
   return { host, calls, notify: (n: LspNotification) => listener?.(n) };
 }
 
-function editor(host: LspHost, doc: string) {
+function editor(host: LspHost, doc: string, shiftClick = false) {
   const session = lspSession(host, "/w", "rust");
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  return new EditorView({ state: EditorState.create({ doc, extensions: lspExtension(session, "/w/src/main.rs") }), parent });
+  return new EditorView({ state: EditorState.create({ doc, extensions: lspExtension(session, "/w/src/main.rs", { shiftClick }) }), parent });
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -140,6 +140,24 @@ describe("languageFor", () => {
   });
 });
 
+it("waits for an in-flight start before stopping and reopening the same workspace", async () => {
+  const { host } = fakeHost();
+  let resolve!: (value: unknown) => void;
+  vi.mocked(host.start).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  const first = lspSession(host, "/w", "rust");
+  const started = first.start();
+  await settle();
+  const stopped = first.stop();
+  const reopened = lspSession(host, "/w", "rust").start();
+  expect(host.stop).not.toHaveBeenCalled();
+  expect(host.start).toHaveBeenCalledTimes(1);
+  resolve({});
+  await Promise.all([started, stopped, reopened]);
+  expect(host.stop).toHaveBeenCalledTimes(1);
+  expect(host.start).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(host.stop).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(host.start).mock.invocationCallOrder[1]);
+});
+
 describe("lspExtension", () => {
   it("opens the document, sends changes after a pause, closes with the editor", async () => {
     vi.useFakeTimers();
@@ -169,6 +187,30 @@ describe("lspExtension", () => {
     });
     expect(getDiagnostics().map((d) => [d.file, d.line, d.column, d.message, d.origin])).toEqual([["/w/src/main.rs", 1, 4, "unused", "live"]]);
     view.destroy();
+  });
+
+  it("jumps with Shift+click on a word when enabled", async () => {
+    const { host, calls } = fakeHost({
+      "textDocument/definition": { uri: "file:///w/src/lib.rs", range: { start: { line: 2, character: 4 }, end: { line: 2, character: 8 } } },
+    });
+    const view = editor(host, "fn main() { helper(); }    ", true);
+    const at = vi.spyOn(view, "posAtCoords");
+    const opened: FileOpenRequest[] = [];
+    const stop = onOpenFileRequest((request) => opened.push(request));
+    try {
+      const click = () => {
+        const event = new MouseEvent("mousedown", { shiftKey: true, button: 0, bubbles: true, cancelable: true });
+        view.contentDOM.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      at.mockReturnValue(14);
+      expect(click()).toBe(true);
+      await vi.waitFor(() => expect(opened).toEqual([{ path: "/w/src/lib.rs", line: 3, column: 5 }]));
+      expect(calls).toContain("request textDocument/definition");
+    } finally {
+      stop();
+      view.destroy();
+    }
   });
 
   it("opens a definition on F12", async () => {

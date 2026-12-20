@@ -13,6 +13,7 @@ import {
   type LspLocation,
   type LspLocationLink,
 } from "./convert";
+import { hoverDocumentation } from "./hoverDocumentation";
 import type { LspSession } from "./lspSession";
 import { uriFromPath } from "./uri";
 import "./lsp.css";
@@ -73,20 +74,25 @@ function at(view: EditorView, path: string, pos: number) {
  * the file open bus. Diagnostics reach the editor through the Error List's
  * store, like a build's.
  */
-export function lspExtension(session: LspSession, path: string): Extension {
+export function lspExtension(
+  session: LspSession, path: string, { shiftClick = false }: { shiftClick?: boolean } = {},
+): Extension {
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve();
 
   async function complete(context: CompletionContext): Promise<CompletionResult | null> {
     const view = context.view;
     if (!view) return null;
+    const doc = context.state.doc;
     const word = context.matchBefore(/[\w$]*/);
-    if (!context.explicit && (!word || word.from === word.to)) return null;
+    const afterMemberOperator = /(?:\.|::)$/.test(doc.sliceString(Math.max(0, context.pos - 2), context.pos));
+    if (!context.explicit && (!word || word.from === word.to) && !afterMemberOperator) return null;
     await ready(view);
+    if (context.aborted || view.state.doc !== doc) return null;
     try {
       const result = await session.request<LspCompletionResult>("textDocument/completion", at(view, path, context.pos));
-      if (context.aborted) return null;
-      const { from, options } = toCompletions(view.state.doc, result, word?.from ?? context.pos);
+      if (context.aborted || view.state.doc !== doc) return null;
+      const { from, options } = toCompletions(doc, result, word?.from ?? context.pos);
       return options.length ? { from, options, validFor: /^[\w$]*$/ } : null;
     } catch {
       return null;
@@ -94,38 +100,36 @@ export function lspExtension(session: LspSession, path: string): Extension {
   }
 
   const hover = hoverTooltip(async (view, pos) => {
+    const doc = view.state.doc;
     await ready(view);
+    if (view.state.doc !== doc) return null;
     let result: LspHover | null;
     try {
       result = await session.request<LspHover | null>("textDocument/hover", at(view, path, pos));
     } catch {
       return null;
     }
-    const text = result ? markupText(result.contents).trim() : "";
-    if (!text) return null;
+    if (!result || view.state.doc !== doc || !markupText(result.contents).trim()) return null;
     const range = result?.range;
     return {
       pos: range ? toOffset(view.state.doc, range.start) : pos,
       end: range ? toOffset(view.state.doc, range.end) : pos,
       above: true,
-      create: () => {
-        const dom = document.createElement("div");
-        dom.className = "sp-lsp-hover";
-        dom.textContent = text;
-        return { dom };
-      },
+      create: () => ({ dom: hoverDocumentation(result.contents) }),
     };
   });
 
   async function goToDefinition(view: EditorView, pos: number): Promise<void> {
+    const doc = view.state.doc;
     await ready(view);
+    if (view.state.doc !== doc) return;
     try {
       const result = await session.request<LspLocation | LspLocation[] | LspLocationLink[] | null>(
         "textDocument/definition",
         at(view, path, pos)
       );
       const request = toOpenRequest(result);
-      if (request) openFile(request);
+      if (request && view.state.doc === doc && view.dom.isConnected) openFile(request);
     } catch {
       // Nothing to go to.
     }
@@ -146,9 +150,10 @@ export function lspExtension(session: LspSession, path: string): Extension {
     ]),
     EditorView.domEventHandlers({
       mousedown: (event, view) => {
-        if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return false;
+        const shift = shiftClick && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+        if (!(event.ctrlKey || event.metaKey || shift) || event.button !== 0) return false;
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (pos === null) return false;
+        if (pos === null || (shift && view.state.wordAt(pos) === null)) return false;
         event.preventDefault();
         void goToDefinition(view, pos);
         return true;

@@ -1,11 +1,20 @@
-/* A language server's hover: its text as written (Markdown unrendered), wrapped. */
+/* Language-server documentation and fenced signature blocks. */
 .sp-lsp-hover {
   max-width: 72ch;
   max-height: 24em;
   overflow: auto;
   padding: var(--sp-space-xs) var(--sp-space-sm);
-  white-space: pre-wrap;
-  font-family: var(--sp-font-mono);
   font-size: var(--sp-font-size-sm);
   color: var(--sp-text);
+}
+
+
+.sp-lsp-hover :is(p, pre, ul, ol, blockquote) {
+  margin: 0 0 var(--sp-space-xs);
+}
+
+.sp-lsp-hover pre,
+.sp-lsp-hover-plaintext {
+  white-space: pre-wrap;
+  font-family: var(--sp-font-mono);
 }

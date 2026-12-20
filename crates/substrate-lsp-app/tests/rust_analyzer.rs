@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use substrate_lsp_app::Client;
-use substrate_lsp_domain::{ServerDefinition, uri};
+use substrate_lsp_domain::{LspError, ServerDefinition, uri};
 use substrate_run_app::LogSink;
 use substrate_run_process::SystemLauncher;
 
 #[test]
 #[ignore = "needs rust-analyzer"]
-fn rust_analyzer_answers_a_hover() {
+fn rust_analyzer_serves_docs_definition_and_completion() {
     let dir = std::env::temp_dir().join(format!("substrate-lsp-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(
@@ -25,31 +25,80 @@ fn rust_analyzer_answers_a_hover() {
 
     let server = ServerDefinition::new("rust-analyzer");
     let client = Client::start(&SystemLauncher, &server, &dir, LogSink::new(), |_| {}).unwrap();
-    let capabilities = client.initialize(&dir, None).unwrap();
+    let capabilities = client
+        .initialize(
+            &dir,
+            Some(json!({
+                "checkOnSave": false,
+                "cargo": { "buildScripts": { "enable": false } },
+                "procMacro": { "enable": false }
+            })),
+        )
+        .unwrap();
     assert!(capabilities.get("hoverProvider").is_some());
     client.did_open(&main, "rust", 1, text).unwrap();
-    // The first hover can come back empty while the workspace loads.
-    let mut hover = Value::Null;
-    for _ in 0..60 {
-        hover = client
-            .request(
-                "textDocument/hover",
-                json!({
-                    "textDocument": { "uri": uri::from_path(&main) },
-                    "position": { "line": 2, "character": 13 },
-                }),
-            )
-            .unwrap();
-        if !hover.is_null() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
+    let at = |line: u32, character: u32| {
+        json!({
+            "textDocument": { "uri": uri::from_path(&main) },
+            "position": { "line": line, "character": character },
+        })
+    };
+    verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
+
+    let incomplete = text.replace("answer();", "ans");
+    client.did_change(&main, 2, &incomplete).unwrap();
+    eventually(&client, "textDocument/completion", &at(2, 15), |result| {
+        result
+            .as_array()
+            .or_else(|| result["items"].as_array())
+            .is_some_and(|items| {
+                items.iter().any(|item| {
+                    item["label"] == "answer"
+                        && item["documentation"]["value"] == "The answer."
+                        && item["textEdit"]["range"]["start"]["character"] == 12
+                })
+            })
+    })
+    .unwrap();
     client.shutdown();
     std::fs::remove_dir_all(&dir).ok();
-    assert!(
-        hover["contents"]["value"]
+}
+
+fn verify_navigation(client: &Client, position: &Value, source: &str) {
+    eventually(client, "textDocument/hover", position, |result| {
+        result["contents"]["value"]
             .as_str()
-            .is_some_and(|v| v.contains("The answer."))
-    );
+            .is_some_and(|text| text.contains("The answer.") && text.contains("fn answer"))
+    })
+    .expect("rust-analyzer should resolve the fixture");
+    eventually(client, "textDocument/definition", position, |result| {
+        !result.is_null() && result.to_string().contains(source)
+    })
+    .expect("rust-analyzer should resolve the fixture");
+}
+
+/// Starting the workspace and applying changes can return an empty answer or
+/// `ContentModified` before the language server has indexed the current version.
+fn eventually(
+    client: &Client,
+    method: &str,
+    params: &Value,
+    good: impl Fn(&Value) -> bool,
+) -> Result<Value, String> {
+    let mut last = Value::Null;
+    for _ in 0..60 {
+        match client.request(method, params.clone()) {
+            Ok(value) if good(&value) => return Ok(value),
+            Ok(value) => last = value,
+            Err(LspError::Rejected { reason, .. })
+                if reason.eq_ignore_ascii_case("content modified") => {}
+            Err(other) => return Err(format!("{method}: {other}")),
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let last = last.to_string();
+    let preview: String = last.chars().take(500).collect();
+    Err(format!(
+        "{method} did not return the expected result: {preview}"
+    ))
 }

@@ -18,6 +18,7 @@ function diagnosticsKey(root: string, language: string, path: string): string {
  */
 export class LspSession {
   private started?: Promise<unknown>;
+  private closing?: Promise<void>;
 
   constructor(
     readonly host: LspHost,
@@ -27,9 +28,14 @@ export class LspSession {
 
   /** Starts the server once: its capabilities. A failed start is reported and retried on the next use. */
   start(): Promise<unknown> {
+    if (this.closing) return Promise.reject(new Error("Language server session closed"));
     if (!this.started) {
       watchDiagnostics(this.host);
-      this.started = this.host.start(this.root, this.language).catch((err) => {
+      const key = sessionKey(this.host, this.root, this.language);
+      this.started = Promise.resolve(closingSessions.get(key)).catch(() => {}).then(() => {
+        if (this.closing) return;
+        return this.host.start(this.root, this.language);
+      }).catch((err) => {
         this.started = undefined;
         reportError(errorText(err));
         throw err;
@@ -40,11 +46,13 @@ export class LspSession {
 
   async request<T>(method: string, params: unknown): Promise<T> {
     await this.start();
+    if (this.closing) throw new Error("Language server session closed");
     return this.host.request<T>(this.root, this.language, method, params);
   }
 
   async didOpen(path: string, version: number, text: string): Promise<void> {
     await this.start();
+    if (this.closing) return;
     await this.host.didOpen(this.root, this.language, path, version, text);
   }
 
@@ -61,17 +69,27 @@ export class LspSession {
   }
 
   /** Stops the server and drops its diagnostics. */
-  async stop(): Promise<void> {
-    sessions.delete(sessionKey(this.host, this.root, this.language));
-    this.started = undefined;
+  stop(): Promise<void> {
+    if (this.closing) return this.closing;
+    const key = sessionKey(this.host, this.root, this.language);
+    sessions.delete(key);
+    const started = this.started;
+    const previous = closingSessions.get(key);
     clearDiagnostics((key) => key.startsWith(diagnosticsKey(this.root, this.language, "")));
-    await this.host.stop(this.root, this.language);
+    const task = Promise.resolve(previous).catch(() => {})
+      .then(() => started).catch(() => {})
+      .then(() => this.host.stop(this.root, this.language))
+      .finally(() => { if (closingSessions.get(key) === task) closingSessions.delete(key); });
+    this.closing = task;
+    closingSessions.set(key, task);
+    return task;
   }
 }
 
 const hostIds = new WeakMap<LspHost, number>();
 let nextHostId = 1;
 const sessions = new Map<string, LspSession>();
+const closingSessions = new Map<string, Promise<void>>();
 
 function sessionKey(host: LspHost, root: string, language: string): string {
   if (!hostIds.has(host)) hostIds.set(host, nextHostId++);
@@ -89,9 +107,10 @@ export function lspSession(host: LspHost, root: string, language: string): LspSe
   return session;
 }
 
-/** Stops every server — the workspace closed. */
-export async function stopLspSessions(): Promise<void> {
-  await Promise.all([...sessions.values()].map((s) => s.stop().catch(() => {})));
+/** Stop the closing workspace's servers, or every server when no root is supplied. */
+export async function stopLspSessions(root?: string): Promise<void> {
+  const closing = [...sessions.values()].filter((session) => root === undefined || session.root === root);
+  await Promise.all(closing.map((session) => session.stop().catch(() => {})));
 }
 
 const watched = new WeakMap<LspHost, Promise<UnlistenFn>>();
