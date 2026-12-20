@@ -100,8 +100,12 @@ fn watch(child: &mut Child, output: &Output, control: &ToolControl<'_>) -> io::R
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::io;
+
     use substrate_installer_app::control::CancelToken;
+    use substrate_installer_app::ports::tools::ToolControl;
+
+    use super::start;
 
     #[test]
     fn retries_only_busy_executables() -> io::Result<()> {
