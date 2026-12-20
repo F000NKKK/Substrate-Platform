@@ -53,6 +53,7 @@ export interface LspCompletionItem {
   detail?: string;
   documentation?: LspMarkup;
   filterText?: string;
+  sortText?: string;
   insertText?: string;
   insertTextFormat?: number;
   textEdit?: { newText: string; range?: LspRange; insert?: LspRange; replace?: LspRange };
@@ -180,6 +181,7 @@ export function toCompletions(doc: Text, result: LspCompletionResult, from: numb
     options.push({
       label: item.filterText ?? item.label,
       displayLabel: item.filterText ? item.label : undefined,
+      sortText: item.sortText,
       type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.detail,
       info: documentation && markupText(documentation).trim() ? () => hoverDocumentation(documentation) : undefined,

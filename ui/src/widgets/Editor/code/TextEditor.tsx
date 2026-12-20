@@ -16,6 +16,7 @@ import { resolveEditorTheme } from "./editorThemes";
 import { changeGutter } from "../gutters/changeGutter";
 import { syncDiagnostics } from "../gutters/diagnosticsLint";
 import type { Diagnostic } from "../../../infra/diagnostics";
+import { languageSymbols, showLanguageSymbols, type SymbolRange } from "../../../lsp/languageSymbols";
 import "./TextEditor.css";
 
 export interface TextEditorProps extends EditorProps {
@@ -27,6 +28,8 @@ export interface TextEditorProps extends EditorProps {
   onViewReady?: (view: EditorView) => void;
   /** Squiggles for this file's diagnostics (those with a `line`), with their quick fixes on hover. Synced in place; omit for none. */
   diagnostics?: readonly Diagnostic[];
+  /** Semantic ranges from a push-based analyzer, in the coordinates of its exact text. */
+  semanticSnapshot?: { text: string; ranges: readonly SymbolRange[] };
 }
 
 /**
@@ -60,6 +63,7 @@ export function TextEditor({
   extensions: extraExtensions,
   onViewReady,
   diagnostics,
+  semanticSnapshot,
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -170,6 +174,15 @@ export function TextEditor({
       annotations: externalContent.of(true),
     });
   }, [contentVersion, content]);
+
+  const hadSemanticSnapshot = useRef(false);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view?.state.field(languageSymbols, false)) return;
+    if (semanticSnapshot) showLanguageSymbols(view, semanticSnapshot.text, semanticSnapshot.ranges);
+    else if (hadSemanticSnapshot.current) showLanguageSymbols(view, view.state.doc.toString(), []);
+    hadSemanticSnapshot.current = semanticSnapshot !== undefined;
+  }, [semanticSnapshot, contentVersion]);
 
   // Font changes resize every line — CodeMirror only notices on its next
   // measure, so ask for one.

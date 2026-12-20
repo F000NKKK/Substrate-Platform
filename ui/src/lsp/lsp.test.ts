@@ -1,3 +1,4 @@
+import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -166,6 +167,24 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("uses the server's sort text to break ties without losing fuzzy filtering", async () => {
+    const { host } = fakeHost({ "textDocument/completion": { items: [
+      { label: "include_bytes!", sortText: "0002" },
+      { label: "print", sortText: "0000" },
+      { label: "local helper", filterText: "increment", insertText: "increment()", sortText: "0001" },
+      { label: "increment_counter" },
+    ] } });
+    const view = editor(host, "inc");
+    try {
+      view.dispatch({ selection: { anchor: 3 } });
+      view.focus();
+      expect(startCompletion(view)).toBe(true);
+      await vi.waitFor(() => expect(currentCompletions(view.state).map((item) => item.label))
+        .toEqual(["increment", "include_bytes!", "increment_counter"]));
+      expect(selectedCompletion(view.state)?.displayLabel).toBe("local helper");
+    } finally { view.destroy(); }
+  });
+
   it("uses the same symbol renderer for a server's semantic token roles", async () => {
     const { host, calls } = fakeHost({ "textDocument/semanticTokens/full": { data: [0,0,6,0,0] } });
     vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["struct"] } } });

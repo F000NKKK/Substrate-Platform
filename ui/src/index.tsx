@@ -3,6 +3,7 @@ export { LatestTask } from "./infra/LatestTask";
 export * from "./infra/theme";
 export * from "./infra/icons";
 export * from "./infra/color";
+export { fitCanvasToDisplay, containRect } from "./infra/graphics";
 export * from "./infra/hooks";
 export * from "./infra/outline";
 export * from "./infra/state";

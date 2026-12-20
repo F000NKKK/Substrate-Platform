@@ -58,12 +58,17 @@ export function showLanguageSymbols(view: EditorView, text: string, ranges: read
 }
 
 export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partial<Record<SymbolRole, string>> = {}) {
-  const variable = hslToCss(scheme.variable);
+  const dark = scheme.background.l < 55;
+  const warm = scheme.type.s > 25 && scheme.type.h >= 15 && scheme.type.h <= 80;
+  const variable = dark ? "#9cdcfe" : "#005e91";
   const type = hslToCss(scheme.type);
   const number = hslToCss(scheme.number);
   const callable = hslToCss(scheme.function);
   const colors: Record<SymbolRole, string> = {
-    type, enum: type, enum_variant: number, method: callable, property: hslToCss(scheme.foreground),
+    type,
+    enum: dark ? (warm ? "#f0a7d8" : "#cfa8f0") : (warm ? "#892861" : "#753697"),
+    enum_variant: dark ? (warm ? "#8ddbc4" : "#eebd78") : (warm ? "#156654" : "#8b4800"),
+    method: callable, property: dark ? "#ffffff" : "#24292f",
     parameter: variable, variable, constant: number, lifetime: callable, ...overrides,
   };
   return EditorView.theme(Object.fromEntries(

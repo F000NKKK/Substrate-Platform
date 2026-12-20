@@ -2,6 +2,7 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import { EditorView } from "codemirror";
 import type { Extension } from "@codemirror/state";
+import { languageSymbolTheme } from "../../../lsp/languageSymbols";
 import type { EditorColorScheme } from "../../../infra/theme";
 import { hslToCss, type HslColor } from "../../../infra/color";
 
@@ -13,7 +14,7 @@ function alpha(color: HslColor, a: number): string {
  * Builds the CodeMirror extension for a color scheme — every entry in
  * `EditorColorScheme` maps to exactly one visual role here, so a user
  * recoloring "Keyword" in Settings only ever touches keyword-tagged tokens,
- * never anything else. Rebuilt whenever the scheme changes and swapped into
+ * never unrelated roles. The same theme also styles analyzer-supplied semantic roles. Rebuilt whenever the scheme changes and swapped into
  * a live editor via a compartment, same as switching `language`.
  */
 export function resolveEditorTheme(colors: EditorColorScheme): Extension {
@@ -50,5 +51,5 @@ export function resolveEditorTheme(colors: EditorColorScheme): Extension {
     { dark: colors.background.l < 50 }
   );
 
-  return [viewTheme, syntaxHighlighting(highlightStyle)];
+  return [viewTheme, syntaxHighlighting(highlightStyle), languageSymbolTheme(colors)];
 }
