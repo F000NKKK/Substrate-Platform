@@ -4,6 +4,7 @@
 import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
 import type { EditorState, Text } from "@codemirror/state";
 import { completionDocumentation } from "./completionDocumentation";
+import type { SymbolRole } from "./languageSymbols";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
 import type { FileOpenRequest } from "../documents/fileOpenBus";
 import { pathFromUri } from "./uri";
@@ -163,20 +164,28 @@ function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits
   return changes;
 }
 
+const COMPLETION_SYMBOL_ROLES: Readonly<Partial<Record<number, SymbolRole>>> = {
+  2: "method", 3: "method", 5: "property", 6: "variable", 7: "type",
+  8: "type", 10: "property", 13: "enum", 20: "enum_variant", 21: "constant",
+  22: "type", 25: "type",
+};
+
 type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
 
 /** A resolve reply may enrich the information pane, never modify the original edit. */
 function completionInfo(item: LspCompletionItem, resolve?: ResolveCompletion, editor?: () => EditorState): Completion["info"] {
+  const kind = item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
+  const symbol = kind ? { spelling: item.label, kind } : undefined;
   const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
   const documentation = markupText(item.documentation).trim() ? item.documentation : undefined;
   if (documentation || !resolve) {
-    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation, editor?.()) : undefined;
+    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation, editor?.(), symbol) : undefined;
   }
   let resolved: Promise<LspCompletionItem | null> | undefined;
   return async () => {
     const reply = await (resolved ??= resolve(item).catch(() => null));
     const docs = markupText(reply?.documentation).trim() ? reply?.documentation : undefined;
-    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs, editor?.());
+    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs, editor?.(), symbol);
   };
 }
 

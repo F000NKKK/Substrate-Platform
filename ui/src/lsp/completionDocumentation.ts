@@ -2,10 +2,11 @@ import type { EditorState } from "@codemirror/state";
 import { documentationCode } from "./documentationCode";
 import type { LspMarkup } from "./convert";
 import { hoverDocumentation } from "./hoverDocumentation";
+import { colorDocumentationSymbol, type DocumentationSymbol } from "./documentationSymbol";
 
 /** A declaration and its documentation belong beside the selected result, not in every row. */
 export function completionDocumentation(
-  title: string, declaration: string | undefined, documentation: LspMarkup | undefined, state?: EditorState,
+  title: string, declaration: string | undefined, documentation: LspMarkup | undefined, state?: EditorState, symbol?: DocumentationSymbol,
 ): HTMLElement | null {
   if (!declaration && !documentation) return null;
   const panel = document.createElement("div");
@@ -16,8 +17,9 @@ export function completionDocumentation(
   if (declaration && declaration !== title) {
     const pre = panel.appendChild(document.createElement("pre"));
     pre.className = "sp-completion-declaration";
-    pre.appendChild(documentationCode(declaration, state));
+    const code = pre.appendChild(documentationCode(declaration, state));
+    colorDocumentationSymbol(code, symbol);
   }
-  if (documentation) panel.appendChild(hoverDocumentation(documentation, state));
+  if (documentation) panel.appendChild(hoverDocumentation(documentation, state, declaration && declaration !== title ? undefined : symbol));
   return panel;
 }

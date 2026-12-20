@@ -1,4 +1,4 @@
-import { StateEffect, StateField } from "@codemirror/state";
+import { StateEffect, StateField, type EditorState } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import { hslToCss } from "../infra/color";
 import type { EditorColorScheme } from "../infra/theme";
@@ -38,7 +38,15 @@ export const languageSymbols = StateField.define<Symbols>({
   provide: (field) => EditorView.decorations.from(field, ({ marks }) => marks),
 });
 
-function kindClass(role: SymbolRole): string {
+/** The single symbol the current analyzer actually resolved at a source position. */
+export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole } | undefined {
+  const ranges = state.field(languageSymbols, false)?.ranges;
+  const hit = ranges?.find(({ from, to }) => from <= position && position < to);
+  if (!hit) return undefined;
+  return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind };
+}
+
+export function kindClass(role: SymbolRole): string {
   return "cm-language-symbol-" + role;
 }
 

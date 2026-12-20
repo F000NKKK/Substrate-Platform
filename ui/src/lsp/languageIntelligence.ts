@@ -5,7 +5,7 @@ import { openFile, type FileOpenRequest } from "../documents/fileOpenBus";
 import { positionCompletionPane } from "./completionPlacement";
 import { hoverDocumentation } from "./hoverDocumentation";
 import type { LspMarkup } from "./convert";
-import { languageSymbols, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
+import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
 import "./lsp.css";
 
@@ -138,7 +138,8 @@ function sharedLanguageIntelligence(): Extension {
   }
   const hover = hoverTooltip(async (view, pos, side) => {
     const doc = view.state.doc;
-    let hit = symbolHoverAt(view, side < 0 && pos > 0 ? pos - 1 : pos);
+    const at = side < 0 && pos > 0 ? pos - 1 : pos;
+    let hit = symbolHoverAt(view, at);
     const registrations = view.state.facet(registry);
     if (!hit) {
       const input = request(view, pos);
@@ -152,7 +153,7 @@ function sharedLanguageIntelligence(): Extension {
     return {
       pos: hit.from, end: hit.to, above: true,
       create: () => {
-        const dom = hoverDocumentation(hit.contents, view.state);
+        const dom = hoverDocumentation(hit.contents, view.state, resolvedSymbolAt(view.state, at));
         if (hit.location) {
           const location = dom.appendChild(document.createElement("small"));
           location.className = "cm-language-hover-location";

@@ -3,6 +3,7 @@ import markdownIt from "markdown-it";
 import type { LspMarkup } from "./convert";
 import { documentationCode, fencedDocumentationCode, inlineDocumentationCode } from "./documentationCode";
 import { documentationLink } from "./documentationLinks";
+import { colorDocumentationSymbol, type DocumentationSymbol } from "./documentationSymbol";
 
 const markdown = markdownIt({ html: false });
 const safeTags = new Set("p strong em s pre code ul ol li blockquote h1 h2 h3 h4 h5 h6 hr br table thead tbody tr th td".split(" "));
@@ -59,8 +60,21 @@ function arrangeSections(section: HTMLElement) {
   }
 }
 
+/** Servers can place a namespace block before the declaration. Stop at prose. */
+function leadingDeclaration(panel: HTMLElement): HTMLElement | undefined {
+  let declaration: HTMLElement | undefined;
+  for (const section of panel.children) {
+    for (const part of section.children) {
+      const code = part.firstElementChild;
+      if (part.localName !== "pre" || !(code instanceof HTMLElement) || code.localName !== "code") return declaration;
+      declaration = code;
+    }
+  }
+  return declaration;
+}
+
 /** Workspace documentation has no HTML execution, implicit navigation, or remote resources. */
-export function hoverDocumentation(contents: LspMarkup | LspMarkup[], state?: EditorState): HTMLElement {
+export function hoverDocumentation(contents: LspMarkup | LspMarkup[], state?: EditorState, symbol?: DocumentationSymbol): HTMLElement {
   const panel = document.createElement("div");
   panel.className = "sp-lsp-hover";
   // Interactive documentation should not dismiss the parent completion
@@ -82,5 +96,7 @@ export function hoverDocumentation(contents: LspMarkup | LspMarkup[], state?: Ed
       section.textContent = part.value;
     }
   }
+  const declaration = leadingDeclaration(panel);
+  if (declaration) colorDocumentationSymbol(declaration, symbol);
   return panel;
 }

@@ -109,3 +109,20 @@ it("accepts only fence aliases registered by the current language adapter", () =
   expect(ours.querySelector(".current-keyword")?.textContent).toBe("fn");
   expect(other.querySelector(".current-keyword")).toBeNull();
 });
+
+
+it("mirrors the resolved declaration symbol without coloring unrelated examples or duplicates", () => {
+  const state = EditorState.create({ extensions: [rust()] });
+  const doc = hoverDocumentation({
+    kind: "markdown",
+    value: "```rust\nexample::path\n```\n\n```rust\nfn read(value: i32) -> i32\n```\n\nUses `read`.\n\n```rust\nread(1);\n```",
+  }, state, { spelling: "read", kind: "method" });
+  expect(doc.querySelectorAll(".cm-language-symbol-method")).toHaveLength(1);
+  expect(doc.querySelector(".cm-language-symbol-method")?.textContent).toBe("read");
+  expect(doc.querySelector(".cm-language-symbol-method")?.closest("code")?.textContent).toBe("fn read(value: i32) -> i32\n");
+  const duplicate = hoverDocumentation(
+    { language: "rust", value: "fn read(read: i32) -> i32" },
+    state, { spelling: "read", kind: "method" },
+  );
+  expect(duplicate.querySelector(".cm-language-symbol-method")).toBeNull();
+});
