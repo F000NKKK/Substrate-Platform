@@ -45,6 +45,27 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     };
     verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
 
+    let token_types = capabilities["semanticTokensProvider"]["legend"]["tokenTypes"]
+        .as_array()
+        .expect("rust-analyzer's semantic token legend");
+    let function = token_types
+        .iter()
+        .position(|kind| kind == "function")
+        .unwrap() as u64;
+    eventually(
+        &client,
+        "textDocument/semanticTokens/full",
+        &json!({ "textDocument": { "uri": uri::from_path(&main) } }),
+        |result| {
+            result["data"].as_array().is_some_and(|tokens| {
+                tokens
+                    .chunks_exact(5)
+                    .any(|token| token[2] == 6 && token[3] == function)
+            })
+        },
+    )
+    .expect("rust-analyzer should classify the answer function");
+
     let incomplete = text.replace("answer();", "ans");
     client.did_change(&main, 2, &incomplete).unwrap();
     eventually(&client, "textDocument/completion", &at(2, 15), |result| {

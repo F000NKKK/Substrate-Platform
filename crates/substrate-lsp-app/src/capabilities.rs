@@ -23,6 +23,18 @@ pub(crate) fn client() -> Value {
                 },
             },
             "hover": { "contentFormat": markup },
+            "semanticTokens": {
+                "dynamicRegistration": false,
+                "requests": { "full": true },
+                "tokenTypes": [
+                    "class", "interface", "struct", "type", "typeParameter", "enum",
+                    "enumMember", "function", "method", "property", "parameter", "variable"
+                ],
+                "tokenModifiers": ["declaration", "definition", "readonly", "static", "deprecated"],
+                "formats": ["relative"],
+                "overlappingTokenSupport": false,
+                "multilineTokenSupport": false
+            },
             "signatureHelp": {
                 "signatureInformation": { "documentationFormat": markup },
             },

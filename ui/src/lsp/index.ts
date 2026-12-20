@@ -9,3 +9,9 @@ export { lspExtension, CHANGE_DEBOUNCE_MS } from "./lspExtension";
 export { uriFromPath, pathFromUri } from "./uri";
 
 export { hoverDocumentation } from "./hoverDocumentation";
+export { languageIntelligence, languageCompletionSource } from "./languageIntelligence";
+export type { LanguageIntelligenceProvider, LanguageRequest, CompletionRequest } from "./languageIntelligence";
+export { completionSymbolIcon, languageSymbolTheme, languageSymbols, showLanguageSymbols, symbolDocumentationAt } from "./languageSymbols";
+export type { SymbolRange, SymbolRole } from "./languageSymbols";
+export { utf8LanguageProvider, utf8SymbolRanges } from "./utf8Language";
+export type { ByteCompletion, ByteSemanticToken } from "./utf8Language";

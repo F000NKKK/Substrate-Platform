@@ -159,6 +159,21 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("uses the same symbol renderer for a server's semantic token roles", async () => {
+    const { host, calls } = fakeHost({ "textDocument/semanticTokens/full": { data: [0,0,6,0,0] } });
+    vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["struct"] } } });
+    const view = editor(host, "Reader");
+    try {
+      await vi.waitFor(() => {
+        expect(view.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader");
+      });
+      expect(calls).toContain("request textDocument/semanticTokens/full");
+      view.dispatch({ changes: { from: 0, to: 6, insert: "reader" } });
+      expect(view.dom.querySelector(".cm-language-symbol-type")).toBeNull();
+    } finally { view.destroy(); }
+  });
+
+
   it("opens the document, sends changes after a pause, closes with the editor", async () => {
     vi.useFakeTimers();
     const { host, calls } = fakeHost();

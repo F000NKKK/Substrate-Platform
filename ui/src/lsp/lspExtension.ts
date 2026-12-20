@@ -1,7 +1,5 @@
-import { autocompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
-import type { Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { openFile } from "../documents/fileOpenBus";
+import type { Extension, Text } from "@codemirror/state";
+import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import {
   markupText,
   toCompletions,
@@ -13,7 +11,9 @@ import {
   type LspLocation,
   type LspLocationLink,
 } from "./convert";
-import { hoverDocumentation } from "./hoverDocumentation";
+import { languageIntelligence } from "./languageIntelligence";
+import { showLanguageSymbols } from "./languageSymbols";
+import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
 import type { LspSession } from "./lspSession";
 import { uriFromPath } from "./uri";
 import "./lsp.css";
@@ -28,6 +28,7 @@ export const CHANGE_DEBOUNCE_MS = 300;
  */
 class DocumentSync {
   private version = 1;
+  private stopped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
@@ -37,7 +38,9 @@ class DocumentSync {
     private readonly path: string,
     private readonly view: EditorView
   ) {
-    this.queue = session.didOpen(path, this.version, view.state.doc.toString()).catch(() => {});
+    const doc = view.state.doc;
+    this.queue = session.didOpen(path, this.version, doc.toString()).catch(() => {});
+    void this.queue.then(() => this.refreshSymbols(doc));
   }
 
   update(update: ViewUpdate) {
@@ -52,13 +55,31 @@ class DocumentSync {
       clearTimeout(this.timer);
       this.timer = undefined;
       const version = ++this.version;
-      const text = this.view.state.doc.toString();
-      this.queue = this.queue.then(() => this.session.didChange(this.path, version, text)).catch(() => {});
+      const doc = this.view.state.doc;
+      this.queue = this.queue.then(() => this.session.didChange(this.path, version, doc.toString())).catch(() => {});
+      void this.queue.then(() => this.refreshSymbols(doc));
     }
     return this.queue;
   }
 
+  private async refreshSymbols(doc: Text) {
+    if (this.stopped || this.view.state.doc !== doc) return;
+    try {
+      const legend = semanticLegend(await this.session.start());
+      if (!legend || this.stopped || this.view.state.doc !== doc) return;
+      const result = await this.session.request<{ data: number[] } | null>("textDocument/semanticTokens/full", {
+        textDocument: { uri: uriFromPath(this.path) },
+      });
+      if (!this.stopped && this.view.state.doc === doc && Array.isArray(result?.data)) {
+        showLanguageSymbols(this.view, doc.toString(), lspSemanticRanges(doc, legend, result.data));
+      }
+    } catch {
+      // Servers without semantic tokens keep their lexical highlighting.
+    }
+  }
+
   destroy() {
+    this.stopped = true;
     void this.flush().then(() => this.session.didClose(this.path).catch(() => {}));
   }
 }
@@ -80,84 +101,37 @@ export function lspExtension(
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve();
 
-  async function complete(context: CompletionContext): Promise<CompletionResult | null> {
-    const view = context.view;
-    if (!view) return null;
-    const doc = context.state.doc;
-    const word = context.matchBefore(/[\w$]*/);
-    const afterMemberOperator = /(?:\.|::)$/.test(doc.sliceString(Math.max(0, context.pos - 2), context.pos));
-    if (!context.explicit && (!word || word.from === word.to) && !afterMemberOperator) return null;
-    await ready(view);
-    if (context.aborted || view.state.doc !== doc) return null;
-    try {
-      const result = await session.request<LspCompletionResult>("textDocument/completion", at(view, path, context.pos));
-      if (context.aborted || view.state.doc !== doc) return null;
-      const { from, options } = toCompletions(doc, result, word?.from ?? context.pos);
+  return [sync, languageIntelligence({
+    triggers: [".", "::"],
+    async complete({ view, offset, wordStart, signal }) {
+      const doc = view.state.doc;
+      await ready(view);
+      if (signal.aborted || view.state.doc !== doc) return null;
+      const result = await session.request<LspCompletionResult>("textDocument/completion", at(view, path, offset));
+      const { from, options } = toCompletions(doc, result, wordStart);
       return options.length ? { from, options, validFor: /^[\w$]*$/ } : null;
-    } catch {
-      return null;
-    }
-  }
-
-  const hover = hoverTooltip(async (view, pos) => {
-    const doc = view.state.doc;
-    await ready(view);
-    if (view.state.doc !== doc) return null;
-    let result: LspHover | null;
-    try {
-      result = await session.request<LspHover | null>("textDocument/hover", at(view, path, pos));
-    } catch {
-      return null;
-    }
-    if (!result || view.state.doc !== doc || !markupText(result.contents).trim()) return null;
-    const range = result?.range;
-    return {
-      pos: range ? toOffset(view.state.doc, range.start) : pos,
-      end: range ? toOffset(view.state.doc, range.end) : pos,
-      above: true,
-      create: () => ({ dom: hoverDocumentation(result.contents) }),
-    };
-  });
-
-  async function goToDefinition(view: EditorView, pos: number): Promise<void> {
-    const doc = view.state.doc;
-    await ready(view);
-    if (view.state.doc !== doc) return;
-    try {
+    },
+    async hover({ view, offset }) {
+      const doc = view.state.doc;
+      await ready(view);
+      if (view.state.doc !== doc) return null;
+      const result = await session.request<LspHover | null>("textDocument/hover", at(view, path, offset));
+      if (!result || !markupText(result.contents).trim()) return null;
+      return {
+        from: result.range ? toOffset(doc, result.range.start) : offset,
+        to: result.range ? toOffset(doc, result.range.end) : offset,
+        contents: result.contents,
+      };
+    },
+    async definition({ view, offset }) {
+      const doc = view.state.doc;
+      await ready(view);
+      if (view.state.doc !== doc) return undefined;
       const result = await session.request<LspLocation | LspLocation[] | LspLocationLink[] | null>(
-        "textDocument/definition",
-        at(view, path, pos)
+        "textDocument/definition", at(view, path, offset),
       );
-      const request = toOpenRequest(result);
-      if (request && view.state.doc === doc && view.dom.isConnected) openFile(request);
-    } catch {
-      // Nothing to go to.
-    }
-  }
-
-  return [
-    sync,
-    autocompletion({ override: [complete] }),
-    hover,
-    keymap.of([
-      {
-        key: "F12",
-        run: (view) => {
-          void goToDefinition(view, view.state.selection.main.head);
-          return true;
-        },
-      },
-    ]),
-    EditorView.domEventHandlers({
-      mousedown: (event, view) => {
-        const shift = shiftClick && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-        if (!(event.ctrlKey || event.metaKey || shift) || event.button !== 0) return false;
-        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (pos === null || (shift && view.state.wordAt(pos) === null)) return false;
-        event.preventDefault();
-        void goToDefinition(view, pos);
-        return true;
-      },
-    }),
-  ];
+      const open = toOpenRequest(result);
+      return open ? { open } : undefined;
+    },
+  }, { shiftClick })];
 }
