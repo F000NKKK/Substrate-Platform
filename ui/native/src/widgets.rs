@@ -16,7 +16,6 @@ pub enum ButtonVariant {
 }
 
 /// Construct a themed native button using the platform control metrics.
-#[must_use]
 pub fn button<'a>(theme: &PlatformTheme, text: &'a str, variant: ButtonVariant) -> Button<'a> {
     let (fill, foreground) = match variant {
         ButtonVariant::Primary => (theme.accent, theme.accent_text),
@@ -37,9 +36,9 @@ pub fn caption(theme: &PlatformTheme, text: impl Into<String>) -> RichText {
 }
 
 /// Determinate or indeterminate progress with platform accent.
-#[must_use]
 pub fn progress(theme: &PlatformTheme, fraction: Option<f32>, active: bool) -> ProgressBar {
-    let bar = ProgressBar::new(fraction.unwrap_or(0.0))
+    let fraction = progress_fraction(fraction);
+    let bar = ProgressBar::new(fraction.unwrap_or_default())
         .fill(theme.accent)
         .animate(active && fraction.is_none());
     if fraction.is_some() {
@@ -49,18 +48,60 @@ pub fn progress(theme: &PlatformTheme, fraction: Option<f32>, active: bool) -> P
     }
 }
 
-/// Display an operation log in a scrollable output panel.
-pub fn output_panel(ui: &mut Ui, lines: &[String]) {
-    ScrollArea::vertical()
-        .stick_to_bottom(true)
-        .show(ui, |ui| {
-            for line in lines {
-                ui.label(RichText::new(line).monospace());
-            }
-        });
+fn progress_fraction(fraction: Option<f32>) -> Option<f32> {
+    fraction
+        .filter(|value| value.is_finite())
+        .map(|value| value.clamp(0.0, 1.0))
 }
 
-/// Generic inline confirmation with explicit accept and decline actions.
+/// Display an operation log in a scrollable output panel.
+///
+/// Standard warning and error prefixes are styled using the installed theme.
+/// The caller keeps ownership of the log and controls its history limit.
+pub fn output_panel(ui: &mut Ui, lines: &[String]) {
+    ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
+        for line in lines {
+            let visuals = ui.visuals();
+            let text = RichText::new(line).monospace();
+            let text = match log_level(line) {
+                LogLevel::Info => text,
+                LogLevel::Warning => text.color(visuals.warn_fg_color),
+                LogLevel::Error => text.color(visuals.error_fg_color),
+            };
+            ui.label(text);
+        }
+    });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum LogLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+fn log_level(line: &str) -> LogLevel {
+    let Some((tag, _)) = line
+        .trim_start()
+        .strip_prefix('[')
+        .and_then(|line| line.split_once(']'))
+    else {
+        return LogLevel::Info;
+    };
+    if tag.eq_ignore_ascii_case("error") {
+        LogLevel::Error
+    } else if tag.eq_ignore_ascii_case("warn") || tag.eq_ignore_ascii_case("warning") {
+        LogLevel::Warning
+    } else {
+        LogLevel::Info
+    }
+}
+
+/// Show an inline confirmation and return the chosen action, if any.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The Recovery host already uses the four text fields as separate arguments"
+)]
 pub fn confirmation(
     ui: &mut Ui,
     theme: &PlatformTheme,
@@ -73,13 +114,47 @@ pub fn confirmation(
     ui.label(RichText::new(message).color(theme.warning));
     ui.label(RichText::new(subject).strong());
     ui.horizontal(|ui| {
-        if ui.add(button(theme, accept, ButtonVariant::Primary)).clicked() {
+        let accepted = ui
+            .add(button(theme, accept, ButtonVariant::Primary))
+            .clicked();
+        let declined = ui
+            .add(button(theme, decline, ButtonVariant::Subtle))
+            .clicked();
+        if accepted {
             Some(true)
-        } else if ui.add(button(theme, decline, ButtonVariant::Subtle)).clicked() {
-            Some(false)
         } else {
-            None
+            declined.then_some(false)
         }
     })
     .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LogLevel, log_level, progress_fraction};
+
+    #[test]
+    fn only_a_finite_fraction_is_determinate() {
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(progress_fraction(Some(value)), None);
+        }
+        assert_eq!(progress_fraction(None), None);
+        assert_eq!(progress_fraction(Some(-1.0)), Some(0.0));
+        assert_eq!(progress_fraction(Some(0.5)), Some(0.5));
+        assert_eq!(progress_fraction(Some(1.5)), Some(1.0));
+    }
+
+    #[test]
+    fn only_a_leading_recognized_prefix_sets_log_severity() {
+        for (line, expected) in [
+            ("   [wArN] text", LogLevel::Warning),
+            ("[WARNING] text", LogLevel::Warning),
+            ("[ERROR]", LogLevel::Error),
+            ("normal [error]", LogLevel::Info),
+            ("[warning", LogLevel::Info),
+            ("[other]", LogLevel::Info),
+        ] {
+            assert_eq!(log_level(line), expected);
+        }
+    }
 }

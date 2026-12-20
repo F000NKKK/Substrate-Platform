@@ -29,6 +29,7 @@ Cargo feature of its name; `tauri-plugin-substrate` is the interface layer
 | ide-state | `state` | what the IDE remembers between runs | `substrate-state-app`, `substrate-state-json` (infra) |
 | installer | `substrate-installer-domain`, `substrate-installer-app`, `substrate-installer-http`, `substrate-installer-data`, `substrate-installer-process`, `substrate-installer-archive`, `substrate-installer-fs` (phase 1; adapters come next, see [installer.md](installer.md)) | the catalog of products, workloads and components and where each is published; releases, selections, plans, compatibility, what is installed; listing, planning and applying through ports | as split: the ports (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, `InstallLayout`, `InstallFiles`, `ProductInstaller`, `SystemDetector`) are in the app crate; adapter crates (infra) implement them |
 | process | `substrate-process` (wave 8) | starting programs with the system's own environment, opening links and files | `substrate-process` (infra) |
+| design-system presentation | `ui/src/infra/tokens`, React widgets, `substrate-ui-native` | shared tokens and renderer-specific presentation; product workflows stay in hosts | React and egui are separate adapters |
 | host-ui-contract | `substrate-host-contract`: `commands`, `events`, `bin/substrate-messages` | the command and event catalog the UI is generated from | `substrate-host-contract` (interface), `tauri-plugin-substrate` (interface) |
 
 `substrate-lock` (`Locked`, `ReadWrite`) and `substrate-framing`

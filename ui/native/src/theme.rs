@@ -128,28 +128,27 @@ impl PlatformTheme {
                 *font = FontId::new(self.small_font_size, FontFamily::Proportional);
             }
         });
+        #[cfg(windows)]
         install_system_fonts(ctx);
     }
 }
 
+#[cfg(windows)]
 fn install_system_fonts(ctx: &Context) {
     // A portable app can use installed Windows fonts without shipping them.
-    #[cfg(windows)]
     if let Some(root) = std::env::var_os("SystemRoot") {
         let path = std::path::PathBuf::from(root).join("Fonts/segoeui.ttf");
         if let Ok(font) = std::fs::read(path) {
-            let mut definitions = egui::FontDefinitions::default();
-            definitions
-                .font_data
-                .insert("Segoe UI".into(), egui::FontData::from_owned(font).into());
-            if let Some(proportional) = definitions.families.get_mut(&FontFamily::Proportional) {
-                proportional.insert(0, "Segoe UI".into());
-            }
-            ctx.set_fonts(definitions);
+            ctx.add_font(egui::FontInsert {
+                name: "Segoe UI".into(),
+                data: egui::FontData::from_owned(font),
+                families: vec![egui::InsertFontFamily {
+                    family: FontFamily::Proportional,
+                    priority: egui::FontPriority::Highest,
+                }],
+            });
         }
     }
-    #[cfg(not(windows))]
-    let _ = ctx;
 }
 
 #[cfg(test)]

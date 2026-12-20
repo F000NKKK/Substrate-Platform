@@ -179,3 +179,10 @@ renames the other in the same change. Contexts are listed in
 | Port | A trait a context's app crate declares and an adapter crate implements. | `substrate_git_app::ports::{WorkingTree, History, Diffs, Branches, Stashes, Remotes, Settings}` |
 | Adapter | An infrastructure crate that implements ports with an outside tool. | `substrate_git_gitcli::GitCli` |
 | DTO | A `serde` struct at the interface that mirrors a domain type for the wire; the name ends in `Dto`. | `RepoStatusDto`, `DiscardItemDto` |
+
+## Design-system presentation
+
+| Term | Meaning | In code |
+|---|---|---|
+| Design token | Named visual value shared by web and native widgets. | `ui/src/infra/tokens/tokens.css`, `PlatformTheme` |
+| Native widget adapter | The egui rendering surface for portable hosts, without application workflows or a WebView. | `substrate-ui-native` |
