@@ -8,6 +8,7 @@ export function documentationCode(
   text: string, state?: EditorState, hint?: string, active?: { from: number; to: number },
 ): HTMLElement {
   const code = document.createElement("code");
+  code.style.tabSize = String(state?.tabSize ?? 4);
   const syntax = state?.facet(language);
   const highlighting = state && syntax && text.length <= 16_384
     && (!hint || hint === "code" || hint.split(/[,\s]/, 1)[0].toLowerCase() === syntax.name.toLowerCase());

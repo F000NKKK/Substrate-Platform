@@ -6,14 +6,15 @@
   padding: var(--sp-space-xs) var(--sp-space-sm);
   font-size: var(--sp-font-size-sm);
   color: var(--sp-text);
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
 }
-
 
 .sp-lsp-hover :is(p, pre, ul, ol, blockquote) {
   margin: 0 0 var(--sp-space-xs);
 }
 
-.sp-lsp-hover pre,
 .sp-lsp-hover-plaintext {
   white-space: pre-wrap;
   font-family: var(--sp-font-mono);
@@ -72,7 +73,7 @@
   font-family: var(--sp-font-ui);
   font-size: var(--sp-font-size-sm);
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   overscroll-behavior: contain;
 }
 
@@ -94,11 +95,13 @@
   padding: var(--sp-space-xs) var(--sp-space-md);
   background: var(--sp-surface-1);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-x: auto;
+  word-break: normal;
 }
 
 .sp-completion-documentation > .sp-lsp-hover {
   padding: var(--sp-space-sm) var(--sp-space-md);
+  max-width: none;
   max-height: none;
   overflow: visible;
   white-space: normal;
@@ -139,18 +142,24 @@
 }
 
 .sp-lsp-hover :not(pre) > code {
-  background: var(--sp-surface-1);
-  border-radius: var(--sp-radius-xs);
-  padding-inline: 0.18em;
+  font-family: var(--sp-font-mono);
+  font-size: 0.98em;
 }
 
 .sp-lsp-hover pre {
+  /* Do not turn a continuation into a line that appears to lose its indent. */
+  box-sizing: border-box;
   max-width: 100%;
+  white-space: pre;
+  word-break: normal;
+  font-family: var(--sp-font-mono);
+  overflow-x: auto;
+  scrollbar-width: thin;
   padding: 6px 8px;
   border-radius: var(--sp-radius-xs);
   background: var(--sp-surface-1);
   line-height: 1.45;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
 .sp-doc-link {
@@ -191,7 +200,7 @@
   padding: var(--sp-space-sm);
   margin: 0;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   font: inherit;
   font-family: var(--sp-font-mono);
   background: var(--sp-surface-1);

@@ -1,8 +1,8 @@
 import { Direction, type EditorView, type Rect } from "@codemirror/view";
 
 const gap = 6;
-const preferredWidth = 390;
-const minimumSideWidth = 280;
+const preferredWidth = 780;
+const minimumSideWidth = 420;
 
 type Location = { left: number; top?: number; bottom?: number; width: number; height: number };
 
@@ -39,6 +39,6 @@ export function positionCompletionPane(view: EditorView, list: Rect, _option: Re
   const vertical = at.top === undefined ? `bottom:${y(at.bottom ?? 0)}` : `top:${y(at.top)}`;
   return {
     class: "sp-positioned-completion-info",
-    style: `left:${x(at.left)};${vertical};width:${x(at.width)};max-height:${y(at.height)};--sp-doc-card-height:${y(at.height)}`,
+    style: `left:${x(at.left)};${vertical};width:${x(at.width)};max-width:${x(at.width)};max-height:${y(at.height)};--sp-doc-card-height:${y(at.height)}`,
   };
 }

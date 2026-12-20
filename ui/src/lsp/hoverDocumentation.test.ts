@@ -64,3 +64,12 @@ it("preserves code text and links only explicit ranges on a declaration", () => 
   expect(content.querySelectorAll("a")).toHaveLength(1);
   expect(content.querySelector("a")?.textContent).toBe("macro_rules!");
 });
+
+it("keeps all indentation and uses the editor's tab width without changing the source", () => {
+  const state = EditorState.create({ extensions: [rust(), EditorState.tabSize.of(2)] });
+  const snippet = "fn sample() {\n\tlet nested = \"value\";\n\t    nested;\n}\n";
+  const pane = hoverDocumentation({ kind: "markdown", value: "```rust\n" + snippet + "```" }, state);
+  const code = pane.querySelector("pre code") as HTMLElement;
+  expect(code.textContent).toBe(snippet);
+  expect(code.style.tabSize).toBe("2");
+});
