@@ -3,6 +3,7 @@
 //! React widgets remain the web implementation; this adapter keeps the same
 //! design language in applications that cannot depend on a `WebView`.
 
+mod fonts;
 mod theme;
 mod widgets;
 

@@ -5,9 +5,11 @@ read the same CSS design tokens; native hosts do not load a WebView. The crate
 supplies widgets, not an event loop or a product-specific workflow.
 
 A native host adds `substrate-ui-native` by path and uses egui 0.37. Install the
-theme once before drawing the first frame; on Windows Segoe UI is used when
-installed without discarding the host's other fonts. Bundled egui fonts keep
-Latin and Cyrillic text usable when system fonts are not available.
+theme once before drawing the first frame. The adapter adds local OS fonts as
+fallbacks without replacing fonts configured by the host. It does not ship
+font files. On minimal Linux images install a system font such as
+`fonts-dejavu-core`, or configure your own egui fonts before installing the
+theme.
 
 ```rust
 use substrate_ui_native::{ButtonVariant, PlatformTheme, button, output_panel, progress};

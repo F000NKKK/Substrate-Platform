@@ -23,6 +23,8 @@ fn renders_shared_widgets_and_cyrillic_in_an_egui_frame() -> Result<(), &'static
         let font = egui::TextStyle::Button.resolve(ui.style());
         assert_eq!(font.size.to_bits(), theme.font_size.to_bits());
         assert!(ui.fonts_mut(|fonts| fonts.has_glyphs(&font, "Продолжить")));
+        let mono = egui::TextStyle::Monospace.resolve(ui.style());
+        assert!(ui.fonts_mut(|fonts| fonts.has_glyphs(&mono, "Журнал")));
         for variant in [
             ButtonVariant::Primary,
             ButtonVariant::Subtle,
