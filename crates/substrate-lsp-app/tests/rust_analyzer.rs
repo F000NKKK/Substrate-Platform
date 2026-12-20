@@ -18,7 +18,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
         dir.join("Cargo.toml"),
         "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
     )
-    .unwrap();
+    .expect("server supplies completion documentation and replacement range");
     let main = dir.join("src/main.rs");
     let text = "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n";
     std::fs::write(&main, text).unwrap();
@@ -45,30 +45,43 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     };
     verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
 
+    verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
+    verify_completion(&client, &main, text, &at(2, 15));
+    client.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+fn verify_semantic_tokens(client: &Client, capabilities: &Value, uri: &str) {
     let token_types = capabilities["semanticTokensProvider"]["legend"]["tokenTypes"]
         .as_array()
         .expect("rust-analyzer's semantic token legend");
     let function = token_types
         .iter()
         .position(|kind| kind == "function")
-        .unwrap() as u64;
+        .expect("server includes the function semantic token") as u64;
     eventually(
-        &client,
+        client,
         "textDocument/semanticTokens/full",
-        &json!({ "textDocument": { "uri": uri::from_path(&main) } }),
+        &json!({ "textDocument": { "uri": uri } }),
         |result| {
             result["data"].as_array().is_some_and(|tokens| {
                 tokens
-                    .chunks_exact(5)
+                    .as_chunks::<5>()
+                    .0
+                    .iter()
                     .any(|token| token[2] == 6 && token[3] == function)
             })
         },
     )
     .expect("rust-analyzer should classify the answer function");
+}
 
+fn verify_completion(client: &Client, main: &std::path::Path, text: &str, params: &Value) {
     let incomplete = text.replace("answer();", "ans");
-    client.did_change(&main, 2, &incomplete).unwrap();
-    eventually(&client, "textDocument/completion", &at(2, 15), |result| {
+    client
+        .did_change(main, 2, &incomplete)
+        .expect("send updated Rust source");
+    eventually(client, "textDocument/completion", params, |result| {
         result
             .as_array()
             .or_else(|| result["items"].as_array())
@@ -80,9 +93,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
                 })
             })
     })
-    .unwrap();
-    client.shutdown();
-    std::fs::remove_dir_all(&dir).ok();
+    .expect("server supplies completion documentation and replacement range");
 }
 
 fn verify_navigation(client: &Client, position: &Value, source: &str) {
