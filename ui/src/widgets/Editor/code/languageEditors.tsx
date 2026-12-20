@@ -3,6 +3,7 @@ import { rust } from "@codemirror/lang-rust";
 import { autoCloseTags, xmlLanguage as xmlSyntax } from "@codemirror/lang-xml";
 import { useMemo } from "react";
 import { jsonLanguageProvider } from "../../../lsp/jsonLanguage";
+import { inlineDocumentationContexts } from "../../../lsp/documentationCode";
 import { documentationReferences, type DocumentationReference } from "../../../lsp/documentationLinks";
 import { languageIntelligence } from "../../../lsp/languageIntelligence";
 import { xmlLanguageProvider, type XmlSchema } from "../../../lsp/xmlLanguage";
@@ -64,7 +65,10 @@ export function JsonEditor({ path, schemas, ...props }: JsonEditorProps) {
   return <TextEditor {...props} path={path} language={language} />;
 }
 
-const rustWithDocumentation = [rustLanguage, documentationReferences.of((tree) => {
+const rustWithDocumentation = [
+  rustLanguage,
+  inlineDocumentationContexts.of({ prefix: "type DocFragment = ", suffix: ";" }),
+  documentationReferences.of((tree) => {
   const links: DocumentationReference[] = [];
   tree.iterate({ enter(node) {
     if (node.name !== "macro_rules" || node.node.parent?.name !== "MacroDefinition") return;
@@ -76,7 +80,8 @@ const rustWithDocumentation = [rustLanguage, documentationReferences.of((tree) =
     });
   } });
   return links;
-})];
+  }),
+];
 
 export function RustEditor(props: CodeEditorProps) {
   return <CodeEditor {...props} language={rustWithDocumentation} />;

@@ -9,6 +9,7 @@ import { documentationReferences } from "./documentationLinks";
 vi.mock("../infra/host/openLink", () => ({ openLink: vi.fn(async () => {}) }));
 
 import { hoverDocumentation } from "./hoverDocumentation";
+import { documentationLanguageAliases, inlineDocumentationContexts } from "./documentationCode";
 
 it("renders Markdown signatures and emphasis from Rust documentation", () => {
   const content = hoverDocumentation([
@@ -72,4 +73,39 @@ it("keeps all indentation and uses the editor's tab width without changing the s
   const code = pane.querySelector("pre code") as HTMLElement;
   expect(code.textContent).toBe(snippet);
   expect(code.style.tabSize).toBe("2");
+  expect([...code.querySelectorAll(".sp-doc-code-indent")].map((line) => line.textContent))
+    .toEqual(["", "\t", "\t    ", ""]);
+  expect([...code.querySelectorAll(".sp-doc-code-body")].map((line) => line.textContent))
+    .toEqual(["fn sample() {", 'let nested = "value";', "nested;", "}"]);
+});
+
+it("colors a linked inline type as a type while preserving its authored destination", () => {
+  const state = EditorState.create({ extensions: [
+    rust(), syntaxHighlighting(HighlightStyle.define([{ tag: tags.typeName, class: "current-type" }])),
+    inlineDocumentationContexts.of({ prefix: "type DocFragment = ", suffix: ";" }),
+  ] });
+  const doc = hoverDocumentation({
+    kind: "markdown",
+    value: "A [`&'static [u8; N]`](https://example.test/definition) followed by a backslash `\\`.",
+  }, state);
+  const inline = doc.querySelector("a code");
+  expect(inline?.querySelector(".current-type")?.textContent).toBe("u8");
+  expect(inline?.textContent).toBe("&'static [u8; N]");
+  expect(doc.querySelector("a")?.href).toBe("https://example.test/definition");
+  expect(doc.querySelectorAll("a")).toHaveLength(1);
+  expect(doc.querySelector("p > code")?.textContent).toBe("\\");
+});
+
+it("accepts only fence aliases registered by the current language adapter", () => {
+  const state = EditorState.create({ extensions: [
+    rust(), documentationLanguageAliases.of("example-language"),
+    syntaxHighlighting(HighlightStyle.define([{ tag: tags.keyword, class: "current-keyword" }])),
+  ] });
+  const doc = hoverDocumentation({
+    kind: "markdown",
+    value: "```example-language\nfn first() {}\n```\n\n```different-language\nfn second() {}\n```",
+  }, state);
+  const [ours, other] = doc.querySelectorAll("pre code");
+  expect(ours.querySelector(".current-keyword")?.textContent).toBe("fn");
+  expect(other.querySelector(".current-keyword")).toBeNull();
 });

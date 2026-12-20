@@ -1,7 +1,7 @@
 import type { EditorState } from "@codemirror/state";
 import markdownIt from "markdown-it";
 import type { LspMarkup } from "./convert";
-import { documentationCode } from "./documentationCode";
+import { documentationCode, fencedDocumentationCode, inlineDocumentationCode } from "./documentationCode";
 import { documentationLink } from "./documentationLinks";
 
 const markdown = markdownIt({ html: false });
@@ -16,7 +16,9 @@ function appendMarkup(source: Node, target: Node, state?: EditorState) {
     if (tag === "pre" && child.firstElementChild?.localName === "code") {
       const code = child.firstElementChild;
       const hint = [...code.classList].find((name) => name.startsWith("language-"))?.slice(9);
-      target.appendChild(document.createElement("pre")).appendChild(documentationCode(code.textContent ?? "", state, hint));
+      target.appendChild(document.createElement("pre")).appendChild(fencedDocumentationCode(code.textContent ?? "", state, hint));
+    } else if (tag === "code") {
+      target.appendChild(inlineDocumentationCode(child.textContent ?? "", state));
     } else {
       const node = tag === "a" ? documentationLink(child.getAttribute("href")) : safeTags.has(tag) ? document.createElement(tag) : undefined;
       appendMarkup(child, node ? target.appendChild(node) : target, state);

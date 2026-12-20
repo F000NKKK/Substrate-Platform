@@ -147,7 +147,6 @@
 }
 
 .sp-lsp-hover pre {
-  /* Do not turn a continuation into a line that appears to lose its indent. */
   box-sizing: border-box;
   max-width: 100%;
   white-space: pre;
@@ -161,6 +160,22 @@
   line-height: 1.45;
   overflow-wrap: normal;
 }
+
+/* An indentation column measures the original spaces and tabs. Only the
+ * source text column wraps, so a continuation starts under its own line. */
+.sp-doc-wrapped-code {
+  display: block;
+  white-space: normal;
+}
+
+.sp-doc-code-line {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  min-height: 1.45em;
+}
+
+.sp-doc-code-indent { white-space: pre; }
+.sp-doc-code-body { white-space: pre-wrap; }
 
 .sp-doc-link {
   color: var(--sp-accent);
