@@ -1,6 +1,8 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { rust } from "@codemirror/lang-rust";
 import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { languageSymbols, showLanguageSymbols } from "./languageSymbols";
 import { tags } from "@lezer/highlight";
 import { expect, it, vi } from "vitest";
 import { openLink } from "../infra/host/openLink";
@@ -9,6 +11,7 @@ import { documentationReferences } from "./documentationLinks";
 vi.mock("../infra/host/openLink", () => ({ openLink: vi.fn(async () => {}) }));
 
 import { hoverDocumentation } from "./hoverDocumentation";
+import { completionDocumentation } from "./completionDocumentation";
 import { documentationLanguageAliases, inlineDocumentationContexts } from "./documentationCode";
 
 it("renders Markdown signatures and emphasis from Rust documentation", () => {
@@ -125,4 +128,31 @@ it("mirrors the resolved declaration symbol without coloring unrelated examples 
     state, { spelling: "read", kind: "method" },
   );
   expect(duplicate.querySelector(".cm-language-symbol-method")).toBeNull();
+});
+
+it("uses the completion role in its heading but does not relabel an unrelated example", () => {
+  const panel = completionDocumentation("Idle", undefined, {
+    kind: "markdown", value: "```rust\nlet Idle = 0;\n```",
+  }, EditorState.create({ extensions: [rust()] }), { spelling: "Idle", kind: "enum_variant" });
+  expect(panel?.querySelector("header .cm-language-symbol-enum_variant")?.textContent).toBe("Idle");
+  expect(panel?.querySelector("pre .cm-language-symbol-enum_variant")).toBeNull();
+});
+
+it("reuses parameter and type colors only for an exact local declaration", () => {
+  const declaration = "fn read(value: Input) -> Output";
+  const source = declaration + " { todo!() }";
+  const view = new EditorView({ state: EditorState.create({ doc: source, extensions: [rust(), languageSymbols] }) });
+  showLanguageSymbols(view, source, [
+    { from: 3, to: 7, kind: "method" }, { from: 8, to: 13, kind: "parameter" },
+    { from: 15, to: 20, kind: "type" }, { from: 25, to: 31, kind: "type" },
+  ]);
+  const symbol = { spelling: "read", kind: "method", declarationAt: 3 } as const;
+  const render = (value: string) => hoverDocumentation({ language: "rust", value }, view.state, symbol);
+  try {
+    expect(render(declaration).querySelector(".cm-language-symbol-parameter")?.textContent).toBe("value");
+    expect([...render(declaration).querySelectorAll(".cm-language-symbol-type")].map((node) => node.textContent))
+      .toEqual(["Input", "Output"]);
+    expect(render(declaration.replace("Input", "Other")).querySelector(".cm-language-symbol-parameter")).toBeNull();
+    expect(render(declaration.replace("Input", "Other")).querySelector(".cm-language-symbol-method")?.textContent).toBe("read");
+  } finally { view.destroy(); }
 });

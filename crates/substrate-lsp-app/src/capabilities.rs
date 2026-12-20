@@ -2,6 +2,24 @@
 
 use serde_json::{Value, json};
 
+const SEMANTIC_TOKEN_TYPES: &[&str] = &[
+    "class",
+    "interface",
+    "struct",
+    "type",
+    "typeParameter",
+    "enum",
+    "enumMember",
+    "function",
+    "method",
+    "property",
+    "parameter",
+    "variable",
+    "constant",
+    "const",
+    "lifetime",
+];
+
 /// What every Substrate editor can show: the common language features, as
 /// plain text or Markdown.
 pub(crate) fn client() -> Value {
@@ -28,10 +46,7 @@ pub(crate) fn client() -> Value {
             "semanticTokens": {
                 "dynamicRegistration": false,
                 "requests": { "full": true },
-                "tokenTypes": [
-                    "class", "interface", "struct", "type", "typeParameter", "enum",
-                    "enumMember", "function", "method", "property", "parameter", "variable"
-                ],
+                "tokenTypes": SEMANTIC_TOKEN_TYPES,
                 "tokenModifiers": ["declaration", "definition", "readonly", "static", "deprecated"],
                 "formats": ["relative"],
                 "overlappingTokenSupport": false,

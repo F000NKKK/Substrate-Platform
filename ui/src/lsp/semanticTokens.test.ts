@@ -22,3 +22,14 @@ describe("LSP semantic tokens", () => {
     expect(lspSemanticRanges(doc, ["class"], [0,1,2,0])).toEqual([]);
   });
 });
+
+it("preserves explicit constants and lifetimes without treating readonly locals as constants", () => {
+  const doc = Text.of(["LIMIT value 'a OTHER"]);
+  const types = ["constant", "variable", "lifetime", "const"];
+  expect(lspSemanticRanges(doc, types, [0,0,5,0,1, 0,6,5,1,1, 0,6,2,2,0, 0,3,5,3,0])).toEqual([
+    { from: 0, to: 5, kind: "constant" },
+    { from: 6, to: 11, kind: "variable" },
+    { from: 12, to: 14, kind: "lifetime" },
+    { from: 15, to: 20, kind: "constant" },
+  ]);
+});

@@ -1,5 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { documentationCode } from "./documentationCode";
+import { kindClass } from "./languageSymbols";
 import type { LspMarkup } from "./convert";
 import { hoverDocumentation } from "./hoverDocumentation";
 import { colorDocumentationSymbol, type DocumentationSymbol } from "./documentationSymbol";
@@ -13,13 +14,17 @@ export function completionDocumentation(
   panel.className = "sp-completion-documentation";
   const header = panel.appendChild(document.createElement("header"));
   header.className = "sp-completion-heading";
-  header.textContent = title;
+  if (symbol) {
+    const name = header.appendChild(document.createElement("span"));
+    name.className = kindClass(symbol.kind);
+    name.textContent = title;
+  } else header.textContent = title;
   if (declaration && declaration !== title) {
     const pre = panel.appendChild(document.createElement("pre"));
     pre.className = "sp-completion-declaration";
     const code = pre.appendChild(documentationCode(declaration, state));
-    colorDocumentationSymbol(code, symbol);
+    colorDocumentationSymbol(code, symbol, state);
   }
-  if (documentation) panel.appendChild(hoverDocumentation(documentation, state, declaration && declaration !== title ? undefined : symbol));
+  if (documentation) panel.appendChild(hoverDocumentation(documentation, state));
   return panel;
 }

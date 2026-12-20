@@ -242,8 +242,19 @@ export function toCompletions(
   };
 }
 
+export type LspDefinition = LspLocation | LspLocation[] | LspLocationLink[] | null;
+
+/** A single unambiguous definition pointing at an existing offset in this document. */
+export function localDefinitionOffset(result: LspDefinition, uri: string, doc: Text): number | undefined {
+  const target = Array.isArray(result) ? (result.length === 1 ? result[0] : undefined) : result;
+  if (!target) return;
+  if ("targetUri" in target) {
+    if (target.targetUri === uri) return editOffset(doc, (target.targetSelectionRange ?? target.targetRange).start);
+  } else if (target.uri === uri) return editOffset(doc, target.range.start);
+}
+
 /** Where a `definition` answer points — its first target — as an "open this file" request. */
-export function toOpenRequest(result: LspLocation | LspLocation[] | LspLocationLink[] | null): FileOpenRequest | undefined {
+export function toOpenRequest(result: LspDefinition): FileOpenRequest | undefined {
   const first = Array.isArray(result) ? result[0] : result;
   if (!first) return undefined;
   const uri = "targetUri" in first ? first.targetUri : first.uri;

@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), emit: vi.fn(() => Pro
 
 import { getDiagnostics, clearDiagnostics } from "../infra/diagnostics";
 import { onOpenFileRequest, type FileOpenRequest } from "../documents/fileOpenBus";
-import { markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
+import { localDefinitionOffset, markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
 import { CHANGE_DEBOUNCE_MS, lspExtension } from "./lspExtension";
 import { languageFor, type LanguageInfo, type LspHost, type LspNotification } from "./lspHost";
 import { lspSession } from "./lspSession";
@@ -125,6 +125,17 @@ describe("convert", () => {
       replacement.apply(view, replacement, result.from, 20);
       expect(view.state.doc.toString()).toBe(doc.toString().slice(0, 19) + "x" + doc.toString().slice(20));
     } finally { view.destroy(); }
+  });
+
+  it("accepts only a single in-bounds local declaration position for hover colors", () => {
+    const uri = "file:///workspace/main.rs";
+    const range = { start: { line: 1, character: 8 }, end: { line: 1, character: 9 } };
+    expect(localDefinitionOffset({ uri, range }, uri, doc)).toBe(20);
+    const link = { targetUri: uri, targetRange: range, targetSelectionRange: { ...range, start: { line: 1, character: 7 } } };
+    expect(localDefinitionOffset([link], uri, doc)).toBe(19);
+    expect(localDefinitionOffset([link, link], uri, doc)).toBeUndefined();
+    expect(localDefinitionOffset({ uri, range: { ...range, start: { line: 1, character: 100 } } }, uri, doc)).toBeUndefined();
+    expect(localDefinitionOffset({ uri, range }, "file:///workspace/other.rs", doc)).toBeUndefined();
   });
 
   it("joins hover contents and finds a definition's target", () => {

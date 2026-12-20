@@ -27,6 +27,7 @@ export interface LanguageHover {
   to?: number;
   contents: LspMarkup | LspMarkup[];
   location?: string;
+  declarationAt?: number;
 }
 
 export type LanguageDefinition = { open: FileOpenRequest } | { from: number; to: number };
@@ -153,7 +154,9 @@ function sharedLanguageIntelligence(): Extension {
     return {
       pos: hit.from, end: hit.to, above: true,
       create: () => {
-        const dom = hoverDocumentation(hit.contents, view.state, resolvedSymbolAt(view.state, at));
+        const symbol = resolvedSymbolAt(view.state, at);
+        const dom = hoverDocumentation(hit.contents, view.state,
+          symbol ? { ...symbol, declarationAt: hit.declarationAt ?? symbol.from } : undefined);
         if (hit.location) {
           const location = dom.appendChild(document.createElement("small"));
           location.className = "cm-language-hover-location";

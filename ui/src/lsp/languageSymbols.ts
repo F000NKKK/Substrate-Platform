@@ -39,11 +39,11 @@ export const languageSymbols = StateField.define<Symbols>({
 });
 
 /** The single symbol the current analyzer actually resolved at a source position. */
-export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole } | undefined {
+export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole; from: number } | undefined {
   const ranges = state.field(languageSymbols, false)?.ranges;
   const hit = ranges?.find(({ from, to }) => from <= position && position < to);
   if (!hit) return undefined;
-  return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind };
+  return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind, from: hit.from };
 }
 
 export function kindClass(role: SymbolRole): string {

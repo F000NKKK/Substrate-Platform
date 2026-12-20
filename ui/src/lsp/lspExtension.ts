@@ -1,6 +1,7 @@
 import { Prec, type Extension, type Text } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import {
+  localDefinitionOffset,
   markupText,
   toCompletions,
   toOffset,
@@ -9,13 +10,12 @@ import {
   type LspCompletionItem,
   type LspCompletionResult,
   type LspHover,
-  type LspLocation,
-  type LspLocationLink,
+  type LspDefinition,
 } from "./convert";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
-import { showLanguageSymbols } from "./languageSymbols";
+import { resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
 import type { LspSession } from "./lspSession";
 import { uriFromPath } from "./uri";
@@ -114,12 +114,14 @@ function stringList(value: unknown): readonly string[] {
 function serverCapabilities(value: unknown) {
   const caps = value as {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
+    definitionProvider?: unknown;
     signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
   } | undefined;
   return {
     triggers: stringList(caps?.completionProvider?.triggerCharacters),
     canResolve: caps?.completionProvider?.resolveProvider === true,
     signatures: !!caps?.signatureHelpProvider,
+    definitions: !!caps?.definitionProvider,
     signatureTriggers: [
       ...stringList(caps?.signatureHelpProvider?.triggerCharacters),
       ...stringList(caps?.signatureHelpProvider?.retriggerCharacters),
@@ -179,18 +181,25 @@ export function lspExtension(
     async hover({ view, offset }) {
       const doc = view.state.doc;
       if (!await ready(view) || view.state.doc !== doc) return null;
-      const result = await session.request<LspHover | null>("textDocument/hover", at(view, path, offset));
-      if (!result || !markupText(result.contents).trim()) return null;
+      const params = at(view, path, offset);
+      const result = await session.request<LspHover | null>("textDocument/hover", params);
+      if (!result || !markupText(result.contents).trim() || view.state.doc !== doc) return null;
+      let declarationAt: number | undefined;
+      if (capabilities.definitions && resolvedSymbolAt(view.state, offset)) {
+        const targets = await session.request<LspDefinition>("textDocument/definition", params).catch(() => null);
+        declarationAt = localDefinitionOffset(targets, params.textDocument.uri, doc);
+      }
       return {
         from: result.range ? toOffset(doc, result.range.start) : offset,
         to: result.range ? toOffset(doc, result.range.end) : offset,
         contents: result.contents,
+        declarationAt,
       };
     },
     async definition({ view, offset }) {
       const doc = view.state.doc;
       if (!await ready(view) || view.state.doc !== doc) return undefined;
-      const result = await session.request<LspLocation | LspLocation[] | LspLocationLink[] | null>(
+      const result = await session.request<LspDefinition>(
         "textDocument/definition", at(view, path, offset),
       );
       const open = toOpenRequest(result);

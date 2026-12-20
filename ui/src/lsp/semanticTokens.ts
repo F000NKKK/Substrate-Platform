@@ -5,6 +5,7 @@ const tokenRoles = new Map<string, SymbolRole>([
   ["class", "type"], ["interface", "type"], ["struct", "type"], ["type", "type"], ["typeParameter", "type"],
   ["enum", "enum"], ["enumMember", "enum_variant"], ["function", "method"], ["method", "method"],
   ["property", "property"], ["parameter", "parameter"], ["variable", "variable"],
+  ["constant", "constant"], ["const", "constant"], ["lifetime", "lifetime"],
 ]);
 
 interface SemanticCapability {
