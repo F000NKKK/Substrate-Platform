@@ -1,4 +1,4 @@
-import type { Extension, Text } from "@codemirror/state";
+import { Prec, type Extension, type Text } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import {
   markupText,
@@ -32,6 +32,7 @@ class DocumentSync {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
+  private readonly opened: Promise<boolean>;
 
   constructor(
     private readonly session: LspSession,
@@ -40,9 +41,13 @@ class DocumentSync {
     private readonly onCapabilities: (value: unknown) => void,
   ) {
     const doc = view.state.doc;
-    this.queue = session.didOpen(path, this.version, doc.toString()).catch(() => {});
-    void session.start().then(this.onCapabilities).catch(() => {});
-    void this.queue.then(() => this.refreshSymbols(doc));
+    this.opened = session.didOpen(path, this.version, doc.toString()).then(() => true, () => false);
+    this.queue = this.opened.then(() => {});
+    void this.opened.then(async (opened) => {
+      if (!opened || this.stopped) return;
+      this.onCapabilities(await session.start());
+      await this.refreshSymbols(doc);
+    }).catch(() => {});
   }
 
   update(update: ViewUpdate) {
@@ -51,17 +56,22 @@ class DocumentSync {
     this.timer = setTimeout(() => void this.flush(), CHANGE_DEBOUNCE_MS);
   }
 
-  /** Sends a pending change now; resolves once the server has everything. */
-  flush(): Promise<void> {
+  /** Sends a pending change now; false if the document never opened on the server. */
+  async flush(): Promise<boolean> {
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
       this.timer = undefined;
       const version = ++this.version;
       const doc = this.view.state.doc;
-      this.queue = this.queue.then(() => this.session.didChange(this.path, version, doc.toString())).catch(() => {});
-      void this.queue.then(() => this.refreshSymbols(doc));
+      this.queue = this.queue.then(async () => {
+        if (await this.opened) await this.session.didChange(this.path, version, doc.toString());
+      }).catch(() => {});
+      void this.queue.then(async () => {
+        if (await this.opened) await this.refreshSymbols(doc);
+      });
     }
-    return this.queue;
+    await this.queue;
+    return this.opened;
   }
 
   private async refreshSymbols(doc: Text) {
@@ -82,7 +92,9 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
-    void this.flush().then(() => this.session.didClose(this.path).catch(() => {}));
+    void this.flush().then((opened) => {
+      if (opened) return this.session.didClose(this.path).catch(() => {});
+    });
   }
 }
 
@@ -110,13 +122,13 @@ export function lspExtension(
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view, (value) => {
     triggers = completionTriggers(value);
   }));
-  const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve();
+  const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
-  return [sync, languageIntelligence({
+  return [sync, Prec.high(languageIntelligence({
     get triggers() { return triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;
-      await ready(view);
+      if (!await ready(view)) return null;
       if (signal.aborted || view.state.doc !== doc) return null;
       const context = !explicit && trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 };
       const result = await session.request<LspCompletionResult>("textDocument/completion", { ...at(view, path, offset), context });
@@ -125,8 +137,7 @@ export function lspExtension(
     },
     async hover({ view, offset }) {
       const doc = view.state.doc;
-      await ready(view);
-      if (view.state.doc !== doc) return null;
+      if (!await ready(view) || view.state.doc !== doc) return null;
       const result = await session.request<LspHover | null>("textDocument/hover", at(view, path, offset));
       if (!result || !markupText(result.contents).trim()) return null;
       return {
@@ -137,13 +148,12 @@ export function lspExtension(
     },
     async definition({ view, offset }) {
       const doc = view.state.doc;
-      await ready(view);
-      if (view.state.doc !== doc) return undefined;
+      if (!await ready(view) || view.state.doc !== doc) return undefined;
       const result = await session.request<LspLocation | LspLocation[] | LspLocationLink[] | null>(
         "textDocument/definition", at(view, path, offset),
       );
       const open = toOpenRequest(result);
       return open ? { open } : undefined;
     },
-  }, { shiftClick })];
+  }, { shiftClick }))];
 }

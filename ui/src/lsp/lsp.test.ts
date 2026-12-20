@@ -278,3 +278,20 @@ it("applies Rust's completion and accompanying import in one editor update", () 
     expect(view.state.doc.lines).toBe(2);
   } finally { view.destroy(); }
 });
+
+it("does not retry or send requests for an editor that never opened on a server", async () => {
+  const { host, calls } = fakeHost();
+  vi.mocked(host.start).mockRejectedValue(new Error("not installed"));
+  const view = editor(host, "fn main() { helper(); }");
+  try {
+    await settle();
+    vi.spyOn(view, "posAtCoords").mockReturnValue(13);
+    for (let i = 0; i < 2; i++) {
+      view.dispatch({ selection: { anchor: 13 } });
+      view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", bubbles: true }));
+      await settle();
+    }
+    expect(host.start).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual([]);
+  } finally { view.destroy(); }
+});

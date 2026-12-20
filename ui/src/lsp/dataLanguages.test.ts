@@ -1,6 +1,6 @@
-import { autocompletion, CompletionContext, currentCompletions, startCompletion, type Completion } from "@codemirror/autocomplete";
+import { autocompletion, closeCompletion, CompletionContext, currentCompletions, startCompletion, type Completion } from "@codemirror/autocomplete";
 import { xmlLanguage } from "@codemirror/lang-xml";
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, Prec, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { expect, it, vi } from "vitest";
 import { hoverDocumentation } from "./hoverDocumentation";
@@ -92,4 +92,28 @@ it("offers XML closing tags without a schema and contextual attributes and docum
     const result = await languageCompletionSource(xmlLanguageProvider())(new CompletionContext(closing.view.state, closing.offset, false, closing.view));
     expect(result?.options.map((item) => item.label)).toContain("root>");
   } finally { closing.dispose(); }
+});
+
+it("prefers the configured analyzer and keeps XML closing tags when it is unavailable", async () => {
+  const close = editor("<container></|", [
+    xmlLanguage,
+    languageIntelligence(xmlLanguageProvider()),
+    Prec.high(languageIntelligence({
+      complete: vi.fn().mockRejectedValueOnce(new Error("not installed")).mockResolvedValue({
+        from: "<container></".length,
+        options: [{ label: "server>" }],
+      }),
+    })),
+    autocompletion({ interactionDelay: 0 }),
+  ]);
+  const labels = () => currentCompletions(close.view.state).map((item) => item.label);
+  try {
+    startCompletion(close.view);
+    await vi.waitFor(() => expect(labels()).toEqual(["container>"]));
+    closeCompletion(close.view);
+    startCompletion(close.view);
+    await vi.waitFor(() => expect(labels()).toEqual(["server>"]));
+    close.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    expect(close.view.state.doc.toString()).toBe("<container></server>");
+  } finally { close.dispose(); }
 });

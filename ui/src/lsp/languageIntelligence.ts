@@ -1,5 +1,5 @@
 import { acceptCompletion, autocompletion, completionStatus, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
-import { Prec } from "@codemirror/state";
+import { Facet, Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
 import { openFile, type FileOpenRequest } from "../documents/fileOpenBus";
 import { hoverDocumentation } from "./hoverDocumentation";
@@ -39,30 +39,40 @@ export interface LanguageIntelligenceProvider {
 
 const identifierBefore = /[\p{Alphabetic}\p{Mark}\p{Number}_$]+$/u;
 
+type Providers = readonly LanguageIntelligenceProvider[];
+
 export function languageCompletionSource(provider: LanguageIntelligenceProvider) {
+  return completionSource(() => [provider]);
+}
+
+function completionSource(providers: (state: EditorState) => Providers) {
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const { state, view, pos } = context;
-    if (!view || state.readOnly || !provider.complete) return null;
+    if (!view || state.readOnly) return null;
+    const available = providers(state);
+    const registrations = state.facet(registry);
     const word = context.matchBefore(identifierBefore);
-    const lineStart = state.doc.lineAt(pos).from;
-    const before = state.doc.sliceString(lineStart, pos);
-    const triggered = provider.triggers?.find((trigger) => before.endsWith(trigger));
-    if (!context.explicit && !word && !triggered) return null;
+    const before = state.doc.sliceString(state.doc.lineAt(pos).from, pos);
     const cancellation = new AbortController();
+    const stale = () => context.aborted || cancellation.signal.aborted || view.state.doc !== state.doc
+      || view.state.facet(registry) !== registrations;
     context.addEventListener("abort", () => cancellation.abort(), { onDocChange: true });
-    try {
+    let source: string | undefined;
+    for (const provider of available) {
+      if (stale()) return null;
+      const trigger = provider.triggers?.find((value) => before.endsWith(value));
+      if (!provider.complete || (!context.explicit && !word && !trigger)) continue;
       const result = await provider.complete({
-        view, offset: pos, text: state.doc.toString(),
-        wordStart: word?.from ?? pos, explicit: context.explicit, trigger: triggered, signal: cancellation.signal,
-      });
-      if (context.aborted || cancellation.signal.aborted || view.state.doc !== state.doc || !result?.options.length) return null;
+        view, offset: pos, text: source ??= state.doc.toString(),
+        wordStart: word?.from ?? pos, explicit: context.explicit, trigger, signal: cancellation.signal,
+      }).catch(() => null);
+      if (stale()) return null;
+      if (!result?.options.length) continue;
       const to = result.to ?? pos;
-      if (!(Number.isSafeInteger(result.from) && Number.isSafeInteger(to)
-          && 0 <= result.from && result.from <= pos && pos <= to && to <= state.doc.length)) return null;
-      return result;
-    } catch {
-      return null;
+      if (Number.isSafeInteger(result.from) && Number.isSafeInteger(to)
+          && 0 <= result.from && result.from <= pos && pos <= to && to <= state.doc.length) return result;
     }
+    return null;
   };
 }
 
@@ -80,10 +90,24 @@ const linking = ViewPlugin.fromClass(class {
   destroy() { this.show(false); }
 });
 
-/** One editor mechanism for any protocol that can supply language intelligence. */
+interface Registration {
+  provider: LanguageIntelligenceProvider;
+  shiftClick: boolean;
+}
+
+// One CodeMirror UI per view, regardless of how many analyzers are attached.
+// CodeMirror precedence orders providers; a provider can decline a request.
+const registry = Facet.define<Registration>({ enables: () => sharedLanguageIntelligence() });
+
+/** Register a provider on the editor's one language intelligence UI. */
 export function languageIntelligence(
   provider: LanguageIntelligenceProvider = {}, { shiftClick = false }: { shiftClick?: boolean } = {},
-) {
+): Extension {
+  return registry.of({ provider, shiftClick });
+}
+
+function sharedLanguageIntelligence(): Extension {
+  const hasShiftClick = (view: EditorView) => view.state.facet(registry).some((entry) => entry.shiftClick);
   const request = (view: EditorView, offset: number): LanguageRequest =>
     ({ view, offset, text: view.state.doc.toString() });
   function go(view: EditorView, position: number, keyboard = false): boolean {
@@ -92,17 +116,34 @@ export function languageIntelligence(
       applyDefinition(view, cached);
       return true;
     }
-    if (!provider.definition) return false;
+    const registrations = view.state.facet(registry);
+    if (!registrations.some(({ provider }) => provider.definition)) return false;
     const doc = view.state.doc;
-    void provider.definition(request(view, position)).then((result) => {
-      if (result && view.state.doc === doc && view.dom.isConnected) applyDefinition(view, result);
-    }).catch(() => {});
+    const input = request(view, position);
+    void (async () => {
+      for (const { provider } of registrations) {
+        const result = await provider.definition?.(input).catch(() => undefined);
+        if (view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations) return;
+        if (result) {
+          applyDefinition(view, result);
+          return;
+        }
+      }
+    })();
     return true;
   }
   const hover = hoverTooltip(async (view, pos, side) => {
     const doc = view.state.doc;
-    const local = symbolHoverAt(view, side < 0 && pos > 0 ? pos - 1 : pos);
-    const hit = local ?? await provider.hover?.(request(view, pos)).catch(() => null);
+    let hit = symbolHoverAt(view, side < 0 && pos > 0 ? pos - 1 : pos);
+    const registrations = view.state.facet(registry);
+    if (!hit) {
+      const input = request(view, pos);
+      for (const { provider } of registrations) {
+        hit = await provider.hover?.(input).catch(() => null) ?? undefined;
+        if (view.state.doc !== doc || view.state.facet(registry) !== registrations) return null;
+        if (hit) break;
+      }
+    }
     if (!hit || view.state.doc !== doc) return null;
     return {
       pos: hit.from, end: hit.to, above: true,
@@ -120,7 +161,7 @@ export function languageIntelligence(
 
   return [
     languageSymbols,
-    provider.complete ? autocompletion({ override: [languageCompletionSource(provider)] }) : [],
+    autocompletion({ override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))] }),
     hover,
     linking,
     Prec.highest(keymap.of([{ key: "Tab", run: (view) =>
@@ -128,15 +169,15 @@ export function languageIntelligence(
     }])),
     keymap.of([{ key: "F12", run: (view) => go(view, view.state.selection.main.head, true) }]),
     EditorView.domEventHandlers({
-      keydown: (event, view) => { if (shiftClick && event.key === "Shift") view.plugin(linking)?.show(true); },
+      keydown: (event, view) => { if (hasShiftClick(view) && event.key === "Shift") view.plugin(linking)?.show(true); },
       keyup: (event, view) => { if (event.key === "Shift") view.plugin(linking)?.show(false); },
       blur: (_event, view) => { view.plugin(linking)?.show(false); },
-      mousemove: (event, view) => { view.plugin(linking)?.show(event.ctrlKey || event.metaKey || (shiftClick && event.shiftKey)); },
+      mousemove: (event, view) => { view.plugin(linking)?.show(event.ctrlKey || event.metaKey || (hasShiftClick(view) && event.shiftKey)); },
       mousedown: (event, view) => {
-        const shift = shiftClick && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+        const shift = hasShiftClick(view) && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
         if (!(event.ctrlKey || event.metaKey || shift) || event.button !== 0) return false;
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (pos === null || (shift && provider.definition && view.state.wordAt(pos) === null) || !go(view, pos)) return false;
+        if (pos === null || (shift && view.state.facet(registry).some(({ provider }) => provider.definition) && view.state.wordAt(pos) === null) || !go(view, pos)) return false;
         event.preventDefault();
         return true;
       },

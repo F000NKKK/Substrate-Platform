@@ -19,7 +19,7 @@ registerFileTypes([
   { id: "text", name: "Plain Text", extensions: ["txt", "log"] },
   { id: "json", name: "JSON", extensions: ["json"], language: jsonLanguage },
   { id: "rust", name: "Rust", extensions: ["rs"], language: rustLanguage },
-  { id: "xml", name: "XML", extensions: ["xml"], language: xmlLanguage },
+  { id: "xml", name: "XML", extensions: ["xml", "xsd"], language: xmlLanguage },
   { id: "java", name: "Java", extensions: ["java"], language: javaLanguage },
   { id: "markdown", name: "Markdown", extensions: ["md", "markdown"], language: markdownLanguage },
   { id: "toml", name: "TOML", extensions: ["toml"], language: tomlLanguage },
