@@ -7,3 +7,5 @@ export type { LanguageInfo, LspHost, LspHostNames, LspNotification, LspOutput } 
 export { LspSession, lspSession, stopLspSessions } from "./lspSession";
 export { lspExtension, CHANGE_DEBOUNCE_MS } from "./lspExtension";
 export { uriFromPath, pathFromUri } from "./uri";
+
+export { hoverDocumentation } from "./hoverDocumentation";
