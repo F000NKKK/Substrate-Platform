@@ -314,3 +314,52 @@ it("does not retry or send requests for an editor that never opened on a server"
     expect(calls).toEqual([]);
   } finally { view.destroy(); }
 });
+
+it("keeps declaration text out of ordinary rows and preserves overload disambiguation", async () => {
+  const result = toCompletions(Text.of(["inc"]), [
+    { label: "include_bytes!", filterText: "include_bytes", detail: "macro_rules! include_bytes" },
+    { label: "increment", detail: "(x: i32)" },
+    { label: "increment", detail: "(x: i64)" },
+  ], 0, 3);
+  const [macro, first, second] = result.options;
+  expect(macro.displayLabel).toBe("include_bytes!");
+  expect(macro.detail).toBeUndefined();
+  expect(result.getMatch(macro, [0, 3])).toEqual([0, 3]);
+  expect([first.detail, second.detail]).toEqual(["(x: i32)", "(x: i64)"]);
+  if (typeof macro.info !== "function") throw new Error("Missing declaration");
+  const panel = await macro.info(macro) as HTMLElement;
+  expect(panel.querySelector(".sp-completion-heading")?.textContent).toBe("include_bytes!");
+  expect(panel.querySelector(".sp-completion-declaration")?.textContent).toBe("macro_rules! include_bytes");
+});
+
+it("resolves documentation once and keeps the original insertion", async () => {
+  const candidate = { label: "include_bytes!", detail: "macro_rules! include_bytes", insertText: "include_bytes!(\"file\")", data: { id: 17 } };
+  const resolve = vi.fn(async () => ({
+    ...candidate, insertText: "do not insert this",
+    documentation: { kind: "markdown" as const, value: "Includes a file as a **byte array**." },
+  }));
+  const view = new EditorView({ state: EditorState.create({ doc: "inc" }) });
+  try {
+    const { options: [option] } = toCompletions(view.state.doc, [candidate], 0, 3, resolve);
+    expect(resolve).not.toHaveBeenCalled();
+    if (typeof option.info !== "function" || typeof option.apply !== "function") throw new Error("Missing completion");
+    for (let i = 0; i < 2; i++) {
+      const panel = await option.info(option) as HTMLElement;
+      expect(panel.querySelector("strong")?.textContent).toBe("byte array");
+      expect(panel.querySelector("code")?.textContent).toBe(candidate.detail);
+    }
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(candidate);
+    option.apply(view, option, 0, 3);
+    expect(view.state.doc.toString()).toBe(candidate.insertText);
+  } finally { view.destroy(); }
+});
+
+it("keeps the original declaration if a documentation request fails", async () => {
+  const item = { label: "example", detail: "example(value)" };
+  const { options: [option] } = toCompletions(Text.of([""]), [item], 0, 0, async () => {
+    throw new Error("Language server stopped");
+  });
+  if (typeof option.info !== "function") throw new Error("Missing declaration");
+  const panel = await option.info(option) as HTMLElement;
+  expect(panel.querySelector("code")?.textContent).toBe(item.detail);
+});

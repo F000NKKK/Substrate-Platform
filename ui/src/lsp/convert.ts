@@ -3,7 +3,7 @@
 
 import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
 import type { Text } from "@codemirror/state";
-import { hoverDocumentation } from "./hoverDocumentation";
+import { completionDocumentation } from "./completionDocumentation";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
 import type { FileOpenRequest } from "../documents/fileOpenBus";
 import { pathFromUri } from "./uri";
@@ -49,6 +49,8 @@ export interface LspDiagnostic {
 
 export interface LspCompletionItem {
   label: string;
+  labelDetails?: { detail?: string; description?: string };
+  data?: unknown;
   kind?: number;
   detail?: string;
   documentation?: LspMarkup;
@@ -161,10 +163,31 @@ function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits
   return changes;
 }
 
+type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
+
+/** A resolve reply may enrich the information pane, never modify the original edit. */
+function completionInfo(item: LspCompletionItem, resolve?: ResolveCompletion): Completion["info"] {
+  const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
+  const documentation = markupText(item.documentation).trim() ? item.documentation : undefined;
+  if (documentation || !resolve) {
+    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation) : undefined;
+  }
+  let resolved: Promise<LspCompletionItem | null> | undefined;
+  return async () => {
+    const reply = await (resolved ??= resolve(item).catch(() => null));
+    const docs = markupText(reply?.documentation).trim() ? reply?.documentation : undefined;
+    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs);
+  };
+}
+
 /** One popup range, but each item applies exactly its own server edit. */
-export function toCompletions(doc: Text, result: LspCompletionResult, from: number, cursor: number) {
+export function toCompletions(
+  doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion,
+) {
   const items = result === null ? [] : Array.isArray(result) ? result : result.items;
   let start = cursor;
+  const labelCounts = new Map<string, number>();
+  for (const { label } of items) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
   const options: Completion[] = [];
   for (const item of items) {
     const edit = item.textEdit;
@@ -177,14 +200,14 @@ export function toCompletions(doc: Text, result: LspCompletionResult, from: numb
     const extras = companionEdits(doc, item.additionalTextEdits, left, right);
     if (!extras || (applySnippet && extras.length)) continue;
     start = Math.min(start, left);
-    const documentation = item.documentation;
+    const label = item.filterText ?? item.label;
     options.push({
-      label: item.filterText ?? item.label,
-      displayLabel: item.filterText ? item.label : undefined,
+      label,
+      displayLabel: label === item.label ? undefined : item.label,
       sortText: item.sortText,
       type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
-      detail: item.detail,
-      info: documentation && markupText(documentation).trim() ? () => hoverDocumentation(documentation) : undefined,
+      detail: item.labelDetails?.detail || ((labelCounts.get(item.label) ?? 0) > 1 ? item.detail : undefined),
+      info: completionInfo(item, resolve),
       apply(view, completion) {
         if (view.state.doc !== doc || view.state.readOnly) return;
         if (applySnippet) {
@@ -201,7 +224,13 @@ export function toCompletions(doc: Text, result: LspCompletionResult, from: numb
       },
     });
   }
-  return { from: start, options };
+  // A filter key may differ from the displayed label; only reuse match
+  // positions when a matching prefix represents the same text.
+  return {
+    from: start, options,
+    getMatch: (option: Completion, matched?: readonly number[]) =>
+      matched && (!option.displayLabel || option.displayLabel.startsWith(option.label)) ? [...matched] : [],
+  };
 }
 
 /** Where a `definition` answer points — its first target — as an "open this file" request. */

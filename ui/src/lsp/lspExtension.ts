@@ -6,6 +6,7 @@ import {
   toOffset,
   toOpenRequest,
   toPosition,
+  type LspCompletionItem,
   type LspCompletionResult,
   type LspHover,
   type LspLocation,
@@ -98,10 +99,14 @@ class DocumentSync {
   }
 }
 
-function completionTriggers(value: unknown): readonly string[] {
-  const capabilities = value as { completionProvider?: { triggerCharacters?: unknown } } | undefined;
-  const triggers = capabilities?.completionProvider?.triggerCharacters;
-  return Array.isArray(triggers) ? triggers.filter((trigger): trigger is string => typeof trigger === "string" && trigger.length > 0) : [];
+function completionCapabilities(value: unknown) {
+  const capabilities = value as { completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean } } | undefined;
+  const provider = capabilities?.completionProvider;
+  const triggers = provider?.triggerCharacters;
+  return {
+    triggers: Array.isArray(triggers) ? triggers.filter((trigger): trigger is string => typeof trigger === "string" && trigger.length > 0) : [],
+    canResolve: provider?.resolveProvider === true,
+  };
 }
 
 /** What a request about `pos` names: the document and the position. */
@@ -118,22 +123,26 @@ function at(view: EditorView, path: string, pos: number) {
 export function lspExtension(
   session: LspSession, path: string, { shiftClick = false }: { shiftClick?: boolean } = {},
 ): Extension {
-  let triggers: readonly string[] = [];
+  let completion = completionCapabilities(undefined);
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view, (value) => {
-    triggers = completionTriggers(value);
+    completion = completionCapabilities(value);
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
   return [sync, Prec.high(languageIntelligence({
-    get triggers() { return triggers; },
+    get triggers() { return completion.triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;
       if (!await ready(view)) return null;
       if (signal.aborted || view.state.doc !== doc) return null;
       const context = !explicit && trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 };
       const result = await session.request<LspCompletionResult>("textDocument/completion", { ...at(view, path, offset), context });
-      const { from, options } = toCompletions(doc, result, wordStart, offset);
-      return options.length ? { from, options } : null;
+      const resolve = completion.canResolve ? (item: LspCompletionItem) =>
+        signal.aborted || view.state.doc !== doc
+          ? Promise.resolve(null)
+          : session.request<LspCompletionItem | null>("completionItem/resolve", item) : undefined;
+      const converted = toCompletions(doc, result, wordStart, offset, resolve);
+      return converted.options.length ? converted : null;
     },
     async hover({ view, offset }) {
       const doc = view.state.doc;

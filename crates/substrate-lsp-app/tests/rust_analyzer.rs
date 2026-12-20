@@ -81,19 +81,28 @@ fn verify_completion(client: &Client, main: &std::path::Path, text: &str, params
     client
         .did_change(main, 2, &incomplete)
         .expect("send updated Rust source");
-    eventually(client, "textDocument/completion", params, |result| {
-        result
-            .as_array()
-            .or_else(|| result["items"].as_array())
-            .is_some_and(|items| {
-                items.iter().any(|item| {
-                    item["label"] == "answer"
-                        && item["documentation"]["value"] == "The answer."
-                        && item["textEdit"]["range"]["start"]["character"] == 12
-                })
-            })
+    let is_answer = |item: &Value| {
+        item["label"] == "answer" && item["textEdit"]["range"]["start"]["character"] == 12
+    };
+    let result = eventually(client, "textDocument/completion", params, |result| {
+        completion_items(result).is_some_and(|items| items.iter().any(is_answer))
     })
-    .expect("server supplies completion documentation and replacement range");
+    .expect("server supplies completion and replacement range");
+    let item = completion_items(&result)
+        .and_then(|items| items.iter().find(|item| is_answer(item)))
+        .expect("answer completion admitted by the predicate");
+    let details = if item["documentation"].is_null() {
+        client
+            .request("completionItem/resolve", item.clone())
+            .expect("resolve completion documentation")
+    } else {
+        item.clone()
+    };
+    assert_eq!(details["documentation"]["value"], "The answer.");
+}
+
+fn completion_items(result: &Value) -> Option<&Vec<Value>> {
+    result.as_array().or_else(|| result["items"].as_array())
 }
 
 fn verify_navigation(client: &Client, position: &Value, source: &str) {

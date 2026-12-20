@@ -20,6 +20,8 @@ pub(crate) fn client() -> Value {
                 "completionItem": {
                     "snippetSupport": false,
                     "documentationFormat": markup,
+                    "labelDetailsSupport": true,
+                    "resolveSupport": { "properties": ["documentation", "detail"] },
                 },
             },
             "hover": { "contentFormat": markup },

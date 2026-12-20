@@ -192,6 +192,7 @@ renames the other in the same change. Contexts are listed in
 | Term | Meaning | In code |
 | --- | --- | --- |
 | Language intelligence provider | Supplies completions, documentation, and navigation to the same editor UI. Providers compose in precedence order; if the preferred analyzer cannot answer, the next provider may supply a result. | `LanguageIntelligenceProvider`, `languageIntelligence` |
+| Completion documentation | The selected result's declaration and analyzer-supplied documentation, separate from the result list. A supporting LSP server resolves missing details on demand; this never changes the insertion. | `completionDocumentation`, `completionItem/resolve` |
 | Semantic snapshot | Analyzer-supplied roles and ranges for one exact document revision. The editor owns styling and discards results for different text. | `TextEditorProps.semanticSnapshot`, `SymbolRange` |
 | XML vocabulary | Describes allowable child elements, attributes, and values, with optional documentation. Plain XML still supports closing tags and standard attributes. | `XmlSchema`, `xmlSchemaLanguage` |
 | JSON schema association | An application can supply schemas to the JSON editor; documents cannot cause network requests for unrecognized schema URLs. | `JsonEditorProps.schemas` |

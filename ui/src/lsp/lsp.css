@@ -18,3 +18,81 @@
   white-space: pre-wrap;
   font-family: var(--sp-font-mono);
 }
+
+/* Keep the result list compact and use the same surfaces and focus color
+ * as the rest of the IDE. Server declarations never need to set the width. */
+.cm-tooltip.cm-tooltip-autocomplete,
+.cm-tooltip.cm-completionInfo:has(.sp-completion-documentation) {
+  background: var(--sp-surface-2);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: var(--sp-radius-sm);
+  box-shadow: var(--sp-shadow-md);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 3px var(--sp-space-sm);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--sp-accent-soft);
+  color: var(--sp-text);
+  box-shadow: inset 2px 0 var(--sp-accent);
+}
+
+.cm-tooltip-autocomplete .cm-completionLabel {
+  font-family: var(--sp-font-mono);
+}
+
+.cm-tooltip-autocomplete .cm-completionMatchedText {
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.cm-tooltip-autocomplete .cm-completionDetail {
+  display: inline-block;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  opacity: 0.8;
+}
+
+.cm-tooltip.cm-completionInfo:has(.sp-completion-documentation) {
+  padding: 0;
+}
+
+.sp-completion-documentation {
+  width: min(390px, 52vw);
+  max-height: min(280px, 48vh);
+  overflow: auto;
+  color: var(--sp-text);
+  font-family: var(--sp-font-ui);
+  font-size: var(--sp-font-size-sm);
+  line-height: 1.45;
+}
+
+.sp-completion-heading {
+  position: sticky;
+  top: 0;
+  padding: var(--sp-space-sm) var(--sp-space-md);
+  background: var(--sp-surface-2);
+  border-bottom: 1px solid var(--sp-border);
+  font-family: var(--sp-font-mono);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.sp-completion-declaration {
+  margin: 0;
+  padding: var(--sp-space-xs) var(--sp-space-md);
+  background: var(--sp-surface-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sp-completion-documentation > .sp-lsp-hover {
+  padding: var(--sp-space-sm) var(--sp-space-md);
+  max-height: none;
+  overflow: visible;
+  white-space: normal;
+}
