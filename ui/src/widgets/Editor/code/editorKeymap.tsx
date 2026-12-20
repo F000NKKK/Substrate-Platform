@@ -1,4 +1,5 @@
-import { redo } from "@codemirror/commands";
+import { indentLess, indentMore, redo } from "@codemirror/commands";
+import { indentUnit } from "@codemirror/language";
 import { EditorSelection, Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap, runScopeHandlers, type Command } from "@codemirror/view";
 import { eventKey } from "../../../infra/keys";
@@ -123,8 +124,21 @@ const insertLineAbove: Command = (view) => {
   return true;
 };
 
+/** An indentation unit at each caret, or line indentation for a selection. */
+const insertIndent: Command = (view) => {
+  const { state } = view;
+  if (state.readOnly) return false;
+  if (state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
+  view.dispatch(state.replaceSelection(state.facet(indentUnit)), {
+    userEvent: "input",
+    scrollIntoView: true,
+  });
+  return true;
+};
+
 const visualStudioKeys = Prec.high(
   keymap.of([
+    { key: "Tab", run: insertIndent, shift: indentLess },
     // Ahead of basicSetup's own Mod-/ (CodeMirror's toggleComment, which adds `// `).
     { key: "Mod-/", run: toggleLineComments },
     { key: "Mod-k Mod-c", run: commentLines, preventDefault: true },
