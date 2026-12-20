@@ -50,7 +50,7 @@ export function documentationCode(
   const syntax = state?.facet(language);
   const fence = hint?.split(/[,\s]/, 1)[0].toLowerCase();
   const highlighting = state && syntax && text.length <= 16_384
-    && (!fence || fence === "code" || fence === syntax.name.toLowerCase()
+    && (!fence || fence === "code" || fence === syntax.name.toLowerCase().replace(/\s+/g, "-")
       || state.facet(documentationLanguageAliases).includes(fence));
   const parsed = highlighting && syntax && state ? parseFragment(syntax, state, text, mode === "inline") : undefined;
   const tree = parsed?.tree;

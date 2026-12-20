@@ -6,6 +6,7 @@ export type { CodeEditorProps } from "./code/CodeEditor";
 export type { EditorPointRequest, EditorHoverTip, EditorHoverProvider } from "./code/editorPointer";
 export {
   PlainTextEditor,
+  RegisteredTextEditor,
   JsonEditor,
   RustEditor,
   XmlEditor,

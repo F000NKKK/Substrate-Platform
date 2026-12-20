@@ -12,6 +12,7 @@ import {
   type LspLocation,
   type LspLocationLink,
 } from "./convert";
+import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { showLanguageSymbols } from "./languageSymbols";
@@ -35,6 +36,7 @@ class DocumentSync {
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
+  private readonly stopDiagnostics: () => void;
 
   constructor(
     private readonly session: LspSession,
@@ -42,6 +44,10 @@ class DocumentSync {
     private readonly view: EditorView,
     private readonly onCapabilities: (value: unknown) => void,
   ) {
+    this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
+      if (this.stopped || this.timer !== undefined || (version !== undefined && version !== this.version)) return;
+      syncDiagnostics(view, items);
+    });
     const doc = view.state.doc;
     this.opened = session.didOpen(path, this.version, doc.toString()).then(() => true, () => false);
     this.queue = this.opened.then(() => {});
@@ -94,6 +100,7 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
+    this.stopDiagnostics();
     void this.flush().then((opened) => {
       if (opened) return this.session.didClose(this.path).catch(() => {});
     });

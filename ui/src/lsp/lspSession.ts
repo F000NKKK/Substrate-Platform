@@ -1,10 +1,10 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { clearDiagnostics, setDiagnostics } from "../infra/diagnostics";
+import { clearDiagnostics, setDiagnostics, type Diagnostic } from "../infra/diagnostics";
 import { errorText } from "../infra/i18n";
 import { reportError } from "../output/reportError";
 import { toDiagnostics, type LspDiagnostic } from "./convert";
 import type { LspHost } from "./lspHost";
-import { pathFromUri } from "./uri";
+import { pathFromUri, uriFromPath } from "./uri";
 
 /** The Error List's set for a server's diagnostics of one file. */
 function diagnosticsKey(root: string, language: string, path: string): string {
@@ -30,9 +30,9 @@ export class LspSession {
   start(): Promise<unknown> {
     if (this.closing) return Promise.reject(new Error("Language server session closed"));
     if (!this.started) {
-      watchDiagnostics(this.host);
       const key = sessionKey(this.host, this.root, this.language);
-      this.started = Promise.resolve(closingSessions.get(key)).catch(() => {}).then(() => {
+      this.started = Promise.resolve(closingSessions.get(key)).catch(() => {}).then(async () => {
+        await watchDiagnostics(this.host).catch(() => {});
         if (this.closing) return;
         return this.host.start(this.root, this.language);
       }).catch((err) => {
@@ -66,6 +66,23 @@ export class LspSession {
 
   async didClose(path: string): Promise<void> {
     await this.host.didClose(this.root, this.language, path);
+  }
+
+  /** Subscribe a document view to the same diagnostics that reach the Error List. */
+  onDiagnostics(path: string, receive: (items: readonly Diagnostic[], version?: number) => void): () => void {
+    const key = diagnosticsKey(this.root, this.language, pathFromUri(uriFromPath(path)) ?? path);
+    let hostListeners = diagnosticListeners.get(this.host);
+    if (!hostListeners) {
+      hostListeners = new Map();
+      diagnosticListeners.set(this.host, hostListeners);
+    }
+    const listeners = hostListeners.get(key) ?? new Set();
+    hostListeners.set(key, listeners);
+    listeners.add(receive);
+    return () => {
+      listeners.delete(receive);
+      if (listeners.size === 0) hostListeners.delete(key);
+    };
   }
 
   /** Stops the server and drops its diagnostics. */
@@ -113,19 +130,27 @@ export async function stopLspSessions(root?: string): Promise<void> {
   await Promise.all(closing.map((session) => session.stop().catch(() => {})));
 }
 
+type DiagnosticListener = (items: readonly Diagnostic[], version?: number) => void;
+const diagnosticListeners = new WeakMap<LspHost, Map<string, Set<DiagnosticListener>>>();
 const watched = new WeakMap<LspHost, Promise<UnlistenFn>>();
 
 /** Keeps every server's `publishDiagnostics` in the Error List, once per host. */
-function watchDiagnostics(host: LspHost): void {
-  if (watched.has(host)) return;
-  watched.set(
-    host,
-    host.onNotification(({ root, language, method, params }) => {
-      if (method !== "textDocument/publishDiagnostics") return;
-      const { uri, diagnostics } = params as { uri: string; diagnostics: LspDiagnostic[] };
-      const path = pathFromUri(uri);
-      if (path === undefined) return;
-      setDiagnostics(diagnosticsKey(root, language, path), toDiagnostics(path, diagnostics ?? [], language));
-    })
-  );
+function watchDiagnostics(host: LspHost): Promise<UnlistenFn> {
+  const running = watched.get(host);
+  if (running) return running;
+  const watching = host.onNotification(({ root, language, method, params }) => {
+    if (method !== "textDocument/publishDiagnostics") return;
+    const { uri, diagnostics, version } = params as { uri: string; diagnostics: LspDiagnostic[]; version?: number };
+    const path = pathFromUri(uri);
+    if (path === undefined) return;
+    const key = diagnosticsKey(root, language, path);
+    const items = toDiagnostics(path, diagnostics ?? [], language);
+    setDiagnostics(key, items);
+    diagnosticListeners.get(host)?.get(key)?.forEach((receive) => receive(items, version));
+  }).catch((failure) => {
+    watched.delete(host);
+    throw failure;
+  });
+  watched.set(host, watching);
+  return watching;
 }

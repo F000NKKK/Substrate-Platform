@@ -227,7 +227,29 @@ describe("lspExtension", () => {
       },
     });
     expect(getDiagnostics().map((d) => [d.file, d.line, d.column, d.message, d.origin])).toEqual([["/w/src/main.rs", 1, 4, "unused", "live"]]);
+    expect(view.dom.querySelector(".cm-lintRange-error")?.textContent).toBe("main");
     view.destroy();
+  });
+
+  it("paints only matching document versions and clears published squiggles", async () => {
+    const { host, notify } = fakeHost();
+    const view = editor(host, "fn main() {}");
+    try {
+      await settle();
+      const push = (version: number, diagnostics: { range: { start: {line: number; character: number}; end: {line: number; character: number} }; message: string }[]) => notify({
+        root: "/w",
+        language: "rust",
+        method: "textDocument/publishDiagnostics",
+        params: { uri: "file:///w/src/main.rs", version, diagnostics },
+      });
+      const items = [{ range: { start: { line: 0, character: 3 }, end: { line: 0, character: 7 } }, message: "match" }];
+      push(0, items);
+      expect(view.dom.querySelector(".cm-lintRange-error")).toBeNull();
+      push(1, items);
+      expect(view.dom.querySelector(".cm-lintRange-error")?.textContent).toBe("main");
+      push(1, []);
+      expect(view.dom.querySelector(".cm-lintRange-error")).toBeNull();
+    } finally { view.destroy(); }
   });
 
   it("jumps with Shift+click on a word when enabled", async () => {

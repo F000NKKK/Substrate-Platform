@@ -3,7 +3,7 @@ import { rust } from "@codemirror/lang-rust";
 import { autoCloseTags, xmlLanguage as xmlSyntax } from "@codemirror/lang-xml";
 import { useMemo } from "react";
 import { jsonLanguageProvider } from "../../../lsp/jsonLanguage";
-import { inlineDocumentationContexts } from "../../../lsp/documentationCode";
+import { documentationLanguageAliases, inlineDocumentationContexts } from "../../../lsp/documentationCode";
 import { documentationReferences, type DocumentationReference } from "../../../lsp/documentationLinks";
 import { languageIntelligence } from "../../../lsp/languageIntelligence";
 import { xmlLanguageProvider, type XmlSchema } from "../../../lsp/xmlLanguage";
@@ -57,6 +57,17 @@ export const pythonLanguage = StreamLanguage.define(python);
 export function PlainTextEditor(props: TextEditorProps) {
   return <TextEditor {...props} />;
 }
+
+/** A source editor that obtains its lexical grammar from the registered file type. */
+export function RegisteredTextEditor(props: TextEditorProps) {
+  const type = fileTypeOf(props.path);
+  const extensions = useMemo(() => [
+    ...(type?.extensions ?? []).map((name) => documentationLanguageAliases.of(name)),
+    ...(props.extensions ?? []),
+  ], [type, props.extensions]);
+  return <TextEditor {...props} language={type?.language} extensions={extensions} />;
+}
+
 
 export type JsonEditorProps = TextEditorProps & { schemas?: Parameters<typeof jsonLanguageProvider>[1] };
 
