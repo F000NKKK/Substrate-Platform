@@ -3,6 +3,7 @@
 use std::io;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 use substrate_installer_app::ports::tools::ToolControl;
 use substrate_run_process::kill_tree;
@@ -19,7 +20,9 @@ pub(super) fn supervise(
     arguments: &[String],
     control: &ToolControl<'_>,
 ) -> io::Result<Ended> {
-    let mut child = spawn(program, arguments)?;
+    let Some(mut child) = start(control, || spawn(program, arguments))? else {
+        return Ok(Ended::Cancelled);
+    };
     let output = Output::start(&mut child);
     let ended = watch(&mut child, &output, control);
     if ended.is_err() {
@@ -28,6 +31,27 @@ pub(super) fn supervise(
     }
     output.finish(control.output);
     ended
+}
+
+/// A cross-fork writer can briefly keep an otherwise ready executable busy.
+/// Retry only starting it, never the download or an already-started process.
+fn start<T>(
+    control: &ToolControl<'_>,
+    mut spawn: impl FnMut() -> io::Result<T>,
+) -> io::Result<Option<T>> {
+    let mut retries = 9;
+    loop {
+        if control.cancel.is_cancelled() {
+            return Ok(None);
+        }
+        match spawn() {
+            Err(error) if retries > 0 && error.kind() == io::ErrorKind::ExecutableFileBusy => {
+                retries -= 1;
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            result => return result.map(Some),
+        }
+    }
 }
 
 fn spawn(program: &Path, arguments: &[String]) -> io::Result<Child> {
@@ -71,5 +95,58 @@ fn watch(child: &mut Child, output: &Output, control: &ToolControl<'_>) -> io::R
         if let Some(status) = child.try_wait()? {
             return Ok(Ended::Exited(status));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use substrate_installer_app::control::CancelToken;
+
+    #[test]
+    fn retries_only_busy_executables() -> io::Result<()> {
+        let cancel = CancelToken::new();
+        let control = ToolControl {
+            cancel: &cancel,
+            output: &|_| {},
+        };
+        let mut calls = 0;
+        let result = start(&control, || {
+            calls += 1;
+            if calls == 1 {
+                Err(io::Error::from(io::ErrorKind::ExecutableFileBusy))
+            } else {
+                Ok(42)
+            }
+        })?;
+        assert_eq!(result, Some(42));
+        assert_eq!(calls, 2);
+
+        let mut denied_calls = 0;
+        let denied: io::Result<Option<()>> = start(&control, || {
+            denied_calls += 1;
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+        });
+        assert!(denied.is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied));
+        assert_eq!(denied_calls, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn cancellation_stops_busy_retry() -> io::Result<()> {
+        let cancel = CancelToken::new();
+        let control = ToolControl {
+            cancel: &cancel,
+            output: &|_| {},
+        };
+        let mut calls = 0;
+        let result: Option<()> = start(&control, || {
+            calls += 1;
+            cancel.cancel();
+            Err(io::Error::from(io::ErrorKind::ExecutableFileBusy))
+        })?;
+        assert_eq!(result, None);
+        assert_eq!(calls, 1);
+        Ok(())
     }
 }

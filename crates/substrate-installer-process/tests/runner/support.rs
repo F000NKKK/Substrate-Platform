@@ -4,7 +4,6 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
 
 use substrate_installer_app::control::CancelToken;
 use substrate_installer_app::ports::tools::{ToolCommand, ToolControl, ToolError, ToolRunner};
@@ -29,9 +28,7 @@ pub(crate) fn toolchain() -> Toolchain {
     Toolchain::new("1.99").expect("a toolchain")
 }
 
-/// Runs `command`, telling the lines. A script written a moment ago can be
-/// "text file busy" while another test's fork still holds its descriptor, so
-/// that one error is retried.
+/// Runs `command`, collecting the output lines.
 pub(crate) fn run(
     runner: &ProcessToolRunner,
     command: &ToolCommand,
@@ -43,33 +40,14 @@ pub(crate) fn run(
     (result, lines.into_inner().expect("lock"))
 }
 
-/// Runs a fake executable while treating transient Linux ETXTBSY as a retryable
-/// launch race. Both simple and observable-process tests share this behavior.
+/// Runs a fake executable with the provided output observer.
 pub(crate) fn run_with_output(
     runner: &ProcessToolRunner,
     command: &ToolCommand,
     cancel: &CancelToken,
     output: &dyn Fn(&str),
 ) -> Result<PathBuf, ToolError> {
-    let mut attempts = 0;
-    loop {
-        let result = runner.run(command, &ToolControl { cancel, output });
-        attempts += 1;
-        if attempts < 10 && text_file_busy(&result) {
-            std::thread::sleep(Duration::from_millis(30));
-            continue;
-        }
-        return result;
-    }
-}
-
-fn text_file_busy(result: &Result<PathBuf, ToolError>) -> bool {
-    let Err(ToolError::Unavailable { cause, .. }) = result else {
-        return false;
-    };
-    cause
-        .downcast_ref::<std::io::Error>()
-        .is_some_and(|error| error.kind() == std::io::ErrorKind::ExecutableFileBusy)
+    runner.run(command, &ToolControl { cancel, output })
 }
 
 pub(crate) fn runner(dir: &Path) -> ProcessToolRunner {
