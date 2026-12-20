@@ -3,6 +3,7 @@ import { rust } from "@codemirror/lang-rust";
 import { autoCloseTags, xmlLanguage as xmlSyntax } from "@codemirror/lang-xml";
 import { useMemo } from "react";
 import { jsonLanguageProvider } from "../../../lsp/jsonLanguage";
+import { documentationReferences, type DocumentationReference } from "../../../lsp/documentationLinks";
 import { languageIntelligence } from "../../../lsp/languageIntelligence";
 import { xmlLanguageProvider, type XmlSchema } from "../../../lsp/xmlLanguage";
 
@@ -63,8 +64,22 @@ export function JsonEditor({ path, schemas, ...props }: JsonEditorProps) {
   return <TextEditor {...props} path={path} language={language} />;
 }
 
+const rustWithDocumentation = [rustLanguage, documentationReferences.of((tree) => {
+  const links: DocumentationReference[] = [];
+  tree.iterate({ enter(node) {
+    if (node.name !== "macro_rules" || node.node.parent?.name !== "MacroDefinition") return;
+    const bang = node.node.nextSibling;
+    if (bang?.name === "!") links.push({
+      from: node.from, to: bang.to,
+      url: "https://doc.rust-lang.org/stable/reference/macros-by-example.html",
+      title: "Rust Reference · Macros by Example",
+    });
+  } });
+  return links;
+})];
+
 export function RustEditor(props: CodeEditorProps) {
-  return <CodeEditor {...props} language={rustLanguage} />;
+  return <CodeEditor {...props} language={rustWithDocumentation} />;
 }
 
 export function XmlEditor(props: TextEditorProps) {

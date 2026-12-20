@@ -1,4 +1,13 @@
-import { expect, it } from "vitest";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { rust } from "@codemirror/lang-rust";
+import { EditorState } from "@codemirror/state";
+import { tags } from "@lezer/highlight";
+import { expect, it, vi } from "vitest";
+import { openLink } from "../infra/host/openLink";
+import { documentationReferences } from "./documentationLinks";
+
+vi.mock("../infra/host/openLink", () => ({ openLink: vi.fn(async () => {}) }));
+
 import { hoverDocumentation } from "./hoverDocumentation";
 
 it("renders Markdown signatures and emphasis from Rust documentation", () => {
@@ -13,10 +22,45 @@ it("renders Markdown signatures and emphasis from Rust documentation", () => {
   expect(content.lastElementChild?.textContent).toBe("**literal**");
 });
 
-it("does not render workspace HTML, active links, or remote images", () => {
+it("opens explicit HTTP links on click but blocks other schemes, raw HTML and remote resources", () => {
   const content = hoverDocumentation({ kind: "markdown", value:
-    '<img src="https://invalid.test/x" onerror="boom()">\n\n[reference](https://invalid.test) ![image](https://invalid.test/image)',
+    '<img src="https://invalid.test/x" onerror="boom()">\n\n'
+    + '[reference](https://example.test/guide) [local](file:///tmp/work) [bad](javascript:alert%281%29) '
+    + '[relative](guide.html) ![image](https://invalid.test/image)',
   });
-  expect(content.querySelector("a, img, script, [onerror]")).toBeNull();
-  expect(content.textContent).toContain("reference");
+  const links = content.querySelectorAll("a");
+  expect(links).toHaveLength(1);
+  expect(links[0].href).toBe("https://example.test/guide");
+  expect(content.querySelector("img, script, [onerror]")).toBeNull();
+  expect(openLink).not.toHaveBeenCalled();
+  links[0].click();
+  expect(openLink).toHaveBeenCalledExactlyOnceWith("https://example.test/guide");
+});
+
+it("uses the current editor theme for fenced samples and folds only nonempty examples", () => {
+  const state = EditorState.create({ extensions: [
+    rust(), syntaxHighlighting(HighlightStyle.define([{ tag: tags.keyword, class: "current-keyword" }])),
+  ] });
+  const content = hoverDocumentation({ kind: "markdown", value:
+    "Intro\n\n## Examples\n\n```rust,ignore\nfn f() {}\n```\n\n## Empty",
+  }, state);
+  const details = content.querySelector("details");
+  expect(details?.querySelector("summary")?.textContent).toBe("Examples");
+  expect(details?.querySelector(".current-keyword")?.textContent).toBe("fn");
+  expect(details?.querySelector("code")?.textContent?.trim()).toBe("fn f() {}");
+  expect(content.textContent).not.toContain("Empty");
+});
+
+it("preserves code text and links only explicit ranges on a declaration", () => {
+  const state = EditorState.create({ extensions: [
+    rust(), documentationReferences.of(() => [
+      { from: 0, to: 12, url: "https://example.test/macro" },
+      { from: 13, to: 14, url: "file:///tmp/not-opened" },
+    ]),
+  ] });
+  const value = "macro_rules! example";
+  const content = hoverDocumentation({ language: "rust", value }, state);
+  expect(content.querySelector("pre code")?.textContent).toBe(value);
+  expect(content.querySelectorAll("a")).toHaveLength(1);
+  expect(content.querySelector("a")?.textContent).toBe("macro_rules!");
 });

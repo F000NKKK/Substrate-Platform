@@ -2,7 +2,7 @@
 // what's read here is typed: a server's JSON is otherwise passed along.
 
 import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
-import type { Text } from "@codemirror/state";
+import type { EditorState, Text } from "@codemirror/state";
 import { completionDocumentation } from "./completionDocumentation";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
 import type { FileOpenRequest } from "../documents/fileOpenBus";
@@ -166,23 +166,23 @@ function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits
 type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
 
 /** A resolve reply may enrich the information pane, never modify the original edit. */
-function completionInfo(item: LspCompletionItem, resolve?: ResolveCompletion): Completion["info"] {
+function completionInfo(item: LspCompletionItem, resolve?: ResolveCompletion, editor?: () => EditorState): Completion["info"] {
   const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
   const documentation = markupText(item.documentation).trim() ? item.documentation : undefined;
   if (documentation || !resolve) {
-    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation) : undefined;
+    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation, editor?.()) : undefined;
   }
   let resolved: Promise<LspCompletionItem | null> | undefined;
   return async () => {
     const reply = await (resolved ??= resolve(item).catch(() => null));
     const docs = markupText(reply?.documentation).trim() ? reply?.documentation : undefined;
-    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs);
+    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs, editor?.());
   };
 }
 
 /** One popup range, but each item applies exactly its own server edit. */
 export function toCompletions(
-  doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion,
+  doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion, editor?: () => EditorState,
 ) {
   const items = result === null ? [] : Array.isArray(result) ? result : result.items;
   let start = cursor;
@@ -207,7 +207,7 @@ export function toCompletions(
       sortText: item.sortText,
       type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.labelDetails?.detail || ((labelCounts.get(item.label) ?? 0) > 1 ? item.detail : undefined),
-      info: completionInfo(item, resolve),
+      info: completionInfo(item, resolve, editor),
       apply(view, completion) {
         if (view.state.doc !== doc || view.state.readOnly) return;
         if (applySnippet) {

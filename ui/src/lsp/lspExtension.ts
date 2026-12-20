@@ -141,7 +141,7 @@ export function lspExtension(
         signal.aborted || view.state.doc !== doc
           ? Promise.resolve(null)
           : session.request<LspCompletionItem | null>("completionItem/resolve", item) : undefined;
-      const converted = toCompletions(doc, result, wordStart, offset, resolve);
+      const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state);
       return converted.options.length ? converted : null;
     },
     async hover({ view, offset }) {

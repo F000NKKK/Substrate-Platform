@@ -96,3 +96,50 @@
   overflow: visible;
   white-space: normal;
 }
+
+.sp-lsp-hover,
+.sp-completion-documentation {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-border-strong) transparent;
+  scrollbar-gutter: stable;
+  user-select: text;
+}
+
+.sp-lsp-hover :is(h1, h2, h3, h4, h5, h6, summary) {
+  font-size: 1em;
+  font-weight: 650;
+}
+
+.sp-lsp-hover details {
+  padding: var(--sp-space-xs) 0;
+  border-top: 1px solid var(--sp-border);
+}
+
+.sp-lsp-hover details > summary {
+  cursor: pointer;
+  margin-bottom: var(--sp-space-xs);
+}
+
+.sp-lsp-hover strong {
+  color: var(--sp-text);
+  font-weight: 700;
+}
+
+.sp-lsp-hover :not(pre) > code {
+  background: var(--sp-surface-1);
+  border-radius: var(--sp-radius-xs);
+  padding-inline: 0.18em;
+}
+
+.sp-lsp-hover pre {
+  padding: var(--sp-space-xs);
+  border-radius: var(--sp-radius-xs);
+  background: var(--sp-surface-1);
+  overflow-wrap: anywhere;
+}
+
+.sp-doc-link {
+  color: var(--sp-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}

@@ -29,7 +29,7 @@ export function jsonLanguageProvider(path: string, schemas: SchemaConfiguration[
       const { service, document, position, parsed } = await parse(request);
       if (request.signal.aborted) return null;
       const result = await service.doComplete(document, position, parsed);
-      return toCompletions(doc, result, request.wordStart, request.offset);
+      return toCompletions(doc, result, request.wordStart, request.offset, undefined, () => request.view.state);
     },
     async hover(request) {
       const doc = request.view.state.doc;

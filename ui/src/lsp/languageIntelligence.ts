@@ -148,7 +148,7 @@ function sharedLanguageIntelligence(): Extension {
     return {
       pos: hit.from, end: hit.to, above: true,
       create: () => {
-        const dom = hoverDocumentation(hit.contents);
+        const dom = hoverDocumentation(hit.contents, view.state);
         if (hit.location) {
           const location = dom.appendChild(document.createElement("small"));
           location.className = "cm-language-hover-location";
@@ -174,6 +174,7 @@ function sharedLanguageIntelligence(): Extension {
       blur: (_event, view) => { view.plugin(linking)?.show(false); },
       mousemove: (event, view) => { view.plugin(linking)?.show(event.ctrlKey || event.metaKey || (hasShiftClick(view) && event.shiftKey)); },
       mousedown: (event, view) => {
+        if (event.target instanceof Element && event.target.closest(".sp-doc-link")) return false;
         const shift = hasShiftClick(view) && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
         if (!(event.ctrlKey || event.metaKey || shift) || event.button !== 0) return false;
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });

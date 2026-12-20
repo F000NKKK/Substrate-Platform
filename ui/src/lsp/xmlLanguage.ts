@@ -32,7 +32,7 @@ export function xmlLanguageProvider(schema?: XmlSchema): LanguageIntelligencePro
       if (!result) return null;
       return { ...result, options: result.options.map((option) => {
         const contents = documentation(option);
-        return contents ? { ...option, info: () => hoverDocumentation(contents) } : option;
+        return contents ? { ...option, info: () => hoverDocumentation(contents, view.state) } : option;
       }) };
     },
     async hover({ view, offset }) {
