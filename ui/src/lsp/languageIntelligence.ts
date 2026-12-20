@@ -16,6 +16,7 @@ export interface LanguageRequest {
 export interface CompletionRequest extends LanguageRequest {
   readonly wordStart: number;
   readonly explicit: boolean;
+  readonly trigger?: string;
   readonly signal: AbortSignal;
 }
 
@@ -44,15 +45,15 @@ export function languageCompletionSource(provider: LanguageIntelligenceProvider)
     if (!view || state.readOnly || !provider.complete) return null;
     const word = context.matchBefore(identifierBefore);
     const lineStart = state.doc.lineAt(pos).from;
-    const before = state.doc.sliceString(lineStart, pos).trimEnd();
-    const triggered = provider.triggers?.some((trigger) => before.endsWith(trigger)) ?? false;
+    const before = state.doc.sliceString(lineStart, pos);
+    const triggered = provider.triggers?.find((trigger) => before.endsWith(trigger));
     if (!context.explicit && !word && !triggered) return null;
     const cancellation = new AbortController();
     context.addEventListener("abort", () => cancellation.abort(), { onDocChange: true });
     try {
       const result = await provider.complete({
         view, offset: pos, text: state.doc.toString(),
-        wordStart: word?.from ?? pos, explicit: context.explicit, signal: cancellation.signal,
+        wordStart: word?.from ?? pos, explicit: context.explicit, trigger: triggered, signal: cancellation.signal,
       });
       if (context.aborted || cancellation.signal.aborted || view.state.doc !== state.doc || !result?.options.length) return null;
       const to = result.to ?? pos;

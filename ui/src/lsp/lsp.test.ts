@@ -110,13 +110,20 @@ describe("convert", () => {
           { label: "x", kind: 6, textEdit: { newText: "x", range: { start: { line: 1, character: 7 }, end: { line: 1, character: 8 } } } },
         ],
       },
-      20
+      20, 20
     );
     expect(result.from).toBe(19);
-    expect(result.options.map((o) => [o.label, o.type, o.info, o.apply])).toEqual([
-      ["println!", "function", "Prints.", "println!"],
-      ["x", "variable", undefined, "x"],
-    ]);
+    expect(result.options.map((o) => [o.label, o.type])).toEqual([["println!", "function"], ["x", "variable"]]);
+    const [option] = result.options;
+    if (typeof option.info !== "function") throw new Error("Missing documentation");
+    expect((option.info(option) as HTMLElement).querySelector("p")?.textContent).toBe("Prints.");
+    const view = new EditorView({ state: EditorState.create({ doc }) });
+    try {
+      const replacement = result.options[1];
+      if (typeof replacement.apply !== "function") throw new Error("Missing replacement");
+      replacement.apply(view, replacement, result.from, 20);
+      expect(view.state.doc.toString()).toBe(doc.toString().slice(0, 19) + "x" + doc.toString().slice(20));
+    } finally { view.destroy(); }
   });
 
   it("joins hover contents and finds a definition's target", () => {
@@ -242,4 +249,32 @@ describe("lspExtension", () => {
     stop();
     view.destroy();
   });
+});
+
+it("applies Rust's completion and accompanying import in one editor update", () => {
+  const view = new EditorView({ state: EditorState.create({ doc: "fn main() { MapOld }" }) });
+  try {
+    const edit = { start: { line: 0, character: 12 }, end: { line: 0, character: 18 } };
+    const importAt = { line: 0, character: 0 };
+    const result = toCompletions(view.state.doc, [
+      {
+        label: "HashMap",
+        textEdit: { range: edit, newText: "HashMap" },
+        additionalTextEdits: [{ range: { start: importAt, end: importAt }, newText: "use std::collections::HashMap;\n" }],
+      },
+      {
+        label: "Broken overlapping edit", textEdit: { range: edit, newText: "Other" },
+        additionalTextEdits: [{ range: edit, newText: "must not apply" }],
+      },
+    ], 12, 15);
+    expect(result.options.map((option) => option.label)).toEqual(["HashMap"]);
+    const option = result.options[0];
+    if (typeof option.apply !== "function") throw new Error("Missing Rust edit");
+    option.apply(view, option, result.from, 15);
+    expect(view.state.doc.toString()).toBe("use std::collections::HashMap;\nfn main() { HashMap }");
+    expect(view.state.selection.main.head).toBe(view.state.doc.length - 2);
+    // A result from an earlier document must not repeat its edit.
+    option.apply(view, option, result.from, 15);
+    expect(view.state.doc.lines).toBe(2);
+  } finally { view.destroy(); }
 });

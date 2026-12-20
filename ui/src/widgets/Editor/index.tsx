@@ -22,7 +22,7 @@ export {
   xmlLanguage,
   xmlSchemaLanguage,
 } from "./code/languageEditors";
-export type { XmlSchema } from "./code/languageEditors";
+export type { JsonEditorProps, XmlSchema } from "./code/languageEditors";
 export { editorSyncListener, editorApplyText, editorRevealRange, editorSetLinkedRange, linkedRangeHighlight } from "./code/editorSync";
 export type { EditorSyncUpdate } from "./code/editorSync";
 export type { EditorView } from "@codemirror/view";

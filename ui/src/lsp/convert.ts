@@ -1,8 +1,9 @@
 // The protocol's shapes as the editor and the Error List take them. Only
 // what's read here is typed: a server's JSON is otherwise passed along.
 
-import type { Completion } from "@codemirror/autocomplete";
+import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
 import type { Text } from "@codemirror/state";
+import { hoverDocumentation } from "./hoverDocumentation";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
 import type { FileOpenRequest } from "../documents/fileOpenBus";
 import { pathFromUri } from "./uri";
@@ -51,8 +52,11 @@ export interface LspCompletionItem {
   kind?: number;
   detail?: string;
   documentation?: LspMarkup;
+  filterText?: string;
   insertText?: string;
-  textEdit?: { newText: string; range?: LspRange; insert?: LspRange };
+  insertTextFormat?: number;
+  textEdit?: { newText: string; range?: LspRange; insert?: LspRange; replace?: LspRange };
+  additionalTextEdits?: { range: LspRange; newText: string }[];
 }
 
 export type LspCompletionResult = LspCompletionItem[] | { isIncomplete?: boolean; items: LspCompletionItem[] } | null;
@@ -124,23 +128,77 @@ export function markupText(markup: LspMarkup | LspMarkup[] | undefined): string 
   return "```" + markup.language + "\n" + markup.value + "\n```";
 }
 
-/** A completion list as CodeMirror's options; `from` is where the typed word starts. */
-export function toCompletions(doc: Text, result: LspCompletionResult, from: number): { from: number; options: Completion[] } {
+/** Convert common LSP tab stops and preserve literal dollar signs. */
+function snippetTemplate(text: string): string {
+  return text.replace(/\\[$}\\]|\$\d+/g, (part, at: number) => {
+    if (part === "\\$") return text[at + 2] === "{" ? "$\\" : "$";
+    if (part === "\\\\") return "\\";
+    if (part === "\\}") return part; // CodeMirror unescapes closing braces too.
+    return "$" + "{" + part.slice(1) + "}";
+  });
+}
+
+function editOffset(doc: Text, pos: LspPosition): number | undefined {
+  if (!Number.isSafeInteger(pos.line) || pos.line < 0 || pos.line >= doc.lines) return;
+  const line = doc.line(pos.line + 1);
+  if (!Number.isSafeInteger(pos.character) || pos.character < 0 || pos.character > line.length) return;
+  return line.from + pos.character;
+}
+
+function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits"], left: number, right: number) {
+  const changes = [];
+  for (const edit of edits ?? []) {
+    const from = editOffset(doc, edit.range.start);
+    const to = editOffset(doc, edit.range.end);
+    if (from === undefined || to === undefined || to < from || from === left || (from < right && to > left)) return;
+    changes.push({ from, to, insert: edit.newText });
+  }
+  changes.sort((a, b) => a.from - b.from);
+  for (let i = 1; i < changes.length; i++) {
+    if (changes[i].from === changes[i - 1].from || changes[i].from < changes[i - 1].to) return;
+  }
+  return changes;
+}
+
+/** One popup range, but each item applies exactly its own server edit. */
+export function toCompletions(doc: Text, result: LspCompletionResult, from: number, cursor: number) {
   const items = result === null ? [] : Array.isArray(result) ? result : result.items;
-  let start = from;
-  const options = items.map((item) => {
+  let start = cursor;
+  const options: Completion[] = [];
+  for (const item of items) {
     const edit = item.textEdit;
-    const range = edit?.range ?? edit?.insert;
-    if (range) start = Math.min(start, toOffset(doc, range.start));
-    const info = markupText(item.documentation);
-    return {
-      label: item.label,
+    const range = edit?.range ?? edit?.replace ?? edit?.insert;
+    const left = range ? editOffset(doc, range.start) : from;
+    const right = range ? editOffset(doc, range.end) : cursor;
+    if (left === undefined || right === undefined || left > cursor || right < cursor) continue;
+    const insert = edit?.newText ?? item.insertText ?? item.label;
+    const applySnippet = item.insertTextFormat === 2 ? snippet(snippetTemplate(insert)) : null;
+    const extras = companionEdits(doc, item.additionalTextEdits, left, right);
+    if (!extras || (applySnippet && extras.length)) continue;
+    start = Math.min(start, left);
+    const documentation = item.documentation;
+    options.push({
+      label: item.filterText ?? item.label,
+      displayLabel: item.filterText ? item.label : undefined,
       type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.detail,
-      info: info || undefined,
-      apply: edit?.newText ?? item.insertText ?? item.label,
-    };
-  });
+      info: documentation && markupText(documentation).trim() ? () => hoverDocumentation(documentation) : undefined,
+      apply(view, completion) {
+        if (view.state.doc !== doc || view.state.readOnly) return;
+        if (applySnippet) {
+          applySnippet(view, completion, left, right);
+          return;
+        }
+        const anchor = (extras.length ? view.state.changes(extras).mapPos(left) : left) + view.state.toText(insert).length;
+        view.dispatch({
+          changes: [...extras, { from: left, to: right, insert }],
+          selection: { anchor },
+          annotations: pickedCompletion.of(completion),
+          userEvent: "input.complete",
+        });
+      },
+    });
+  }
   return { from: start, options };
 }
 

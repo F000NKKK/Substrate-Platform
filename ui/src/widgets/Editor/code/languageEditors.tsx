@@ -1,6 +1,12 @@
 import { json } from "@codemirror/lang-json";
 import { rust } from "@codemirror/lang-rust";
-import { xml, type AttrSpec, type ElementSpec } from "@codemirror/lang-xml";
+import { autoCloseTags, xmlLanguage as xmlSyntax } from "@codemirror/lang-xml";
+import { useMemo } from "react";
+import { jsonLanguageProvider } from "../../../lsp/jsonLanguage";
+import { languageIntelligence } from "../../../lsp/languageIntelligence";
+import { xmlLanguageProvider, type XmlSchema } from "../../../lsp/xmlLanguage";
+
+export type { XmlSchema } from "../../../lsp/xmlLanguage";
 import { java } from "@codemirror/lang-java";
 import { markdown } from "@codemirror/lang-markdown";
 import { StreamLanguage } from "@codemirror/language";
@@ -35,7 +41,8 @@ import { TextEditor, type TextEditorProps } from "./TextEditor";
 
 export const jsonLanguage = json();
 export const rustLanguage = rust();
-export const xmlLanguage = xml();
+export const xmlLanguage: Extension = [xmlSyntax, autoCloseTags];
+const xmlIntelligence = xmlSchemaLanguage({ elements: [] });
 export const javaLanguage = java();
 export const markdownLanguage = markdown();
 export const tomlLanguage = StreamLanguage.define(toml);
@@ -49,8 +56,11 @@ export function PlainTextEditor(props: TextEditorProps) {
   return <TextEditor {...props} />;
 }
 
-export function JsonEditor(props: TextEditorProps) {
-  return <TextEditor {...props} language={jsonLanguage} />;
+export type JsonEditorProps = TextEditorProps & { schemas?: Parameters<typeof jsonLanguageProvider>[1] };
+
+export function JsonEditor({ path, schemas, ...props }: JsonEditorProps) {
+  const language = useMemo(() => [jsonLanguage, languageIntelligence(jsonLanguageProvider(path, schemas))], [path, schemas]);
+  return <TextEditor {...props} path={path} language={language} />;
 }
 
 export function RustEditor(props: CodeEditorProps) {
@@ -58,7 +68,7 @@ export function RustEditor(props: CodeEditorProps) {
 }
 
 export function XmlEditor(props: TextEditorProps) {
-  return <TextEditor {...props} language={xmlLanguage} />;
+  return <TextEditor {...props} language={xmlIntelligence} />;
 }
 
 export function JavaEditor(props: CodeEditorProps) {
@@ -93,20 +103,9 @@ export function PythonEditor(props: CodeEditorProps) {
   return <CodeEditor {...props} language={pythonLanguage} />;
 }
 
-/** An XML vocabulary — its elements and their attributes (with values to offer, for enums) — for completion. */
-export interface XmlSchema {
-  elements: readonly ElementSpec[];
-  /** Attributes the elements refer to by name; `global: true` ones are offered on every element. */
-  attributes?: readonly AttrSpec[];
-}
-
-/**
- * XML highlighting with completion of `schema`'s element and attribute names
- * and attribute values, and auto-closed tags — for an editor of one XML
- * dialect. Build it once (module level or `useMemo`), like the languages above.
- */
+/** XML highlighting, auto-close and shared intelligence for one XML dialect. */
 export function xmlSchemaLanguage(schema: XmlSchema): Extension {
-  return xml({ elements: schema.elements, attributes: schema.attributes, autoCloseTags: true });
+  return [xmlLanguage, languageIntelligence(xmlLanguageProvider(schema))];
 }
 
 /** The syntax highlighting the language editors use for `path`'s kind of file (its `FileType.language`) — for a CodeMirror view outside them (a diff). `undefined` for plain text. */
