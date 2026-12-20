@@ -15,3 +15,5 @@ export { completionSymbolIcon, languageSymbolTheme, languageSymbols, showLanguag
 export type { SymbolRange, SymbolRole } from "./languageSymbols";
 export { utf8LanguageProvider, utf8SymbolRanges } from "./utf8Language";
 export type { ByteCompletion, ByteSemanticToken } from "./utf8Language";
+
+export type { LanguageSignature, SignatureRequest } from "./signatureHelp";

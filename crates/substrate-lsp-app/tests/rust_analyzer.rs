@@ -20,7 +20,10 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     )
     .expect("server supplies completion documentation and replacement range");
     let main = dir.join("src/main.rs");
-    let text = "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n";
+    let text = concat!(
+        "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n",
+        "fn scale(value: i32, factor: i32) -> i32 { value * factor }\n",
+    );
     std::fs::write(&main, text).unwrap();
 
     let server = ServerDefinition::new("rust-analyzer");
@@ -47,8 +50,32 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
 
     verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
     verify_completion(&client, &main, text, &at(2, 15));
+    verify_signature(&client, &main, text);
     client.shutdown();
     std::fs::remove_dir_all(&dir).ok();
+}
+
+fn verify_signature(client: &Client, main: &std::path::Path, text: &str) {
+    let prefix = "fn main() { let _ = scale(12, ";
+    let code = text.replace("fn main() { answer(); }", &format!("{prefix}); }}"));
+    client
+        .did_change(main, 3, &code)
+        .expect("send call with an incomplete second argument");
+    let column = u32::try_from(prefix.len()).expect("short ASCII fixture");
+    let params = json!({
+        "textDocument": { "uri": uri::from_path(main) },
+        "position": { "line": 2, "character": column },
+    });
+    eventually(client, "textDocument/signatureHelp", &params, |result| {
+        let sig = &result["signatures"][0];
+        let parameter = &sig["parameters"][1]["label"];
+        (result["activeParameter"] == 1 || sig["activeParameter"] == 1)
+            && parameter.as_array().is_some_and(|range| range.len() == 2)
+            && sig["label"]
+                .as_str()
+                .is_some_and(|label| label.contains("factor: i32"))
+    })
+    .expect("rust-analyzer returns active signature and UTF-16 parameter offsets");
 }
 
 fn verify_semantic_tokens(client: &Client, capabilities: &Value, uri: &str) {

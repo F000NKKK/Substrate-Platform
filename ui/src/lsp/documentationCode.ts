@@ -4,22 +4,32 @@ import { highlightTree } from "@lezer/highlight";
 import { documentationLink, documentationReferences } from "./documentationLinks";
 
 /** Use the live editor's parser and theme, not a second language highlighter. */
-export function documentationCode(text: string, state?: EditorState, hint?: string): HTMLElement {
+export function documentationCode(
+  text: string, state?: EditorState, hint?: string, active?: { from: number; to: number },
+): HTMLElement {
   const code = document.createElement("code");
   const syntax = state?.facet(language);
-  if (!state || !syntax || text.length > 16_384
-      || (hint && hint !== "code" && hint.split(/[,\s]/, 1)[0].toLowerCase() !== syntax.name.toLowerCase())) {
-    code.textContent = text;
-    return code;
+  const highlighting = state && syntax && text.length <= 16_384
+    && (!hint || hint === "code" || hint.split(/[,\s]/, 1)[0].toLowerCase() === syntax.name.toLowerCase());
+  const tree = highlighting ? syntax.parser.parse(text) : undefined;
+  const valid = ({ from, to }: { from: number; to: number }) =>
+    Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from < to && to <= text.length;
+  const ranges = tree && state
+    ? state.facet(documentationReferences).flatMap((find) => find(tree, text)).flatMap((reference) => {
+        if (!valid(reference) || (active && reference.from < active.to && reference.to > active.from)) return [];
+        const link = documentationLink(reference.url, reference.title);
+        return link ? [{ from: reference.from, to: reference.to, node: link as HTMLElement }] : [];
+      })
+    : [];
+  if (active && valid(active)) {
+    const mark = document.createElement("strong");
+    mark.className = "sp-active-parameter";
+    ranges.push({ ...active, node: mark });
   }
-
-  const tree = syntax.parser.parse(text);
-  const references = state.facet(documentationReferences).flatMap((find) => find(tree, text))
-    .filter(({ from, to }) => Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from < to && to <= text.length)
-    .sort((a, b) => a.from - b.from);
+  ranges.sort((a, b) => a.from - b.from);
   const fragments: { from: number; to: number; classes: string }[] = [];
   let end = 0;
-  highlightTree(tree, { style: (tags) => highlightingFor(state, tags) }, (from, to, classes) => {
+  if (tree && state) highlightTree(tree, { style: (tags) => highlightingFor(state, tags) }, (from, to, classes) => {
     if (end < from) fragments.push({ from: end, to: from, classes: "" });
     fragments.push({ from, to, classes });
     end = to;
@@ -43,14 +53,12 @@ export function documentationCode(text: string, state?: EditorState, hint?: stri
   }
 
   let from = 0;
-  for (const reference of references) {
-    if (reference.from < from) continue;
-    const link = documentationLink(reference.url, reference.title);
-    if (!link) continue;
-    appendRange(code, from, reference.from);
-    code.appendChild(link);
-    appendRange(link, reference.from, reference.to);
-    from = reference.to;
+  for (const range of ranges) {
+    if (range.from < from) continue;
+    appendRange(code, from, range.from);
+    code.appendChild(range.node);
+    appendRange(range.node, range.from, range.to);
+    from = range.to;
   }
   appendRange(code, from, text.length);
   return code;

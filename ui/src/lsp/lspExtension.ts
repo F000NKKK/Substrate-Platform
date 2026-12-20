@@ -13,6 +13,7 @@ import {
   type LspLocationLink,
 } from "./convert";
 import { languageIntelligence } from "./languageIntelligence";
+import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
 import type { LspSession } from "./lspSession";
@@ -99,13 +100,23 @@ class DocumentSync {
   }
 }
 
-function completionCapabilities(value: unknown) {
-  const capabilities = value as { completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean } } | undefined;
-  const provider = capabilities?.completionProvider;
-  const triggers = provider?.triggerCharacters;
+function stringList(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
+}
+
+function serverCapabilities(value: unknown) {
+  const caps = value as {
+    completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
+    signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
+  } | undefined;
   return {
-    triggers: Array.isArray(triggers) ? triggers.filter((trigger): trigger is string => typeof trigger === "string" && trigger.length > 0) : [],
-    canResolve: provider?.resolveProvider === true,
+    triggers: stringList(caps?.completionProvider?.triggerCharacters),
+    canResolve: caps?.completionProvider?.resolveProvider === true,
+    signatures: !!caps?.signatureHelpProvider,
+    signatureTriggers: [
+      ...stringList(caps?.signatureHelpProvider?.triggerCharacters),
+      ...stringList(caps?.signatureHelpProvider?.retriggerCharacters),
+    ],
   };
 }
 
@@ -123,26 +134,40 @@ function at(view: EditorView, path: string, pos: number) {
 export function lspExtension(
   session: LspSession, path: string, { shiftClick = false }: { shiftClick?: boolean } = {},
 ): Extension {
-  let completion = completionCapabilities(undefined);
+  let capabilities = serverCapabilities(undefined);
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view, (value) => {
-    completion = completionCapabilities(value);
+    capabilities = serverCapabilities(value);
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
   return [sync, Prec.high(languageIntelligence({
-    get triggers() { return completion.triggers; },
+    get triggers() { return capabilities.triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;
       if (!await ready(view)) return null;
       if (signal.aborted || view.state.doc !== doc) return null;
       const context = !explicit && trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 };
       const result = await session.request<LspCompletionResult>("textDocument/completion", { ...at(view, path, offset), context });
-      const resolve = completion.canResolve ? (item: LspCompletionItem) =>
+      const resolve = capabilities.canResolve ? (item: LspCompletionItem) =>
         signal.aborted || view.state.doc !== doc
           ? Promise.resolve(null)
           : session.request<LspCompletionItem | null>("completionItem/resolve", item) : undefined;
       const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state);
       return converted.options.length ? converted : null;
+    },
+    get signatureTriggers() { return capabilities.signatureTriggers; },
+    async signatures({ view, offset, trigger, explicit, retrigger, signal }) {
+      const doc = view.state.doc;
+      if (!await ready(view) || !capabilities.signatures || signal.aborted || view.state.doc !== doc) return null;
+      const context = {
+        triggerKind: explicit ? 1 : trigger ? 2 : 3,
+        triggerCharacter: trigger,
+        isRetrigger: retrigger,
+      };
+      const result = await session.request<LspSignatureHelp | null>("textDocument/signatureHelp", {
+        ...at(view, path, offset), context,
+      });
+      return fromLspSignatureHelp(result);
     },
     async hover({ view, offset }) {
       const doc = view.state.doc;

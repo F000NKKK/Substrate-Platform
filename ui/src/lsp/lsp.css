@@ -29,11 +29,12 @@
   box-shadow: var(--sp-shadow-md);
 }
 
-.cm-tooltip.cm-tooltip-autocomplete > ul > li {
-  padding: 3px var(--sp-space-sm);
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  line-height: 1.5;
+  padding: 2px var(--sp-space-sm);
 }
 
-.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
   background: var(--sp-accent-soft);
   color: var(--sp-text);
   box-shadow: inset 2px 0 var(--sp-accent);
@@ -62,13 +63,17 @@
 }
 
 .sp-completion-documentation {
-  width: min(390px, 52vw);
-  max-height: min(280px, 48vh);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  max-height: min(310px, 49vh, var(--sp-doc-card-height, 310px));
   overflow: auto;
   color: var(--sp-text);
   font-family: var(--sp-font-ui);
   font-size: var(--sp-font-size-sm);
-  line-height: 1.45;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
 
 .sp-completion-heading {
@@ -79,7 +84,9 @@
   border-bottom: 1px solid var(--sp-border);
   font-family: var(--sp-font-mono);
   font-weight: 650;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .sp-completion-declaration {
@@ -118,7 +125,13 @@
 .sp-lsp-hover details > summary {
   cursor: pointer;
   margin-bottom: var(--sp-space-xs);
+  padding: 3px 4px;
+  border-radius: var(--sp-radius-xs);
 }
+
+.sp-lsp-hover details > summary:hover,
+.sp-lsp-hover details > summary:focus-visible { background: var(--sp-hover); }
+.sp-lsp-hover details[open] > summary { background: var(--sp-surface-3); }
 
 .sp-lsp-hover strong {
   color: var(--sp-text);
@@ -132,9 +145,11 @@
 }
 
 .sp-lsp-hover pre {
-  padding: var(--sp-space-xs);
+  max-width: 100%;
+  padding: 6px 8px;
   border-radius: var(--sp-radius-xs);
   background: var(--sp-surface-1);
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
@@ -142,4 +157,61 @@
   color: var(--sp-accent);
   text-decoration: underline;
   text-underline-offset: 0.16em;
+}
+
+.sp-doc-link:focus-visible {
+  outline: 1px solid var(--sp-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.cm-tooltip.sp-positioned-completion-info {
+  box-sizing: border-box;
+  max-width: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.cm-tooltip:has(> .sp-parameter-info) {
+  border: 1px solid var(--sp-border-strong);
+  border-radius: var(--sp-radius-sm);
+  background: var(--sp-surface-2);
+}
+
+.sp-parameter-info {
+  max-width: min(62ch, calc(100vw - 24px));
+  box-sizing: border-box;
+  background: var(--sp-surface-2);
+  color: var(--sp-text);
+  border-radius: var(--sp-radius-sm);
+  box-shadow: var(--sp-shadow-md);
+}
+
+.sp-parameter-info > pre {
+  padding: var(--sp-space-sm);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-family: var(--sp-font-mono);
+  background: var(--sp-surface-1);
+  line-height: 1.55;
+}
+
+.sp-active-parameter {
+  background: var(--sp-accent-soft);
+  border-radius: 2px;
+  padding-block: 1px;
+  text-decoration: underline solid var(--sp-accent) 1px;
+  text-underline-offset: 3px;
+  box-shadow: inset 0 -1px var(--sp-accent);
+  font-weight: 750;
+}
+
+.sp-parameter-info > pre + .sp-lsp-hover {
+  border-top: 1px solid var(--sp-border);
+  padding-inline: var(--sp-space-sm);
+  max-height: min(220px, 36vh);
+  overscroll-behavior: contain;
+  white-space: normal;
 }

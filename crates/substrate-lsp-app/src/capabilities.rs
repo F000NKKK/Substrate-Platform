@@ -38,7 +38,12 @@ pub(crate) fn client() -> Value {
                 "multilineTokenSupport": false
             },
             "signatureHelp": {
-                "signatureInformation": { "documentationFormat": markup },
+                "contextSupport": true,
+                "signatureInformation": {
+                    "documentationFormat": markup,
+                    "parameterInformation": { "labelOffsetSupport": true },
+                    "activeParameterSupport": true,
+                },
             },
             "definition": { "linkSupport": true },
             "references": {},

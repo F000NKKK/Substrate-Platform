@@ -45,6 +45,14 @@ function arrangeSections(section: HTMLElement) {
     summary.append(...heading.childNodes);
     heading.replaceWith(details);
     details.append(...content);
+    details.addEventListener("toggle", () => {
+      if (!details.open) return;
+      const pane = details.closest(".sp-completion-documentation");
+      if (!(pane instanceof HTMLElement)) return;
+      const heading = pane.firstElementChild;
+      pane.scrollTop += details.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        - (heading?.getBoundingClientRect().height ?? 0) - 6;
+    });
     i = end - 1;
   }
 }

@@ -2,9 +2,11 @@ import { acceptCompletion, autocompletion, completionStatus, type CompletionCont
 import { Facet, Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
 import { openFile, type FileOpenRequest } from "../documents/fileOpenBus";
+import { positionCompletionPane } from "./completionPlacement";
 import { hoverDocumentation } from "./hoverDocumentation";
 import type { LspMarkup } from "./convert";
 import { languageSymbols, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
+import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
 import "./lsp.css";
 
 export interface LanguageRequest {
@@ -33,6 +35,8 @@ export interface LanguageIntelligenceProvider {
   /** Character sequences that request completion even without an identifier. */
   readonly triggers?: readonly string[];
   complete?(request: CompletionRequest): Promise<CompletionResult | null>;
+  readonly signatureTriggers?: readonly string[];
+  signatures?(request: SignatureRequest): Promise<LanguageSignature | null>;
   hover?(request: LanguageRequest): Promise<LanguageHover | null>;
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
 }
@@ -161,8 +165,12 @@ function sharedLanguageIntelligence(): Extension {
 
   return [
     languageSymbols,
-    autocompletion({ override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))] }),
+    autocompletion({
+      override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))],
+      positionInfo: positionCompletionPane,
+    }),
     hover,
+    signatureHelp((state) => state.facet(registry)),
     linking,
     Prec.highest(keymap.of([{ key: "Tab", run: (view) =>
       completionStatus(view.state) === "active" && acceptCompletion(view),
