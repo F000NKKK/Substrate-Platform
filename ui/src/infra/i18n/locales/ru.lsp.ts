@@ -13,4 +13,6 @@ registerTranslations(RU, {
   [lsp.stopped]: "Языковой сервер {server} остановлен.",
   [lsp.timedOut]: "{server} не ответил на {method} вовремя.",
   [lsp.error]: "{server} не смог выполнить {method}: {error}",
+  "Language server reconnected.": "Языковой сервер восстановлен.",
+  "Restarting language server in {seconds} s.": "Перезапуск языкового сервера через {seconds} с.",
 });

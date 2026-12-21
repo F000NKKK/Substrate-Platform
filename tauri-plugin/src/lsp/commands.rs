@@ -25,7 +25,7 @@ use super::Servers;
 use super::language_entry::LanguageEntry;
 use super::notification_event::NotificationEvent;
 use super::output_event::OutputEvent;
-use super::server::Server;
+use super::server::{Generation, Server};
 use crate::blocking;
 
 /// The product's languages.
@@ -67,27 +67,19 @@ pub(crate) async fn lsp_start<R: Runtime>(
     semantic_tokens: Option<Value>,
 ) -> Result<Value, Message> {
     workspace.check(Path::new(&root))?;
-    let key = (root.clone(), language.clone());
-    if let Some(server) = servers.running().get(&key)
-        && !server.client.is_stopped()
-    {
-        return Ok(server.capabilities.clone());
-    }
     let definition = languages
         .find(&language)
         .and_then(|l| l.server.clone())
         .ok_or_else(|| LspError::NoServer {
             language: language.clone(),
         })?;
-    let started =
-        blocking(move || launch(&app, &definition, &root, &language, semantic_tokens)).await?;
-    let capabilities = started.capabilities.clone();
-    // Another start may have won the race while this one initialized.
-    let replaced = servers.running().insert(key, started);
-    if let Some(old) = replaced {
-        old.client.shutdown();
-    }
-    Ok(capabilities)
+    let slot = servers.slot(&root, &language)?;
+    blocking(move || {
+        slot.start(&language, || {
+            launch(&app, &definition, &root, &language, semantic_tokens)
+        })
+    })
+    .await
 }
 
 /// Starts and initializes `definition`'s server for `root`, its log and its
@@ -113,20 +105,24 @@ fn launch<R: Runtime>(
     let dir = PathBuf::from(root);
     let (note_app, note_root, note_language) =
         (app.clone(), root.to_string(), language.to_string());
+    let generation = Generation::default();
+    let route = generation.clone();
     let client = Client::start(
         &SystemLauncher,
         definition,
         &dir,
         log,
         move |notification| {
-            let event = NotificationEvent {
-                root: note_root.clone(),
-                language: note_language.clone(),
-                method: notification.method,
-                params: notification.params,
-            };
-            // The UI window is gone: nobody to tell.
-            note_app.emit(events::LSP_NOTIFICATION, event).ok();
+            route.emit(|| {
+                let event = NotificationEvent {
+                    root: note_root.clone(),
+                    language: note_language.clone(),
+                    method: notification.method,
+                    params: notification.params,
+                };
+                // The UI window is gone: nobody to tell.
+                note_app.emit(events::LSP_NOTIFICATION, event).ok();
+            });
         },
     )?;
     match client.initialize(
@@ -142,6 +138,7 @@ fn launch<R: Runtime>(
         Ok(capabilities) => Ok(Server {
             client,
             capabilities,
+            generation,
         }),
         Err(error) => {
             client.shutdown();
@@ -249,10 +246,9 @@ pub(crate) async fn lsp_stop(
     root: String,
     language: String,
 ) -> Result<(), Message> {
-    let server = servers.running().remove(&(root, language));
-    if let Some(server) = server {
+    if let Some(slot) = servers.existing(&root, &language) {
         blocking(move || {
-            server.client.shutdown();
+            slot.stop();
             Ok::<_, Message>(())
         })
         .await?;

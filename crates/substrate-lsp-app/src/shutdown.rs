@@ -1,5 +1,6 @@
 //! Ending the session.
 
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -19,6 +20,9 @@ impl Client {
     /// `shutdown`, then `exit`; a started server that's still running after
     /// that is killed. Nothing can be sent afterwards.
     pub fn shutdown(&self) {
+        if self.connection.shutting_down.swap(true, Ordering::AcqRel) {
+            return;
+        }
         if !self.is_stopped() {
             self.request_within("shutdown", Value::Null, SHUTDOWN_TIMEOUT)
                 .ok();

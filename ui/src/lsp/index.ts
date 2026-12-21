@@ -4,7 +4,7 @@
 
 export { tauriLspHost, languageFor } from "./lspHost";
 export type { ClientAction, LanguageInfo, LspHost, LspHostNames, LspNotification, LspOutput } from "./lspHost";
-export { LspSession, lspSession, stopLspSessions } from "./lspSession";
+export { LspSession, lspSession, useLspSession, stopLspSessions } from "./lspSession";
 export { lspExtension, CHANGE_DEBOUNCE_MS } from "./lspExtension";
 export { uriFromPath, pathFromUri } from "./uri";
 

@@ -11,4 +11,6 @@ registerTranslations(ZH, {
   [lsp.stopped]: "语言服务器 {server} 已停止。",
   [lsp.timedOut]: "{server} 未能及时响应 {method}。",
   [lsp.error]: "{server} 无法执行 {method}：{error}",
+  "Language server reconnected.": "语言服务器已重新连接。",
+  "Restarting language server in {seconds} s.": "将在 {seconds} 秒后重新启动语言服务器。",
 });

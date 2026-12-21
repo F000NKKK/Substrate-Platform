@@ -2,14 +2,17 @@
 //! responses to their requests.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Mutex, mpsc};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use substrate_framing::{read_frame, write_frame};
 use substrate_lock::Locked;
 use substrate_lsp_domain::{LspError, Notification};
+use substrate_run_app::LogSink;
 use substrate_run_app::ports::ChildProcess;
 
 use crate::answer::{CODE_LENS_REFRESH, INLAY_HINT_REFRESH, SEMANTIC_REFRESH, answer};
@@ -19,6 +22,11 @@ pub(crate) type Reply = Result<Value, LspError>;
 /// Who hears what the server says unasked.
 pub(crate) type OnNotification = Box<dyn Fn(Notification) + Send + Sync>;
 
+/// A synthetic host notification, not a method received from a language server.
+const SERVER_STOPPED: &str = "substrate/serverStopped";
+const EXIT_POLL: Duration = Duration::from_millis(10);
+const EXIT_POLLS: usize = 5;
+
 /// One server's connection: what the client's clones and its reader share.
 pub(crate) struct Connection {
     pub(crate) name: String,
@@ -26,6 +34,9 @@ pub(crate) struct Connection {
     pub(crate) next_id: AtomicI64,
     pub(crate) pending: Mutex<HashMap<i64, mpsc::Sender<Reply>>>,
     pub(crate) stopped: AtomicBool,
+    pub(crate) shutting_down: AtomicBool,
+    log: LogSink,
+    last_stderr: Mutex<Option<String>>,
     pub(crate) on_notification: OnNotification,
     pub(crate) child: Mutex<Option<Box<dyn ChildProcess>>>,
 }
@@ -37,6 +48,7 @@ impl Connection {
         name: String,
         writer: Box<dyn Write + Send>,
         on_notification: OnNotification,
+        log: LogSink,
     ) -> Self {
         Self {
             name,
@@ -44,6 +56,9 @@ impl Connection {
             next_id: AtomicI64::new(1),
             pending: Mutex::new(HashMap::new()),
             stopped: AtomicBool::new(false),
+            shutting_down: AtomicBool::new(false),
+            log,
+            last_stderr: Mutex::new(None),
             on_notification,
             child: Mutex::new(None),
         }
@@ -54,9 +69,13 @@ impl Connection {
         if self.stopped.load(Ordering::Acquire) {
             return Err(self.stopped_error());
         }
-        write_frame(&mut *self.writer.locked(), message).map_err(|source| LspError::Failed {
-            server: self.name.clone(),
-            source,
+        let result = write_frame(&mut *self.writer.locked(), message);
+        result.map_err(|source| {
+            self.failed(format!("could not write protocol frame: {source}"));
+            LspError::Failed {
+                server: self.name.clone(),
+                source,
+            }
         })
     }
 
@@ -73,10 +92,68 @@ impl Connection {
         self.pending.locked().clear();
     }
 
+    /// Keep stderr in Output even when the stream fails before initialize.
+    pub(crate) fn stderr(&self, line: String) {
+        if !line.trim().is_empty() {
+            *self.last_stderr.locked() = Some(line.chars().take(512).collect());
+        }
+        self.log.stderr(line);
+    }
+
+    /// Unexpected EOF, malformed framing or a failed write: notify once, even
+    /// if both pipes fail concurrently. Ordinary shutdown never emits this.
+    fn failed(&self, mut reason: String) {
+        if self.stopped.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.pending.locked().clear();
+        if self.shutting_down.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(exit) = self.exit_description() {
+            write!(reason, " ({exit})").ok();
+        }
+        if let Some(line) = self.last_stderr.locked().as_ref() {
+            write!(reason, "; last stderr: {line}").ok();
+        }
+        self.log.error(format!("Language server stopped: {reason}"));
+        if !self.shutting_down.load(Ordering::Acquire) {
+            (self.on_notification)(Notification {
+                method: SERVER_STOPPED.to_owned(),
+                params: json!({ "reason": reason }),
+            });
+        }
+    }
+
+    /// stdout can close a few milliseconds before the child becomes waitable.
+    fn exit_description(&self) -> Option<String> {
+        for attempt in 0..EXIT_POLLS {
+            let result = self.child.locked().as_mut()?.try_wait();
+            match result {
+                Ok(Some(exit)) => return Some(exit.description),
+                Err(error) => return Some(format!("could not query process exit: {error}")),
+                Ok(None) if attempt + 1 < EXIT_POLLS => std::thread::sleep(EXIT_POLL),
+                Ok(None) => break,
+            }
+        }
+        None
+    }
+
     /// Reads frames until the stream ends: responses to their waiting request,
     /// notifications to the listener, the server's requests answered.
     pub(crate) fn read_loop(&self, mut input: impl BufRead) {
-        while let Ok(Some(message)) = read_frame(&mut input) {
+        loop {
+            let message = match read_frame(&mut input) {
+                Ok(Some(message)) => message,
+                Ok(None) => {
+                    self.failed("protocol output closed".to_owned());
+                    break;
+                }
+                Err(error) => {
+                    self.failed(format!("could not read protocol frame: {error}"));
+                    break;
+                }
+            };
             let method = message.get("method").and_then(Value::as_str);
             let params = || message.get("params").cloned().unwrap_or(Value::Null);
             match (method, message.get("id")) {
@@ -89,7 +166,6 @@ impl Connection {
                 (None, None) => {}
             }
         }
-        self.stop();
     }
 
     /// Answers the server's request `id`.

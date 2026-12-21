@@ -61,19 +61,20 @@ impl Client {
                 server: server.name().to_string(),
                 source,
             })?;
+        let connection = Arc::new(Connection::new(
+            server.name().to_owned(),
+            Box::new(service.stdin),
+            Box::new(on_notification),
+            log,
+        ));
+        *connection.child.locked() = Some(service.child);
+        let stderr = Arc::clone(&connection);
         std::thread::spawn(move || {
             for line in BufReader::new(service.stderr).lines().map_while(Result::ok) {
-                log.info(line);
+                stderr.stderr(line);
             }
         });
-        let client = Self::connect(
-            server.name(),
-            service.stdout,
-            service.stdin,
-            on_notification,
-        );
-        *client.connection.child.locked() = Some(service.child);
-        Ok(client)
+        Ok(Self::reader(connection, service.stdout))
     }
 
     /// Speaks the protocol over `input`/`output` — a started process's
@@ -88,7 +89,12 @@ impl Client {
             name.into(),
             Box::new(output),
             Box::new(on_notification),
+            LogSink::new(),
         ));
+        Self::reader(connection, input)
+    }
+
+    fn reader(connection: Arc<Connection>, input: impl Read + Send + 'static) -> Self {
         let reader = Arc::clone(&connection);
         std::thread::spawn(move || reader.read_loop(BufReader::new(input)));
         Self { connection }

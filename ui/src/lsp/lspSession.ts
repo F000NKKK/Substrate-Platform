@@ -1,6 +1,9 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
+import { useCallback,useMemo,useSyncExternalStore } from "react";
 import { clearDiagnostics, setDiagnostics, type Diagnostic } from "../infra/diagnostics";
-import { errorText } from "../infra/i18n";
+import { errorText,isBackendMessage,t } from "../infra/i18n";
+import { events,messages } from "../infra/host/host.generated";
+import { appendOutputLine,MAX_LINES_DEFAULT } from "../widgets/OutputPanel/outputBuffer";
 import { reportError } from "../output/reportError";
 import { toDiagnostics, type LspDiagnostic } from "./convert";
 import type { ClientAction, LspHost } from "./lspHost";
@@ -23,6 +26,7 @@ function canonicalPath(path: string): string {
 export class LspSession {
   private started?: Promise<unknown>;
   private closing?: Promise<void>;
+  private stableTimer?: ReturnType<typeof setTimeout>;
   private readonly semanticRefresh = new Set<() => void>();
   private readonly codeLensRefresh = new Set<() => void>();
   private readonly inlayHintRefresh = new Set<() => void>();
@@ -48,9 +52,19 @@ export class LspSession {
         this.clientCommands = languages.find(language => language.id === this.language)?.clientCommands ?? {};
         if (this.closing) return;
         return this.host.start(this.root, this.language);
+      }).then(capabilities=>{
+        if(this.closing)return capabilities;
+        const attempts=failures.get(key)??0;
+        if(attempts)lspLog(this.language,t("Language server reconnected."));
+        // A server that exits just after initialize is still a crash loop.
+        clearTimeout(this.stableTimer);
+        this.stableTimer=setTimeout(()=>failures.delete(key),10_000);
+        return capabilities;
       }).catch((err) => {
         this.started = undefined;
-        reportError(errorText(err));
+        if(!this.closing){
+          if(!scheduleRecovery(this,errorText(err)))reportError(errorText(err));
+        }
         throw err;
       });
     }
@@ -60,34 +74,55 @@ export class LspSession {
   async request<T>(method: string, params: unknown): Promise<T> {
     await this.start();
     if (this.closing) throw new Error("Language server session closed");
-    return this.host.request<T>(this.root, this.language, method, params);
+    return this.observe(this.host.request<T>(this.root, this.language, method, params));
+  }
+
+  private async observe<T>(operation:Promise<T>):Promise<T>{
+    try{return await operation;}
+    catch(error){
+      if(!this.closing&&isBackendMessage(error)&&
+        (error.text===messages.lsp.stopped||error.text===messages.lsp.failed))
+        this.serverStopped(errorText(error));
+      throw error;
+    }
+  }
+
+  /** A host process died unexpectedly. Retire this session, then reopen its
+   * live editor documents through the shared lifecycle hook. */
+  serverStopped(reason:string):void{
+    if(this.closing)return;
+    if(!scheduleRecovery(this,reason)){
+      // No live editor needs an immediate restart, but don't leave a dead
+      // cached session for the next document that is opened.
+      void this.stop().catch(()=>{});
+    }
   }
 
   async didOpen(path: string, version: number, text: string): Promise<void> {
     await this.start();
     while(this.temporaryDocuments) await this.temporaryDocuments;
-    if (this.closing) return;
+    if (this.closing) throw new Error("Language server session closed");
     this.documentVersions.set(canonicalPath(path), version);
-    await this.host.didOpen(this.root, this.language, path, version, text);
+    await this.observe(this.host.didOpen(this.root, this.language, path, version, text));
   }
 
   async didChange(path: string, version: number, text: string): Promise<void> {
     while(this.temporaryDocuments) await this.temporaryDocuments;
     if (this.closing) return;
     this.documentVersions.set(canonicalPath(path), version);
-    return this.host.didChange(this.root, this.language, path, version, text);
+    return this.observe(this.host.didChange(this.root, this.language, path, version, text));
   }
 
   async didSave(path: string): Promise<void> {
     while(this.temporaryDocuments) await this.temporaryDocuments;
     if(this.closing)return;
-    return this.host.didSave(this.root, this.language, path);
+    return this.observe(this.host.didSave(this.root, this.language, path));
   }
 
   async didClose(path: string): Promise<void> {
     while(this.temporaryDocuments) await this.temporaryDocuments;
     this.documentVersions.delete(canonicalPath(path));
-    await this.host.didClose(this.root, this.language, path);
+    await this.observe(this.host.didClose(this.root, this.language, path));
   }
 
   /** For closed-file refactors, give the server the exact disk snapshots
@@ -182,7 +217,8 @@ export class LspSession {
   stop(): Promise<void> {
     if (this.closing) return this.closing;
     const key = sessionKey(this.host, this.root, this.language);
-    sessions.delete(key);
+    if(sessions.get(key)===this)sessions.delete(key);
+    clearTimeout(this.stableTimer);
     this.semanticRefresh.clear();
     this.codeLensRefresh.clear();
     this.inlayHintRefresh.clear();
@@ -204,6 +240,57 @@ const hostIds = new WeakMap<LspHost, number>();
 let nextHostId = 1;
 const sessions = new Map<string, LspSession>();
 const closingSessions = new Map<string, Promise<void>>();
+const revisions=new Map<string,number>(),failures=new Map<string,number>();
+const lifecycleListeners=new Map<string,Set<()=>void>>();
+interface Recovery { session:LspSession; timer:ReturnType<typeof setTimeout> }
+const recoveries=new Map<string,Recovery>();
+
+function lspLog(language:string,reason:string):void{
+  appendOutputLine(events.ideOutput,`[LSP ${language}] ${reason}`,MAX_LINES_DEFAULT);
+}
+
+/** Retry failures with capped exponential backoff; a late crash must not
+ * revive a disabled/closed workspace, or replace a new session. */
+function scheduleRecovery(session:LspSession,reason:string):boolean{
+  const {host,root,language}=session,key=sessionKey(host,root,language);
+  if(!lifecycleListeners.get(key)?.size||sessions.get(key)!==session)return false;
+  if(recoveries.has(key))return true;
+  const attempt=(failures.get(key)??0)+1;
+  failures.set(key,attempt);
+  const delay=Math.min(30_000,500*2**Math.min(attempt-1,6));
+  lspLog(language,reason);
+  lspLog(language,t("Restarting language server in {seconds} s.",{seconds:Math.ceil(delay/1000)}));
+  // Stop/await the old generation first (including an in-progress initialize).
+  const stopped=session.stop().catch(()=>{});
+  const recovery:Recovery={session,timer:setTimeout(async()=>{
+    await stopped;
+    if(recoveries.get(key)!==recovery)return;
+    recoveries.delete(key);
+    if(!lifecycleListeners.get(key)?.size)return;
+    revisions.set(key,(revisions.get(key)??0)+1);
+    lifecycleListeners.get(key)?.forEach(listener=>listener());
+  },delay)};
+  recoveries.set(key,recovery);
+  return true;
+}
+
+/** One revision for all views of a language. At recovery, the old extension
+ * is removed and a new session opens every editor's current in-memory text,
+ * including unsaved edits; no save or document remount is required. */
+export function useLspSession(host:LspHost,root:string|undefined,language:string|undefined):LspSession|undefined{
+  const key=root&&language?sessionKey(host,root,language):undefined;
+  const subscribe=useCallback((listener:()=>void)=>{
+    if(!key)return()=>{};
+    const listeners=lifecycleListeners.get(key)??new Set();
+    lifecycleListeners.set(key,listeners);listeners.add(listener);
+    return()=>{
+      listeners.delete(listener);
+      if(!listeners.size)lifecycleListeners.delete(key);
+    };
+  },[key]);
+  const revision=useSyncExternalStore(subscribe,()=>key?revisions.get(key)??0:0);
+  return useMemo(()=>root&&language?lspSession(host,root,language):undefined,[host,root,language,revision]);
+}
 
 function sessionKey(host: LspHost, root: string, language: string): string {
   if (!hostIds.has(host)) hostIds.set(host, nextHostId++);
@@ -213,6 +300,8 @@ function sessionKey(host: LspHost, root: string, language: string): string {
 /** The session of `language`'s server for `root` — the same one for every editor asking. */
 export function lspSession(host: LspHost, root: string, language: string): LspSession {
   const key = sessionKey(host, root, language);
+  const recovering=recoveries.get(key);
+  if(recovering)return recovering.session;
   let session = sessions.get(key);
   if (!session) {
     session = new LspSession(host, root, language);
@@ -229,19 +318,38 @@ export function activeLspSessions(root:string):readonly LspSession[] {
 
 /** Stop the closing workspace's servers, or every server when no root is supplied. */
 export async function stopLspSessions(root?: string): Promise<void> {
+  for(const [key,recovery] of recoveries){
+    if(root===undefined||recovery.session.root===root){
+      clearTimeout(recovery.timer);recoveries.delete(key);failures.delete(key);
+    }
+  }
   const closing = [...sessions.values()].filter((session) => root === undefined || session.root === root);
+  for(const session of closing)failures.delete(sessionKey(session.host,session.root,session.language));
   await Promise.all(closing.map((session) => session.stop().catch(() => {})));
 }
 
 type DiagnosticListener = (items: readonly Diagnostic[], version?: number) => void;
 const diagnosticListeners = new WeakMap<LspHost, Map<string, Set<DiagnosticListener>>>();
 const watched = new WeakMap<LspHost, Promise<UnlistenFn>>();
+const watchedOutput=new WeakMap<LspHost,Promise<UnlistenFn>>();
 
 /** Routes standard server events once per host. */
 function watchNotifications(host: LspHost): Promise<UnlistenFn> {
   const running = watched.get(host);
   if (running) return running;
-  const watching = host.onNotification(({ root, language, method, params }) => {
+  let output=watchedOutput.get(host);
+  if(!output){
+    output=host.onOutput(({root,language,line})=>{
+      if(sessions.has(sessionKey(host,root,language))||recoveries.has(sessionKey(host,root,language)))lspLog(language,line);
+    }).catch(error=>{watchedOutput.delete(host);throw error;});
+    watchedOutput.set(host,output);
+  }
+  const notifications = host.onNotification(({ root, language, method, params }) => {
+    if(method==="substrate/serverStopped"){
+      const reason=(params as {reason?:string}|null)?.reason;
+      sessions.get(sessionKey(host,root,language))?.serverStopped(reason??t("The language server {server} has stopped.",{server:language}));
+      return;
+    }
     if (method === "workspace/semanticTokens/refresh") {
       sessions.get(sessionKey(host, root, language))?.refreshSemanticTokens();
       return;
@@ -268,6 +376,7 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
     watched.delete(host);
     throw failure;
   });
+  const watching=Promise.all([notifications,output.catch(()=>()=>{})]).then(([notificationOff])=>notificationOff);
   watched.set(host, watching);
   return watching;
 }

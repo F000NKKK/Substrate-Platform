@@ -22,6 +22,8 @@ mod handshake;
 mod shutdown;
 
 #[cfg(test)]
+mod lifecycle_tests;
+#[cfg(test)]
 mod tests;
 
 pub use client::{Client, REQUEST_TIMEOUT};
