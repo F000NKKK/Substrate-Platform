@@ -3979,7 +3979,7 @@ version = "0.1.1"
 
 [[package]]
 name = "substrate-lsp-app"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "substrate-framing",
@@ -4178,7 +4178,7 @@ dependencies = [
 
 [[package]]
 name = "substrate-workspace-fs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "criterion",
  "libc",
@@ -4475,7 +4475,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-substrate"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
  "serde_json",

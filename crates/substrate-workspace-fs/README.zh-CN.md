@@ -13,7 +13,7 @@
 ## 安装
 
 ```sh
-cargo add substrate-workspace-fs@0.1.0
+cargo add substrate-workspace-fs@0.1.1
 ```
 
 ## 使用示例

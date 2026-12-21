@@ -11,7 +11,7 @@
 ## Установка
 
 ```sh
-cargo add substrate-lsp-app@0.3.1
+cargo add substrate-lsp-app@0.3.2
 ```
 
 ## Пример использования

@@ -190,7 +190,7 @@ substrate-workspace-fs = "0.1.0"
 将 Substrate 克隆到应用旁边并安装 UI 依赖：
 
 ```sh
-git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.2 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -201,7 +201,7 @@ npm ci --prefix Substrate-Platform/ui
 }
 ```
 
-可运行的 Rust 示例和 UI 设置见 [快速入门](docs/quick-start.zh-CN.md)，语言智能及发布变更见 [0.5.1 发布说明](docs/releases/0.5.1.zh-CN.md)。
+可运行的 Rust 示例和 UI 设置见 [快速入门](docs/quick-start.zh-CN.md)，语言智能及发布变更见 [0.5.2 发布说明](docs/releases/0.5.2.zh-CN.md)。
 
 ## 🛠️ 开发
 

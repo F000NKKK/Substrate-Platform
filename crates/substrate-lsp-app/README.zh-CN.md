@@ -11,7 +11,7 @@ LSP 客户端按 ID 匹配请求和响应，双向传递通知，响应服务器
 ## 安装
 
 ```sh
-cargo add substrate-lsp-app@0.3.1
+cargo add substrate-lsp-app@0.3.2
 ```
 
 ## 使用示例
