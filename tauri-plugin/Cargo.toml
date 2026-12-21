@@ -38,7 +38,7 @@ substrate-search-ignore = { version = "0.1.0", path = "../crates/substrate-searc
 substrate-terminal-app = { version = "0.1.0", path = "../crates/substrate-terminal-app", optional = true }
 substrate-terminal-domain = { version = "0.1.0", path = "../crates/substrate-terminal-domain", optional = true }
 substrate-terminal-pty = { version = "0.1.1", path = "../crates/substrate-terminal-pty", optional = true }
-substrate-host-contract = { version = "0.1.1", path = "../crates/substrate-host-contract" }
+substrate-host-contract = { version = "0.1.2", path = "../crates/substrate-host-contract" }
 substrate-lock = { version = "0.1.0", path = "../crates/substrate-lock" }
 substrate-message = { version = "0.1.0", path = "../crates/substrate-message" }
 substrate-process = { version = "0.1.0", path = "../crates/substrate-process" }
@@ -53,7 +53,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", optional = true }
 
 [build-dependencies]
-substrate-host-contract = { version = "0.1.1", path = "../crates/substrate-host-contract" }
+substrate-host-contract = { version = "0.1.2", path = "../crates/substrate-host-contract" }
 tauri-plugin = { version = "2", features = ["build"] }
 
 [dev-dependencies]

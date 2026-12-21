@@ -11,7 +11,7 @@
 ## 安装
 
 ```sh
-cargo add substrate-host-contract@0.1.1
+cargo add substrate-host-contract@0.1.2
 ```
 
 ## 使用示例

@@ -3877,7 +3877,7 @@ dependencies = [
 
 [[package]]
 name = "substrate-host-contract"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "substrate-dap-domain",
  "substrate-git-domain",
