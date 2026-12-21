@@ -1,0 +1,31 @@
+name: One-time crates.io Trusted Publishing setup
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/trustpub-bootstrap/plan.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crates-io-trustpub-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Register and verify approved mappings
+        env:
+          CRATES_TRUSTPUB_SETUP_TOKEN: ${{ secrets.CRATES_TRUSTPUB_SETUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CRATES_TRUSTPUB_SETUP_TOKEN"
+          python3 .github/trustpub-bootstrap/bootstrap.py .github/trustpub-bootstrap/plan.json --apply
