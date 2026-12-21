@@ -74,19 +74,28 @@ export interface FindResultsState {
   replaced: { path: string; relPath: string; count: number }[] | null;
   replacedTotal: number;
   error: string | null;
+  /** Semantic location results, rather than a text-search summary. */
+  references: { id: number; count: number } | null;
 }
 
-const EMPTY: FindResultsState = { caption: "", files: [], running: false, summary: null, replaced: null, replacedTotal: 0, error: null };
+export interface ReferenceHit extends FindHit {
+  path: string;
+}
+
+const EMPTY: FindResultsState = { caption: "", files: [], running: false, summary: null, replaced: null, replacedTotal: 0, error: null, references: null };
 
 let state: FindResultsState = EMPTY;
 const subscribers = new Set<() => void>();
 let nextSearchId = 1;
 let currentSearch = 0;
+let referenceAbort: AbortController | undefined;
 
 function set(next: Partial<FindResultsState>) {
   state = { ...state, ...next };
   subscribers.forEach((notify) => notify());
 }
+
+export function getFindResults(): FindResultsState { return state; }
 
 export function useFindResults(): FindResultsState {
   return useSyncExternalStore(
@@ -100,12 +109,19 @@ export function useFindResults(): FindResultsState {
 
 export function clearFindResults(): void {
   cancelFind();
+  currentSearch = 0;
   set(EMPTY);
 }
 
 /** Stops the running search; what it found so far stays listed. */
 export function cancelFind(): void {
-  if (state.running) void invokeCommand(substrate.search.findCancel);
+  if (!state.running) return;
+  if (state.references) {
+    referenceAbort?.abort();
+    referenceAbort = undefined;
+    currentSearch = 0;
+    set({ running: false });
+  } else void invokeCommand(substrate.search.findCancel);
 }
 
 interface FindBatch {
@@ -114,6 +130,8 @@ interface FindBatch {
 
 /** Find All: replaces Find Results' contents with a new search, streaming files in as they're found. */
 export async function runFind(options: { caption: string; root: string | null; lookIn: LookIn; query: FindQuery; documents: OpenDocument[] }): Promise<void> {
+  referenceAbort?.abort();
+  referenceAbort = undefined;
   const searchId = nextSearchId++;
   currentSearch = searchId;
   set({ ...EMPTY, caption: options.caption, running: true });
@@ -142,15 +160,54 @@ export async function runFind(options: { caption: string; root: string | null; l
 }
 
 function relativeTo(root: string | null, path: string): string {
-  if (root && path.startsWith(root)) return path.slice(root.length).replace(/^[/\\]+/, "").replace(/\\/g, "/");
-  return path;
+  if (!root) return path;
+  const base = root.replace(/\\/g, "/").replace(/\/$/, "");
+  const normalized = path.replace(/\\/g, "/");
+  return normalized.startsWith(base + "/") ? normalized.slice(base.length + 1) : path;
 }
 
 /** Shows a Replace All's outcome in Find Results. */
 export function showReplaceResults(caption: string, root: string | null, summary: ReplaceSummary): void {
+  referenceAbort?.abort();
+  referenceAbort = undefined;
   currentSearch = 0;
   const replaced = [...summary.documents, ...summary.files]
     .map((f) => ({ path: f.path, relPath: relativeTo(root, f.path), count: f.count }))
     .sort((a, b) => a.relPath.localeCompare(b.relPath));
   set({ ...EMPTY, caption, replaced, replacedTotal: summary.total, error: summary.errors.length ? summary.errors.join("\n") : null });
+}
+
+/** A semantic search shares the existing results panel and cancellation/order
+ * semantics, but never claims a text match or an unknown number of files scanned. */
+export function beginReferenceSearch(caption: string): { id: number; signal: AbortSignal } {
+  cancelFind();
+  const id = nextSearchId++;
+  currentSearch = id;
+  referenceAbort = new AbortController();
+  set({ ...EMPTY, caption, running: true, references: { id, count: 0 } });
+  return { id, signal: referenceAbort.signal };
+}
+
+export function completeReferenceSearch(id: number, root: string | null, hits: readonly ReferenceHit[]): void {
+  if (currentSearch !== id) return;
+  referenceAbort = undefined;
+  const files = new Map<string, FileResult>();
+  for (const { path, ...hit } of hits) {
+    let file = files.get(path);
+    if (!file) {
+      file = { path, relPath: relativeTo(root, path), hits: [] };
+      files.set(path, file);
+    }
+    file.hits.push(hit);
+  }
+  const groups = [...files.values()].sort((a,b) => a.relPath.localeCompare(b.relPath));
+  for (const file of groups) file.hits.sort((a,b) => a.line-b.line || a.column-b.column);
+  set({ running: false, files: groups, references: { id, count: hits.length } });
+}
+
+export function failReferenceSearch(id: number, error: string): void {
+  if (currentSearch === id) {
+    referenceAbort = undefined;
+    set({ running: false, error });
+  }
 }

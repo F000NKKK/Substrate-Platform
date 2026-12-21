@@ -38,8 +38,8 @@ export function FindResultsPanel() {
       label: f.relPath,
       detail: `(${f.hits.length})`,
       icon: <SymbolIcon kind="file" size={14} />,
-      hits: f.hits.map((h) => ({
-        key: `${h.line}`,
+      hits: f.hits.map((h, index) => ({
+        key: `${h.line}:${h.column}:${index}`,
         location: `${f.relPath}(${h.line},${h.column}):`,
         text: h.text,
         ranges: h.ranges,
@@ -52,6 +52,8 @@ export function FindResultsPanel() {
   let summary: string | null = null;
   if (results.replaced) {
     summary = t("Total replaced: {total}  Matching files: {files}", { total: results.replacedTotal, files: results.replaced.length });
+  } else if (results.references && !results.running && !results.error) {
+    summary = t("References: {count}  Matching files: {files}", { count: results.references.count, files: results.files.length });
   } else if (results.summary) {
     const s = results.summary;
     summary = t("Matching lines: {lines}  Matching files: {files}  Total files searched: {searched}", {

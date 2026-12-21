@@ -14,6 +14,11 @@ registerTranslations(RU, {
   // Find and Replace window, Find Results
   "Find and Replace": "Найти и заменить",
   "Find in Files": "Найти в файлах",
+  "Find All References": "Найти все ссылки",
+  "References to {symbol}": "Ссылки на {symbol}",
+  "References: {count}  Matching files: {files}": "Ссылок: {count}  Файлов: {files}",
+  "Source changed; repeat the reference search.": "Исходный код изменился; повторите поиск ссылок.",
+  "The language server did not return references.": "Языковой сервер не вернул ссылки.",
   "Replace in Files": "Заменить в файлах",
   "Find Results": "Результаты поиска",
   "Find what:": "Найти:",

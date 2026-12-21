@@ -1,6 +1,6 @@
 import { StateEffect, StateField, type Text } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
-import type { LspPosition, LspRange } from "./convert";
+import { validUtf16Boundary, type LspPosition, type LspRange } from "./convert";
 
 export interface LspDocumentHighlight {
   range: LspRange;
@@ -22,12 +22,7 @@ function exactOffset(doc: Text, pos: LspPosition | undefined): number | undefine
   if (!pos || !Number.isSafeInteger(pos.line) || pos.line < 0 || pos.line >= doc.lines
       || !Number.isSafeInteger(pos.character) || pos.character < 0) return undefined;
   const line = doc.line(pos.line + 1);
-  if (pos.character > line.length) return undefined;
-  // A UTF-16 range must not divide a Unicode scalar into two surrogates.
-  const unit = line.text.charCodeAt(pos.character);
-  const previous = line.text.charCodeAt(pos.character - 1);
-  if (unit >= 0xdc00 && unit <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff) return undefined;
-  return line.from + pos.character;
+  return validUtf16Boundary(line.text, pos.character) ? line.from + pos.character : undefined;
 }
 
 /** Never clamp malformed server ranges to a different source character. */

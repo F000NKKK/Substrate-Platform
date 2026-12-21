@@ -1,6 +1,8 @@
 import { acceptCompletion, autocompletion, completionStatus, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { Facet, Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
+import { t } from "../infra/i18n/i18n";
+import { beginReferenceSearch, completeReferenceSearch, failReferenceSearch, type ReferenceHit } from "../search/findStore";
 import { openFile, type FileOpenRequest } from "../documents/fileOpenBus";
 import { positionCompletionPane } from "./completionPlacement";
 import { completionOptionClass, completionOptionDetail } from "./completionPresentation";
@@ -15,6 +17,10 @@ export interface LanguageRequest {
   readonly view: EditorView;
   readonly offset: number;
   readonly text: string;
+}
+
+export interface ReferenceRequest extends LanguageRequest {
+  readonly signal: AbortSignal;
 }
 
 export interface CompletionRequest extends LanguageRequest {
@@ -42,6 +48,7 @@ export interface LanguageIntelligenceProvider {
   signatures?(request: SignatureRequest): Promise<LanguageSignature | null>;
   hover?(request: LanguageRequest): Promise<LanguageHover | null>;
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
 }
 
 const identifierBefore = /[\p{Alphabetic}\p{Mark}\p{Number}_$]+$/u;
@@ -111,6 +118,39 @@ export function languageIntelligence(
   provider: LanguageIntelligenceProvider = {}, { shiftClick = false }: { shiftClick?: boolean } = {},
 ): Extension {
   return registry.of({ provider, shiftClick });
+}
+
+/** Find references is a common editor action, regardless of the analyzer. */
+export function canFindReferences(view: EditorView): boolean {
+  return view.state.facet(registry).some(({ provider }) => !!provider.references);
+}
+
+export function findReferences(view: EditorView): boolean {
+  const registrations = view.state.facet(registry);
+  if (!canFindReferences(view)) return false;
+  const doc = view.state.doc;
+  const offset = view.state.selection.main.head;
+  const word = view.state.wordAt(offset);
+  const caption = word ? t("References to {symbol}", { symbol: doc.sliceString(word.from, word.to) }) : t("Find All References");
+  const { id, signal } = beginReferenceSearch(caption);
+  const input = { view, offset, text: doc.toString(), signal };
+  const stale = () => view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations;
+  void (async () => {
+    for (const { provider } of registrations) {
+      if (signal.aborted) return;
+      if (!provider.references) continue;
+      try {
+        const result = await provider.references(input);
+        if (signal.aborted) return;
+        if (stale()) { failReferenceSearch(id, t("Source changed; repeat the reference search.")); return; }
+        if (result) { completeReferenceSearch(id, result.root, result.hits); return; }
+      } catch {
+        if (stale()) { failReferenceSearch(id, t("Source changed; repeat the reference search.")); return; }
+      }
+    }
+    if (!signal.aborted) failReferenceSearch(id, t("The language server did not return references."));
+  })();
+  return true;
 }
 
 function sharedLanguageIntelligence(): Extension {
@@ -183,7 +223,10 @@ function sharedLanguageIntelligence(): Extension {
     Prec.highest(keymap.of([{ key: "Tab", run: (view) =>
       completionStatus(view.state) === "active" && acceptCompletion(view),
     }])),
-    keymap.of([{ key: "F12", run: (view) => go(view, view.state.selection.main.head, true) }]),
+    keymap.of([
+      { key: "F12", run: (view) => go(view, view.state.selection.main.head, true) },
+      { key: "Shift-F12", run: findReferences },
+    ]),
     EditorView.domEventHandlers({
       keydown: (event, view) => { if (hasShiftClick(view) && event.key === "Shift") view.plugin(linking)?.show(true); },
       keyup: (event, view) => { if (event.key === "Shift") view.plugin(linking)?.show(false); },

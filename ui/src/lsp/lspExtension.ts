@@ -11,6 +11,7 @@ import {
   type LspCompletionResult,
   type LspHover,
   type LspDefinition,
+  type LspLocation,
 } from "./convert";
 import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
@@ -20,7 +21,9 @@ import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
 import type { LspSession } from "./lspSession";
-import { uriFromPath } from "./uri";
+import { pathFromUri, uriFromPath } from "./uri";
+import { hostFiles } from "../infra/host/hostFiles";
+import { referenceHits } from "./referenceResults";
 import "./lsp.css";
 
 /** How long typing pauses before the server hears the new text. */
@@ -230,6 +233,7 @@ function serverCapabilities(value: unknown) {
   const caps = value as {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
     definitionProvider?: unknown;
+    referencesProvider?: unknown;
     signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
   } | undefined;
   return {
@@ -237,6 +241,7 @@ function serverCapabilities(value: unknown) {
     canResolve: caps?.completionProvider?.resolveProvider === true,
     signatures: !!caps?.signatureHelpProvider,
     definitions: !!caps?.definitionProvider,
+    references: !!caps?.referencesProvider,
     signatureTriggers: [
       ...stringList(caps?.signatureHelpProvider?.triggerCharacters),
       ...stringList(caps?.signatureHelpProvider?.retriggerCharacters),
@@ -320,6 +325,32 @@ export function lspExtension(
         to: result.range ? toOffset(doc, result.range.end) : offset,
         contents: result.contents,
         source,
+      };
+    },
+    get references() {
+      if (!capabilities.references) return undefined;
+      return async ({ view, offset, signal }: import("./languageIntelligence").ReferenceRequest) => {
+        const doc = view.state.doc;
+        if (!await ready(view) || view.state.doc !== doc) return undefined;
+        const buffers = new Map([...sessionViews.get(session) ?? []].map(([editor, entry]) => [
+          pathFromUri(entry.uri), { editor, doc: editor.state.doc },
+        ]));
+        const current = () => !signal.aborted && view.state.doc === doc && [...buffers.values()].every(item => item.editor.state.doc === item.doc);
+        const result = await session.request<LspLocation[] | null>("textDocument/references", {
+          ...at(view, path, offset), context: { includeDeclaration: true },
+        });
+        if (!current()) return undefined;
+        const root = session.root.replace(/\\/g, "/").replace(/\/$/, "");
+        const hits = await referenceHits(Array.isArray(result) ? result : [], async file => {
+          const buffer = buffers.get(file);
+          if (buffer) return buffer.doc.toString();
+          const normalized = file.replace(/\\/g, "/");
+          // Preview only files in this language server's workspace. Results
+          // elsewhere still retain their location for explicit navigation.
+          if (!normalized.startsWith(root + "/") || normalized.split("/").includes("..")) return undefined;
+          return hostFiles.read(file);
+        }, signal);
+        return current() ? { root: session.root, hits } : undefined;
       };
     },
     async definition({ view, offset }) {

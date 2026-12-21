@@ -652,3 +652,56 @@ it("rejects a document highlight that splits a surrogate pair", async () => {
     expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(1);
   } finally { view.destroy(); }
 });
+
+it("finds semantic references with Shift-F12 and opens the grouped results model", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ referencesProvider: true });
+  const result = [
+    { uri: "file:///w/src/main.rs", range: { start: {line: 0, character: 0}, end: {line: 0, character: 6} } },
+    { uri: "file:///w/src/main.rs", range: { start: {line: 0, character: 7}, end: {line: 0, character: 13} } },
+    { uri: "file:///other/external.rs", range: { start: {line: 5, character: 2}, end: {line: 5, character: 8} } },
+  ];
+  let received: unknown;
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method !== "textDocument/references") return null as T;
+    received = params;
+    return result as T;
+  };
+  const { getFindResults, clearFindResults } = await import("../search/findStore");
+  const view = editor(host, "Reader Reader");
+  try {
+    await settle();
+    view.dispatch({ selection: { anchor: 2 } });
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(getFindResults().references?.count).toBe(3));
+    expect(received).toEqual({ textDocument: {uri:"file:///w/src/main.rs"}, position:{line:0,character:2}, context:{includeDeclaration:true} });
+    const files = getFindResults().files;
+    const main = files.find(f => f.path === "/w/src/main.rs");
+    expect(main?.hits.map(h => [h.line,h.column,h.text,h.ranges])).toEqual([
+      [1,1,"Reader Reader",[[0,6]]], [1,8,"Reader Reader",[[7,13]]],
+    ]);
+    expect(files.find(f => f.path === "/other/external.rs")?.hits[0]).toEqual({line:6,column:3,text:"",ranges:[]});
+  } finally { clearFindResults(); view.destroy(); }
+});
+
+it("never restores cancelled or stale semantic reference results", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ referencesProvider: true });
+  let finish!: (value: unknown) => void;
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/references") return null as T;
+    return new Promise<T>(resolve => { finish = value => resolve(value as T); });
+  };
+  const { getFindResults, clearFindResults } = await import("../search/findStore");
+  const view = editor(host, "Reader");
+  try {
+    await settle();
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", shiftKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    clearFindResults();
+    finish([{ uri: "file:///w/src/main.rs", range: { start: {line:0,character:0}, end:{line:0,character:6} } }]);
+    await settle();
+    expect(getFindResults().references).toBeNull();
+    expect(getFindResults().files).toEqual([]);
+  } finally { clearFindResults(); view.destroy(); }
+});

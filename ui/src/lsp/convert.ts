@@ -72,6 +72,14 @@ export interface LspHover {
   range?: LspRange;
 }
 
+/** A valid line-relative UTF-16 boundary, not the middle of a surrogate pair. */
+export function validUtf16Boundary(line: string, character: number): boolean {
+  if (!Number.isSafeInteger(character) || character < 0 || character > line.length) return false;
+  const unit = line.charCodeAt(character);
+  const previous = line.charCodeAt(character - 1);
+  return !(unit >= 0xdc00 && unit <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff);
+}
+
 /** The offset of `position` in `doc`, clamped into it. */
 export function toOffset(doc: Text, position: LspPosition): number {
   const line = doc.line(Math.min(Math.max(0, position.line), doc.lines - 1) + 1);

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useKeybinding } from "../infra/keys/keys";
 import { useShell } from "../shell/ShellContext";
-import { FIND_IN_FILES_PANEL, FIND_MODE, openFindInFiles, useFindRequest } from "./findUi";
+import { useFindResults } from "./findStore";
+import { FIND_RESULTS_PANEL, FIND_IN_FILES_PANEL, FIND_MODE, openFindInFiles, useFindRequest } from "./findUi";
 
 /**
  * Find in Files (Ctrl+Shift+F) and Replace in Files (Ctrl+Shift+H): their
@@ -11,6 +12,7 @@ import { FIND_IN_FILES_PANEL, FIND_MODE, openFindInFiles, useFindRequest } from 
 export function FindHost() {
   const request = useFindRequest();
   const shell = useShell();
+  const referenceRequest = useFindResults().references?.id;
   useKeybinding("Ctrl+Shift+F", () => openFindInFiles(FIND_MODE.find), { id: "edit.findInFiles" });
   useKeybinding("Ctrl+Shift+H", () => openFindInFiles(FIND_MODE.replace), { id: "edit.replaceInFiles" });
 
@@ -19,6 +21,12 @@ export function FindHost() {
     // Only on a new request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.seq]);
+
+  useEffect(() => {
+    if (referenceRequest !== undefined) shell.showToolWindow(FIND_RESULTS_PANEL);
+    // Only on a new semantic search.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [referenceRequest]);
 
   return null;
 }
