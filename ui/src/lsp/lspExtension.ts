@@ -62,6 +62,7 @@ class DocumentSync {
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
   private readonly stopDiagnostics: () => void;
+  private readonly stopRefresh: () => void;
   private readonly stopView: () => void;
   private readonly sessionView: SessionView;
 
@@ -74,6 +75,7 @@ class DocumentSync {
     const registration = registerSessionView(session, view, path, () => this.invalidateSibling());
     this.sessionView = registration.entry;
     this.stopView = registration.dispose;
+    this.stopRefresh = session.onSemanticRefresh(() => this.invalidateSibling());
     this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
       if (this.stopped || this.timer !== undefined || (version !== undefined && version !== this.version)) return;
       syncDiagnostics(view, items);
@@ -172,6 +174,7 @@ class DocumentSync {
     this.stopped = true;
     clearTimeout(this.refreshTimer);
     this.stopDiagnostics();
+    this.stopRefresh();
     this.stopView();
     void this.flush().then((opened) => {
       if (opened) return this.session.didClose(this.path).then(() => this.invalidateSiblings()).catch(() => {});

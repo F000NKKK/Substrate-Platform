@@ -2,7 +2,8 @@
 
 A running language server spoken to over the Language Server Protocol
 (`Client`): requests matched to their responses by id, notifications both ways,
-the server's own requests answered, the document lifecycle
+the server's own requests answered (semantic-token refresh also reaches the
+notification listener), the document lifecycle
 (`didOpen`/`didChange`/`didClose`) and the `initialize`…`exit` handshake.
 
 **Layer and context:** app · language-server

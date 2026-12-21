@@ -12,7 +12,7 @@ use substrate_lock::Locked;
 use substrate_lsp_domain::{LspError, Notification};
 use substrate_run_app::ports::ChildProcess;
 
-use crate::answer::answer;
+use crate::answer::{SEMANTIC_REFRESH, answer};
 
 /// What a request gets back.
 pub(crate) type Reply = Result<Value, LspError>;
@@ -103,7 +103,14 @@ impl Connection {
             }),
         };
         // A failed send means the stream ended, which the read loop sees next.
-        self.send(&reply).ok();
+        if self.send(&reply).is_ok() && method == SEMANTIC_REFRESH {
+            // The renderer owns the open views; acknowledge the standard
+            // request and forward it on the existing server-event channel.
+            (self.on_notification)(Notification {
+                method: method.to_string(),
+                params: params.clone(),
+            });
+        }
     }
 
     /// Hands the response `message` to the request `id` waiting for it.

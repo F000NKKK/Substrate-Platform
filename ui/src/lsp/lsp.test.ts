@@ -485,3 +485,39 @@ it("refreshes unchanged sibling semantic tokens after an LSP document change or 
     await vi.waitFor(() => expect(caller.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader"));
   } finally { caller.destroy(); if (source.dom.isConnected) source.destroy(); }
 });
+
+it("routes server-initiated semantic refresh only to open views of that workspace and language", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["class", "enum"] } } });
+  let type = 0;
+  const calls: string[] = [];
+  host.request = async <T,>(root: string, language: string, method: string) => {
+    if (method !== "textDocument/semanticTokens/full") return null as T;
+    calls.push(root + ":" + language);
+    return { data: [0,0,6,type,0] } as T;
+  };
+  const make = (root: string, language: string, file: string) => new EditorView({
+    state: EditorState.create({ doc: "Reader", extensions: lspExtension(lspSession(host, root, language), root + "/" + file) }),
+    parent: document.body,
+  });
+  const a = make("/w", "lang-a", "a.txt");
+  const b = make("/w", "lang-a", "b.txt");
+  const otherRoot = make("/other", "lang-a", "a.txt");
+  const otherLanguage = make("/w", "lang-b", "b.txt");
+  const views = [a, b, otherRoot, otherLanguage];
+  try {
+    await vi.waitFor(() => {
+      for (const view of views) expect(view.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader");
+    });
+    calls.length = 0;
+    type = 1;
+    const original = a.state.doc;
+    notify({ root: "/w", language: "lang-a", method: "workspace/semanticTokens/refresh", params: null });
+    await vi.waitFor(() => {
+      for (const view of [a, b]) expect(view.dom.querySelector(".cm-language-symbol-enum")?.textContent).toBe("Reader");
+    });
+    expect(a.state.doc).toBe(original);
+    for (const view of [otherRoot, otherLanguage]) expect(view.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader");
+    expect(calls).toEqual(["/w:lang-a", "/w:lang-a"]);
+  } finally { views.forEach(view => view.destroy()); }
+});

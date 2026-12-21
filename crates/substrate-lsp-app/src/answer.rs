@@ -5,6 +5,9 @@ use serde_json::Value;
 /// JSON-RPC's code for a method the client doesn't have.
 const METHOD_NOT_FOUND: i64 = -32601;
 
+/// The standard server-initiated semantic token refresh.
+pub(crate) const SEMANTIC_REFRESH: &str = "workspace/semanticTokens/refresh";
+
 /// The server requests the client knows how to answer.
 enum ServerRequest {
     /// `workspace/configuration`: settings, one item per section asked.
@@ -23,7 +26,7 @@ fn parse_request(method: &str) -> ServerRequest {
         | "client/registerCapability"
         | "client/unregisterCapability"
         | "workspace/diagnostic/refresh"
-        | "workspace/semanticTokens/refresh"
+        | SEMANTIC_REFRESH
         | "workspace/inlayHint/refresh"
         | "workspace/codeLens/refresh" => ServerRequest::Accepted,
         _ => ServerRequest::Unknown,

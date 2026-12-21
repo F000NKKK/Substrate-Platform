@@ -116,6 +116,26 @@ fn the_servers_requests_are_answered() {
 }
 
 #[test]
+fn semantic_refresh_is_acknowledged_and_delivered_to_the_renderer() {
+    let (_client, mut server, heard) = connected();
+    server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": "refresh-1",
+        "method": "workspace/semanticTokens/refresh",
+    }));
+    assert_eq!(
+        server.recv(),
+        json!({ "jsonrpc": "2.0", "id": "refresh-1", "result": null })
+    );
+    let notification = heard.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(notification.method, "workspace/semanticTokens/refresh");
+    assert_eq!(notification.params, Value::Null);
+    server.send(&json!({"jsonrpc":"2.0","id":9,"method":"window/workDoneProgress/create"}));
+    assert_eq!(server.recv()["result"], Value::Null);
+    assert!(heard.recv_timeout(Duration::from_millis(30)).is_err());
+}
+
+#[test]
 fn initialize_names_the_workspace_then_says_initialized() {
     let (client, mut server, _) = connected();
     let root = std::env::temp_dir().join("my project");
@@ -147,6 +167,10 @@ fn initialize_names_the_workspace_then_says_initialized() {
     assert_eq!(
         request["params"]["capabilities"]["textDocument"]["semanticTokens"]["tokenTypes"],
         json!(["customType", "function"])
+    );
+    assert_eq!(
+        request["params"]["capabilities"]["workspace"]["semanticTokens"]["refreshSupport"],
+        true
     );
     server.send(&json!({
         "jsonrpc": "2.0",

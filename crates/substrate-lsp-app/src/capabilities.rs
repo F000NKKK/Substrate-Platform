@@ -47,6 +47,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
     // returns its actual semanticTokensProvider.legend during initialize.
     if let Some(semantic_tokens) = semantic_tokens {
         capabilities["textDocument"]["semanticTokens"] = semantic_tokens;
+        capabilities["workspace"]["semanticTokens"] = json!({ "refreshSupport": true });
     }
     capabilities
 }

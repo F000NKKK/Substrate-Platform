@@ -19,6 +19,7 @@ function diagnosticsKey(root: string, language: string, path: string): string {
 export class LspSession {
   private started?: Promise<unknown>;
   private closing?: Promise<void>;
+  private readonly semanticRefresh = new Set<() => void>();
 
   constructor(
     readonly host: LspHost,
@@ -32,7 +33,7 @@ export class LspSession {
     if (!this.started) {
       const key = sessionKey(this.host, this.root, this.language);
       this.started = Promise.resolve(closingSessions.get(key)).catch(() => {}).then(async () => {
-        await watchDiagnostics(this.host).catch(() => {});
+        await watchNotifications(this.host).catch(() => {});
         if (this.closing) return;
         return this.host.start(this.root, this.language);
       }).catch((err) => {
@@ -85,11 +86,23 @@ export class LspSession {
     };
   }
 
+  /** Every open view may subscribe to standard server-initiated refresh. */
+  onSemanticRefresh(receive: () => void): () => void {
+    this.semanticRefresh.add(receive);
+    return () => { this.semanticRefresh.delete(receive); };
+  }
+
+  /** Dispatch only to views of this session; the host has acknowledged it. */
+  refreshSemanticTokens(): void {
+    if (!this.closing) this.semanticRefresh.forEach((receive) => receive());
+  }
+
   /** Stops the server and drops its diagnostics. */
   stop(): Promise<void> {
     if (this.closing) return this.closing;
     const key = sessionKey(this.host, this.root, this.language);
     sessions.delete(key);
+    this.semanticRefresh.clear();
     const started = this.started;
     const previous = closingSessions.get(key);
     clearDiagnostics((key) => key.startsWith(diagnosticsKey(this.root, this.language, "")));
@@ -134,11 +147,15 @@ type DiagnosticListener = (items: readonly Diagnostic[], version?: number) => vo
 const diagnosticListeners = new WeakMap<LspHost, Map<string, Set<DiagnosticListener>>>();
 const watched = new WeakMap<LspHost, Promise<UnlistenFn>>();
 
-/** Keeps every server's `publishDiagnostics` in the Error List, once per host. */
-function watchDiagnostics(host: LspHost): Promise<UnlistenFn> {
+/** Routes standard server events once per host. */
+function watchNotifications(host: LspHost): Promise<UnlistenFn> {
   const running = watched.get(host);
   if (running) return running;
   const watching = host.onNotification(({ root, language, method, params }) => {
+    if (method === "workspace/semanticTokens/refresh") {
+      sessions.get(sessionKey(host, root, language))?.refreshSemanticTokens();
+      return;
+    }
     if (method !== "textDocument/publishDiagnostics") return;
     const { uri, diagnostics, version } = params as { uri: string; diagnostics: LspDiagnostic[]; version?: number };
     const path = pathFromUri(uri);
