@@ -6,6 +6,8 @@ import { EditorView } from "@codemirror/view";
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), emit: vi.fn(() => Promise.resolve()) }));
 
 import { getDiagnostics, clearDiagnostics } from "../infra/diagnostics";
+import { events } from "../infra/host/host.generated";
+import { clearOutputBuffer, getOutputBuffer } from "../widgets/OutputPanel/outputBuffer";
 import { onOpenFileRequest, type FileOpenRequest } from "../documents/fileOpenBus";
 import { localDefinitionOffset, markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
 import { CHANGE_DEBOUNCE_MS, lspExtension } from "./lspExtension";
@@ -1104,4 +1106,30 @@ describe("workspace file operations",()=>{
 
     }finally{view.destroy();parent.remove();}
   });
+});
+
+
+it("reports server messages and progress once per active workspace, even while Output is closed", async () => {
+  const { host, notify } = fakeHost();
+  const session = lspSession(host, "/progress", "example");
+  await session.start();
+  clearOutputBuffer(events.ideOutput);
+  const send = (method: string, params: unknown, root = "/progress") => notify({ root, language: "example", method, params });
+  send("window/logMessage", { type: 1, message: "Workspace load failed" });
+  send("window/showMessage", { type: 2, message: "Configuration missing" });
+  send("window/logMessage", { type: 1, message: "Unrelated" }, "/other");
+  send("$/progress", { token: "index", value: {kind: "begin", title: "Indexing", message: "Packages"} });
+  send("$/progress", { token: "index", value: {kind: "begin", title: "Indexing"} });
+  send("$/progress", { token: "index", value: {kind: "report", percentage: 50} });
+  send("$/progress", { token: "index", value: {kind: "end", message: "Ready"} });
+  send("$/progress", { token: "index", value: {kind: "end"} });
+  send("$/progress", null);
+  expect(getOutputBuffer(events.ideOutput)).toEqual([
+    "[LSP example] Workspace load failed", "[LSP example] Configuration missing",
+    "[LSP example] Indexing: Packages", "[LSP example] Indexing: Ready",
+  ]);
+  await session.stop();
+  send("window/logMessage", { message: "Late event" });
+  expect(getOutputBuffer(events.ideOutput)).toHaveLength(4);
+  clearOutputBuffer(events.ideOutput);
 });

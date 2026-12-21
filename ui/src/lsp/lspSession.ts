@@ -32,6 +32,7 @@ export class LspSession {
   private readonly inlayHintRefresh = new Set<() => void>();
   clientCommands: Readonly<Record<string, ClientAction>> = {};
   private readonly documentVersions = new Map<string, number>();
+  private readonly progressTitles = new Map<string | number, string>();
   private temporaryDocuments?: Promise<void>;
 
   constructor(
@@ -151,6 +152,30 @@ export class LspSession {
     }
   }
 
+  /** Report protocol messages and bounded work-done progress in the normal
+   * Output panel. Intermediate progress updates are deliberately not logged. */
+  logNotification(method: string, params: unknown): void {
+    if (this.closing || !params || typeof params !== "object") return;
+    if (method === "window/logMessage" || method === "window/showMessage") {
+      const message = (params as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim()) lspLog(this.language, message);
+      return;
+    }
+    const { token, value } = params as { token?: unknown; value?: { kind?: unknown; title?: unknown; message?: unknown } };
+    if ((typeof token !== "string" && typeof token !== "number") || !value) return;
+    const message = typeof value.message === "string" ? value.message : "";
+    if (value.kind === "begin" && typeof value.title === "string" && value.title.trim()) {
+      if (this.progressTitles.has(token) || this.progressTitles.size >= 128) return;
+      this.progressTitles.set(token, value.title);
+      lspLog(this.language, message ? `${value.title}: ${message}` : value.title);
+    } else if (value.kind === "end") {
+      const title = this.progressTitles.get(token);
+      if (title === undefined) return;
+      this.progressTitles.delete(token);
+      lspLog(this.language, message ? `${title}: ${message}` : t("{title}: finished.", { title }));
+    }
+  }
+
   /** Last revision sent to this server for an open document. */
   documentVersion(path: string): number | undefined {
     return this.documentVersions.get(canonicalPath(path));
@@ -223,6 +248,7 @@ export class LspSession {
     this.codeLensRefresh.clear();
     this.inlayHintRefresh.clear();
     this.documentVersions.clear();
+    this.progressTitles.clear();
     const started = this.started;
     const previous = closingSessions.get(key);
     clearDiagnostics((key) => key.startsWith(diagnosticsKey(this.host, this.root, this.language, "")));
@@ -360,6 +386,10 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
     }
     if (method === "workspace/inlayHint/refresh") {
       sessions.get(sessionKey(host, root, language))?.refreshInlayHints();
+      return;
+    }
+    if (method === "window/logMessage" || method === "window/showMessage" || method === "$/progress") {
+      sessions.get(sessionKey(host, root, language))?.logNotification(method, params);
       return;
     }
     if (method !== "textDocument/publishDiagnostics") return;
