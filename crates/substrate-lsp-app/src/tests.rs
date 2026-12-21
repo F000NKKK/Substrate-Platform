@@ -195,7 +195,7 @@ fn initialize_names_the_workspace_then_says_initialized() {
         request["params"]["capabilities"]["workspace"]["semanticTokens"]["refreshSupport"],
         true
     );
-    assert_code_lens_capabilities(&request["params"]["capabilities"]);
+    assert_editor_capabilities(&request["params"]["capabilities"]);
     server.send(&json!({
         "jsonrpc": "2.0",
         "id": request["id"],
@@ -268,7 +268,11 @@ fn a_request_without_an_answer_times_out_and_is_cancelled() {
     assert_eq!(cancel["params"]["id"], request["id"]);
 }
 
-fn assert_code_lens_capabilities(capabilities: &Value) {
+fn assert_editor_capabilities(capabilities: &Value) {
+    assert_eq!(
+        capabilities["textDocument"]["completion"]["completionList"]["itemDefaults"],
+        json!(["editRange", "data"])
+    );
     assert_eq!(
         capabilities["workspace"]["workspaceEdit"]["documentChanges"],
         true

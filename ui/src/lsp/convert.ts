@@ -61,11 +61,38 @@ export interface LspCompletionItem {
   sortText?: string;
   insertText?: string;
   insertTextFormat?: number;
+  textEditText?: string;
   textEdit?: { newText: string; range?: LspRange; insert?: LspRange; replace?: LspRange };
   additionalTextEdits?: { range: LspRange; newText: string }[];
 }
 
-export type LspCompletionResult = LspCompletionItem[] | { isIncomplete?: boolean; items: LspCompletionItem[] } | null;
+interface LspCompletionDefaults {
+  editRange?: LspRange | { insert: LspRange; replace: LspRange };
+  data?: unknown;
+}
+
+export type LspCompletionResult = LspCompletionItem[] | {
+  isIncomplete?: boolean;
+  itemDefaults?: LspCompletionDefaults;
+  items: LspCompletionItem[];
+} | null;
+
+/** Expand the list's advertised defaults before rendering or resolving any item.
+ * Explicit values, including an opaque null data value, take precedence. */
+function completionItems(result: LspCompletionResult): LspCompletionItem[] {
+  if (result === null) return [];
+  if (Array.isArray(result)) return result;
+  const defaults = result.itemDefaults;
+  if (!defaults) return result.items;
+  return result.items.map(item => {
+    const range = defaults.editRange;
+    const textEdit = item.textEdit ?? (range ? {
+      ...("start" in range ? { range } : range),
+      newText: item.textEditText ?? item.label,
+    } : undefined);
+    return { ...item, textEdit, data: item.data === undefined ? defaults.data : item.data };
+  });
+}
 
 export interface LspHover {
   contents: LspMarkup | LspMarkup[];
@@ -205,7 +232,7 @@ function completionInfo(item: LspCompletionItem, symbol: DocumentationSymbol | u
 export function toCompletions(
   doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion, editor?: () => EditorState, sources?: () => readonly EditorState[],
 ) {
-  const items = result === null ? [] : Array.isArray(result) ? result : result.items;
+  const items = completionItems(result);
   let start = cursor;
   const labelCounts = new Map<string, number>();
   for (const { label } of items) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);

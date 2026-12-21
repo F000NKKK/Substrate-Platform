@@ -140,6 +140,59 @@ describe("convert", () => {
     expect(localDefinitionOffset({ uri, range }, "file:///workspace/other.rs", doc)).toBeUndefined();
   });
 
+  it("applies list-level edit ranges and preserves opaque resolve data", async () => {
+    const view = new EditorView({ state: EditorState.create({ doc: "preOLD" }) });
+    const pos = (character: number) => ({ line: 0, character });
+    const range = (start: number, end: number) => ({ start: pos(start), end: pos(end) });
+    const resolve = vi.fn(async (_item: import("./convert").LspCompletionItem) => null);
+    try {
+      const result = toCompletions(view.state.doc, {
+        itemDefaults: {
+          editRange: { insert: range(0, 3), replace: range(0, 6) },
+          data: { session: "opaque", index: [1, 2] },
+        },
+        items: [
+          { label: "Preview", textEditText: "inserted", detail: "details" },
+          { label: "Override", data: null, textEdit: { range: range(0, 3), newText: "Own" } },
+        ],
+      }, 0, 3, resolve, () => view.state);
+      const [inherited, explicit] = result.options;
+      if (typeof inherited.info !== "function" || typeof explicit.info !== "function" || typeof inherited.apply !== "function")
+        throw new Error("Missing completion");
+      await inherited.info(inherited);
+      await explicit.info(explicit);
+      expect(resolve.mock.calls[0][0]).toMatchObject({
+        data: { session: "opaque", index: [1, 2] },
+        textEdit: { insert: range(0, 3), replace: range(0, 6), newText: "inserted" },
+      });
+      expect(resolve.mock.calls[1][0]).toMatchObject({
+        data: null, textEdit: { range: range(0, 3), newText: "Own" },
+      });
+      inherited.apply(view, inherited, 0, 3);
+      expect(view.state.doc.toString()).toBe("inserted");
+    } finally { view.destroy(); }
+  });
+
+  it("uses the label for a shared plain range and rejects malformed defaults", () => {
+    const view = new EditorView({ state: EditorState.create({ doc: "😀 old" }) });
+    const pos = (character: number) => ({ line: 0, character });
+    try {
+      const result = toCompletions(view.state.doc, {
+        itemDefaults: { editRange: { start: pos(3), end: pos(6) } },
+        items: [{ label: "new", insertText: "not the shared edit" }],
+      }, 3, 5);
+      const option = result.options[0];
+      if (typeof option.apply !== "function") throw new Error("Missing replacement");
+      option.apply(view, option, 3, 5);
+      expect(view.state.doc.toString()).toBe("😀 new");
+      const rejected = toCompletions(view.state.doc, {
+        itemDefaults: { editRange: { start: pos(1), end: pos(6) } },
+        items: [{ label: "bad" }],
+      }, 3, 5);
+      expect(rejected.options).toEqual([]);
+    } finally { view.destroy(); }
+  });
+
   it("does not split a Unicode code point in completion or definition ranges", () => {
     const view = new EditorView({ state: EditorState.create({ doc: "😀 Item" }) });
     const pos = (character: number) => ({ line: 0, character });

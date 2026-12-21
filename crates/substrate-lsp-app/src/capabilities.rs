@@ -13,6 +13,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
         "textDocument": {
             "synchronization": { "didSave": true, "dynamicRegistration": false },
             "completion": {
+                "completionList": { "itemDefaults": ["editRange", "data"] },
                 "completionItem": {
                     "snippetSupport": false,
                     "documentationFormat": markup,
