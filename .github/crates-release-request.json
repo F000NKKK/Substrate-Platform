@@ -1,7 +1,8 @@
 {
-  "expected_sha": "342757fdc8211b1ecab6d700771fe132705868ce",
+  "expected_sha": "1dcf55d750f80d9b8ecac96b6c106a6dd71246ea",
   "packages": [
     "substrate-workspace-fs",
+    "substrate-host-contract",
     "substrate-lsp-app",
     "tauri-plugin-substrate"
   ],
