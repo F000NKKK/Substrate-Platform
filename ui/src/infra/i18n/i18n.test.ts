@@ -38,6 +38,19 @@ describe("i18n", () => {
     expect(t("Line number (1 - {lines}):", { lines: 12 })).toContain("12");
   });
 
+  it("negotiates a single regional catalog without duplicating it or crossing scripts", () => {
+    for (const tag of ["zh", "zh-CN", "zh-Hans", "zh-SG"]) {
+      setLocale(tag);
+      expect(resolvedLocale()).toBe("zh-CN");
+      expect(t("Open")).toBe("打开");
+    }
+    for (const tag of ["zh-Hant", "zh-TW"]) {
+      setLocale(tag);
+      expect(resolvedLocale()).toBe("en");
+      expect(t("Open")).toBe("Open");
+    }
+  });
+
   it("tells contexts apart", () => {
     setLocale("xx");
     expect(pt("menu", "Build")).toBe("Menu-Build");

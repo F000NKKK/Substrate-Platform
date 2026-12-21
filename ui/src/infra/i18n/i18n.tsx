@@ -74,9 +74,36 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** The catalog for `locale`, falling back from a region to its language (`"ru-RU"` → `"ru"`). */
+/** Match an explicit tag first, then its language and compatible script.
+ * A language-only or script-qualified setting can select a single regional
+ * catalog without registering the same catalog twice. Never substitute a
+ * different script or guess between multiple regional choices.
+ */
+function registeredLocale(locale: string): string | undefined {
+  if (locales.has(locale)) return locale;
+  const language = locale.split("-")[0];
+  if (locales.has(language)) return language;
+  try {
+    const requested = new Intl.Locale(locale).maximize();
+    const matches = [...locales.keys()].filter((id) => {
+      try {
+        const candidate = new Intl.Locale(id).maximize();
+        return candidate.language === requested.language && candidate.script === requested.script;
+      } catch {
+        return false;
+      }
+    });
+    const regional = matches.filter((id) => new Intl.Locale(id).maximize().region === requested.region);
+    return regional.length === 1 ? regional[0] : matches.length === 1 ? matches[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The catalog of the same negotiated locale the settings picker displays. */
 function catalogFor(locale: string): Map<string, string | PluralForms> | undefined {
-  return catalogs.get(locale) ?? catalogs.get(locale.split("-")[0]);
+  const id = registeredLocale(locale);
+  return id === undefined ? undefined : catalogs.get(id);
 }
 
 /** Adds translations (English text → translated text) for `locale`; `name` lists it in the language picker. */
@@ -94,14 +121,9 @@ export function availableLocales(): LocaleInfo[] {
   return [...locales.values()];
 }
 
-/**
- * The registered locale the UI is actually shown in — the active tag, or
- * its language (`"ru-RU"` → `"ru"`), else English. What a picker selects.
- */
+/** The registered locale the UI is actually shown in; unmatched tags use English. */
 export function resolvedLocale(): string {
-  if (locales.has(current)) return current;
-  const language = current.split("-")[0];
-  return locales.has(language) ? language : SOURCE_LOCALE.id;
+  return registeredLocale(current) ?? SOURCE_LOCALE.id;
 }
 
 /**
