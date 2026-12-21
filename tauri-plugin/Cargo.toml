@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-substrate"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 authors = ["F000NK"]
@@ -30,7 +30,7 @@ substrate-dap-domain = { version = "0.1.0", path = "../crates/substrate-dap-doma
 substrate-git-app = { version = "0.1.0", path = "../crates/substrate-git-app", optional = true }
 substrate-git-domain = { version = "0.1.0", path = "../crates/substrate-git-domain", optional = true }
 substrate-git-gitcli = { version = "0.1.0", path = "../crates/substrate-git-gitcli", optional = true }
-substrate-lsp-app = { version = "0.1.0", path = "../crates/substrate-lsp-app", optional = true }
+substrate-lsp-app = { version = "0.2.0", path = "../crates/substrate-lsp-app", optional = true }
 substrate-lsp-domain = { version = "0.1.0", path = "../crates/substrate-lsp-domain", optional = true }
 substrate-search-app = { version = "0.1.0", path = "../crates/substrate-search-app", optional = true }
 substrate-search-domain = { version = "0.1.0", path = "../crates/substrate-search-domain", optional = true }
