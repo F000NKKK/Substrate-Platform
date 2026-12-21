@@ -5,6 +5,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::WorkspacePreparation;
+
 /// Editor-owned actions that a product may explicitly map a server command to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClientAction {
@@ -44,6 +46,8 @@ pub struct ServerDefinition {
     pub initialization_options: Option<Value>,
     /// Client command names expressly assigned to editor-owned actions.
     pub client_commands: Vec<ClientCommand>,
+    /// Optional preparation from the trusted product catalog.
+    pub preparation: Option<WorkspacePreparation>,
 }
 
 impl ServerDefinition {
@@ -56,6 +60,7 @@ impl ServerDefinition {
             env: BTreeMap::new(),
             initialization_options: None,
             client_commands: Vec::new(),
+            preparation: None,
         }
     }
 

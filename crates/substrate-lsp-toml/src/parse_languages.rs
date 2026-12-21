@@ -22,6 +22,15 @@ pub fn parse_languages(text: &str) -> Result<Languages, LspError> {
         .collect();
     for language in &languages {
         if let Some(server) = &language.server {
+            if server
+                .preparation
+                .as_ref()
+                .is_some_and(|step| !step.is_valid())
+            {
+                return Err(LspError::InvalidList {
+                    reason: format!("invalid workspace preparation in {}", language.id),
+                });
+            }
             let mut names = BTreeSet::new();
             for command in &server.client_commands {
                 if command.name.trim().is_empty() || !names.insert(&command.name) {
@@ -101,6 +110,26 @@ mod tests {
           ]
         "#;
         assert!(parse_languages(list).is_err());
+    }
+
+    #[test]
+    fn declarative_preparation_is_parsed_and_validated() {
+        let list = r#"
+          [language.example]
+          extensions = ["ex"]
+          [language.example.server]
+          command = "analyzer"
+          preparation = { marker = "project.toml", command = "prepare-tool", args = ["prepare", "--json"], result_field = "manifestPath", initialization_array = "linkedProjects", timeout_ms = 5000 }
+        "#;
+        let parsed = parse_languages(list).unwrap();
+        let server = parsed.find("example").unwrap().server.as_ref().unwrap();
+        let prep = server.preparation.as_ref().unwrap();
+        assert_eq!(prep.command, "prepare-tool");
+        assert_eq!(prep.args, ["prepare", "--json"]);
+        assert_eq!(prep.initialization_array, "linkedProjects");
+        assert!(parse_languages(&list.replace("5000", "30001")).is_err());
+        assert!(parse_languages(&list.replace("project.toml", "../project.toml")).is_err());
+        assert!(parse_languages(&list.replace("prepare-tool", "./prepare-tool")).is_err());
     }
 
     #[test]

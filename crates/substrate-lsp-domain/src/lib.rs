@@ -15,9 +15,11 @@ pub mod messages;
 mod notification;
 mod server_definition;
 pub mod uri;
+mod workspace_preparation;
 
 pub use language::Language;
 pub use languages::Languages;
 pub use lsp_error::LspError;
 pub use notification::Notification;
 pub use server_definition::{ClientAction, ClientCommand, ServerDefinition};
+pub use workspace_preparation::WorkspacePreparation;

@@ -53,6 +53,26 @@ The client advertises the name during initialization; the renderer accepts
 only the mapped reference action with a valid document target and locations.
 Unknown action values are rejected when the catalog is parsed.
 
+## Workspace preparation
+
+A trusted bundled catalog can declare an optional preparation step:
+
+```toml
+[language.example.server]
+command = "example-lsp"
+preparation = { marker = "project.toml", command = "example-prepare", args = ["prepare", "--json"], result_field = "manifestPath", initialization_array = "linkedProjects", timeout_ms = 15000 }
+```
+
+When the root marker exists, the shared native host executes the literal
+command once inside the language server startup gate, without shell expansion.
+It expects a JSON object with an absolute file path in `result_field`.
+The path must remain within the workspace root; it is appended to the
+configured initialization array, preserving other options. Without the
+marker, the original initialization options are unchanged. Invalid output,
+process failure, or a timeout (maximum 30 seconds; 256 KiB per output stream)
+prevents server startup rather than silently initializing an incomplete
+workspace. The catalog belongs to the product, not the workspace.
+
 ## Depends on / used by
 
 Depends on [`substrate-lsp-domain`](../substrate-lsp-domain/README.md). Used by

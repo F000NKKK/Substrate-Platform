@@ -109,6 +109,8 @@ fn launch<R: Runtime>(
 ) -> Result<Server, LspError> {
     let log = server_log(app, root, language);
     let dir = PathBuf::from(root);
+    let initialization_options =
+        super::prepare::initialization_options(&SystemLauncher, definition, &dir)?;
     let (note_app, note_root, note_language) =
         (app.clone(), root.to_string(), language.to_string());
     let generation = Generation::default();
@@ -133,7 +135,7 @@ fn launch<R: Runtime>(
     )?;
     match client.initialize(
         &dir,
-        definition.initialization_options.clone(),
+        initialization_options,
         semantic_tokens,
         &definition
             .client_commands
