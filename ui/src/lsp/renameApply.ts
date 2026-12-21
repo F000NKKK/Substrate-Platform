@@ -8,7 +8,7 @@ import { diskReplacement, unchanged, type RenameDocumentEdit, type TextBatchFile
  * changes during the disk call, revert the
  * disk batch with the same compare-and-replace guarantee. Never save an open
  * editor's unsaved contents to disk. */
-export async function applyRenamePlan(edits:readonly RenameDocumentEdit[],current:()=>boolean):Promise<void>{
+export async function applyRenamePlan(edits:readonly RenameDocumentEdit[],current:()=>boolean,commitFileMove?:()=>Promise<void>):Promise<void>{
   // Navigation from the preview may open a previously closed file. If
   // its text still equals the reviewed snapshot, route its edits into that
   // buffer instead of writing underneath the editor.
@@ -45,14 +45,21 @@ export async function applyRenamePlan(edits:readonly RenameDocumentEdit[],curren
       edit.view.dispatch(transaction);
       applied.push({view:edit.view,transaction});
     }
+    // A caller-supplied physical move must either succeed completely or
+    // throw without changing paths. Roll back the preceding text edits
+    // if the move cannot be committed (e.g. the destination already exists).
+    await commitFileMove?.();
   }catch(error){
+    let recoveryRequired=false;
     for(const {view,transaction} of applied.reverse()){
       if(view.state.doc===transaction.newDoc)view.dispatch({changes:transaction.changes.invert(transaction.startState.doc),userEvent:"input.rename.rollback",filter:false});
+      else recoveryRequired=true;
     }
     if(diskWritten&&workspace){
       try{await workspace.replace(replacements.map(file=>({path:file.path,expected:file.replacement,replacement:file.expected})));}
       catch(rollback){throw new Error(t("Rename failed; recovery required: {error}",{error:String(rollback)}));}
     }
+    if(recoveryRequired)throw new Error(t("Rename failed; recovery required: {error}",{error:String(error)}));
     throw error;
   }
 }

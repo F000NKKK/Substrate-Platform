@@ -221,6 +221,12 @@ export function lspSession(host: LspHost, root: string, language: string): LspSe
   return session;
 }
 
+/** Sessions that the open workspace has already created. File operation
+ * registrations belong to these sessions, not to the editor's file types. */
+export function activeLspSessions(root:string):readonly LspSession[] {
+  return [...sessions.values()].filter(session=>session.root===root);
+}
+
 /** Stop the closing workspace's servers, or every server when no root is supplied. */
 export async function stopLspSessions(root?: string): Promise<void> {
   const closing = [...sessions.values()].filter((session) => root === undefined || session.root === root);

@@ -10,6 +10,10 @@ export const RENAME_PREVIEW_PANEL = "renamePreview";
 export interface DockRenameRequest {
   readonly view: EditorView;
   readonly placeholder: string;
+  readonly fixedName?: string;
+  /** A file operation supplies the commit step after reviewed text edits. */
+  apply?(edits: readonly RenameDocumentEdit[]): Promise<void>;
+  onFinish?(applied: boolean): void;
   current(): boolean;
   request(name: string): Promise<readonly RenameDocumentEdit[] | null>;
 }
@@ -40,22 +44,25 @@ export function registerRenameDock():()=>void {
 
 export function openDockRename(request:DockRenameRequest):boolean {
   if(!hosts)return false;
-  if(state.pending&&state.edits)return true;
+  if(state.pending&&state.edits)return request.onFinish===undefined;
+  cancelDockRename();
   sequence++;
-  set({...empty,id:sequence,request,name:request.placeholder});
+  set({...empty,id:sequence,request,name:request.fixedName??request.placeholder});
   return true;
 }
 
 export function setDockRenameName(name:string) {
-  if(!state.request||(state.pending&&state.edits))return;
+  if(!state.request||state.request.fixedName!==undefined||(state.pending&&state.edits))return;
   sequence++;
   set({...state,name,edits:null,pending:false,message:""});
 }
 
 export function cancelDockRename() {
   if(state.pending&&state.edits)return;
+  const request=state.request;
   sequence++;
   set({...empty,id:state.id});
+  request?.onFinish?.(false);
 }
 
 export async function previewDockRename():Promise<void> {
@@ -80,9 +87,11 @@ export async function applyDockRename():Promise<boolean> {
   if(!request||!edits||state.pending)return false;
   set({...state,pending:true,message:t("Applying rename…")});
   try{
-    await applyRenamePlan(edits,request.current);
+    if(request.apply)await request.apply(edits);
+    else await applyRenamePlan(edits,request.current);
     sequence++;
     set({...empty,id:state.id,message:t("Rename applied · Edits: {count} · Files: {files}",{count:edits.reduce((sum,edit)=>sum+edit.changes.length,0),files:edits.length})});
+    request.onFinish?.(true);
     return true;
   }catch(error){
     set({...state,pending:false,edits:null,message:errorText(error)});

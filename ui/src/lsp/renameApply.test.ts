@@ -16,7 +16,7 @@ function memoryHost(raw:string, onReplace?: (calls:number)=>void){
     async replace(items:readonly TextBatchFile[]){
       if(items.some(i=>files.get(i.path)!==i.expected))throw Error("stale disk");
       for(const i of items)files.set(i.path,i.replacement);
-      onReplace?.(++calls);
+      calls++;onReplace?.(calls);
     },
   };
   return {host,files,calls:()=>calls};
@@ -63,4 +63,32 @@ it("navigation that opens a reviewed file applies to its buffer instead of writi
     expect(memory.files.get(path)).toBe(raw);
     expect(opened.state.doc.toString()).toBe("x\namount\n");
   }finally{remove();opened.destroy();editor.destroy();}
+});
+
+it("rolls back both disk and unsaved editor edits when the file move fails",async()=>{
+  const editor=view("count unsaved"),raw="x\r\ncount\r\n",memory=memoryHost(raw);
+  try{
+    await expect(applyRenamePlan(plans(editor,raw,memory.host),()=>true,async()=>{
+      expect(editor.state.doc.toString()).toBe("amount unsaved");
+      expect(memory.files.get(path)).toBe("x\r\namount\r\n");
+      throw Error("destination already exists");
+    })).rejects.toThrow("destination already exists");
+    expect(editor.state.doc.toString()).toBe("count unsaved");
+    expect(memory.files.get(path)).toBe(raw);
+    expect(memory.calls()).toBe(2);
+  }finally{editor.destroy();}
+});
+
+it("commits the physical move only after every text modification succeeds",async()=>{
+  const editor=view("count unsaved"),raw="x\r\ncount\r\n",memory=memoryHost(raw);
+  try{
+    let moved=false;
+    await applyRenamePlan(plans(editor,raw,memory.host),()=>true,async()=>{
+      expect(editor.state.doc.toString()).toBe("amount unsaved");
+      expect(memory.files.get(path)).toBe("x\r\namount\r\n");
+      moved=true;
+    });
+    expect(moved).toBe(true);
+    expect(memory.calls()).toBe(1);
+  }finally{editor.destroy();}
 });

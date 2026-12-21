@@ -20,13 +20,14 @@ import type { DeclarationSource } from "./documentationSymbol";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
-import type { LspSession } from "./lspSession";
+import { activeLspSessions, type LspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
 import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
 import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
 import { inlayHints, InlayHintController } from "./inlayHints";
-import { diskRenameBuffer, renamePlaceholder, renameTargets, renameWorkspaceEdit, type RenameBuffer } from "./rename";
+import { diskRenameBuffer, renamePlaceholder, renameTargets, renameWorkspaceEdit, type RenameBuffer, type RenameDocumentEdit, type WorkspaceTextHost } from "./rename";
+import { fileOperationMatches, fileRenameParams, type FileMove } from "./fileOperations";
 import { getEditorView } from "../widgets/Editor/registry/editorRegistry";
 import { t } from "../infra/i18n/i18n";
 import "./lsp.css";
@@ -357,6 +358,106 @@ function sourceForDefinition(session: LspSession, targets: LspDefinition): Decla
   }
 }
 
+interface RenameSnapshot { editor:EditorView;entry:SessionView;doc:Text }
+
+/** The same reviewed WorkspaceEdit conversion for a symbol rename or a
+ * server's response to a file operation. The caller supplies only the RPC. */
+async function requestWorkspaceRename(
+  session:LspSession,view:EditorView,snapshots:readonly RenameSnapshot[],current:()=>boolean,
+  query:()=>Promise<unknown>,workspaceText?:WorkspaceTextHost,
+):Promise<readonly RenameDocumentEdit[]|null>{
+  const buffers = new Map<string, RenameBuffer>();
+  for (const { editor, entry, doc } of snapshots) {
+    const path = pathFromUri(entry.uri);
+    if (path === undefined || buffers.has(uriFromPath(path))) throw new Error(t("Rename contains unsupported or stale file changes."));
+    buffers.set(uriFromPath(path), { view: editor, doc, version: session.documentVersion(path) });
+  }
+  const response = await query();
+  if (!current()) throw new Error(t("Source changed; repeat the rename."));
+  const targets=renameTargets(response);
+  const missing=targets?.filter(target=>!buffers.has(target.uri))??[];
+  if(!missing.length)return renameWorkspaceEdit(response,buffers);
+  const workspace=workspaceText??session.host.workspaceText?.(session.root);
+  const unsupported=()=>new Error(t("Rename contains unsupported or stale file changes."));
+  if(!workspace)throw unsupported();
+  const root=session.root.replace(/\\/g,"/").replace(/\/$/,"");
+  const temporary: {path:string;text:string}[]=[];
+  for(const target of missing){
+    const file=pathFromUri(target.uri), normalized=file?.replace(/\\/g,"/");
+    if(!file||!normalized?.startsWith(root+"/")||normalized.split("/").some(part=>part===".."||part===".")||getEditorView(file)||target.version!=null)throw unsupported();
+    const text=await workspace.read(file);
+    temporary.push({path:file,text});
+    buffers.set(target.uri,diskRenameBuffer(view,file,text,workspace,1));
+  }
+  if(!current())throw new Error(t("Source changed; repeat the rename."));
+  // Recompute the edit against the exact closed-file snapshots, not
+  // guessed offsets from the first request. Any new target is rejected.
+  const checked=await session.withTemporaryDocuments(temporary,async()=>{
+    const result=await query();
+    const legend=semanticLegend(await session.start());
+    if(legend){
+      for(let i=0;i<temporary.length;i+=8)await Promise.all(temporary.slice(i,i+8).map(async file=>{
+        const key=uriFromPath(file.path),buffer=buffers.get(key);
+        if(!buffer?.disk||!current())return;
+        const tokens=await session.request<{data:number[]} | null>("textDocument/semanticTokens/full",{textDocument:{uri:key}}).catch(()=>null);
+        if(tokens&&Array.isArray(tokens.data))buffers.set(key,{...buffer,disk:{...buffer.disk,semantic:lspSemanticRanges(buffer.doc,legend,tokens.data)}});
+      }));
+    }
+    return result;
+  },current);
+  if(!current())throw new Error(t("Source changed; repeat the rename."));
+  return renameWorkspaceEdit(checked,buffers);
+}
+
+export interface SessionFileRename {
+  readonly edits: readonly RenameDocumentEdit[];
+  readonly current:()=>boolean;
+  readonly view?:EditorView;
+  /** Call after the actual successful filesystem operation. */
+  notifyRenamed():Promise<void>;
+}
+
+/** Prepare language-server file reference updates from the actual registered
+ * capability. Does not move the file or mutate any editor. */
+export async function prepareSessionFileRename(root:string,move:FileMove):Promise<SessionFileRename>{
+  const sessions=activeLspSessions(root);
+  const notifications:LspSession[]=[];
+  const checks:(()=>boolean)[]=[];
+  const edits:RenameDocumentEdit[]=[];
+  let view:EditorView|undefined;
+  let workspaceText:WorkspaceTextHost|undefined;
+  let host: LspSession["host"]|undefined;
+  for(const session of sessions){
+    const capabilities=await session.start().catch(()=>null);
+    if(!capabilities)continue;
+    if(fileOperationMatches(capabilities,"didRename",root,move))notifications.push(session);
+    if(!fileOperationMatches(capabilities,"willRename",root,move))continue;
+    const snapshots=[...sessionViews.get(session)??[]].map(([editor,entry])=>({editor,entry,doc:editor.state.doc}));
+    if(!snapshots.length)continue;
+    const originalCurrent=()=>snapshots.every(({editor,entry,doc})=>editor.state.doc===doc&&editor.dom.isConnected&&sessionViews.get(session)?.get(editor)===entry);
+    const current=()=>originalCurrent()&&sessionViews.get(session)?.size===snapshots.length;
+    if(!current()||!(await Promise.all(snapshots.map(({entry})=>entry.flush()))).every(Boolean)||!current())throw new Error(t("Source changed; repeat the rename."));
+    if(host&&host!==session.host)throw new Error(t("Rename contains unsupported or stale file changes."));
+    host=session.host;
+    workspaceText??=host.workspaceText?.(root);
+    const anchor=snapshots[0].editor;
+    const proposed=await requestWorkspaceRename(session,anchor,snapshots,current,()=>session.request("workspace/willRenameFiles",fileRenameParams(move)),workspaceText);
+    checks.push(originalCurrent);
+    if(!proposed?.length)continue;
+    view??=anchor;
+    for(const edit of proposed){
+      // Conflicting providers must not partially apply a file rename.
+      if(edits.some(existing=>existing.uri===edit.uri))throw new Error(t("Rename contains unsupported or stale file changes."));
+      edits.push(edit);
+    }
+  }
+  return {edits,view,current:()=>checks.every(check=>check()),async notifyRenamed(){
+    const results=await Promise.allSettled(notifications.map(session=>session.host.notify(session.root,session.language,"workspace/didRenameFiles",fileRenameParams(move))));
+    const errors=results.flatMap(result=>result.status==="rejected"?[result.reason]:[]);
+    if(errors.length)throw new AggregateError(errors,"workspace/didRenameFiles");
+  }};
+}
+
 /**
  * Language server features for the editor of `path`: the document kept in
  * sync, completion, hover, and Go To Definition (F12, Ctrl/Cmd+click) through
@@ -465,47 +566,7 @@ export function lspExtension(
           if (!current() || !(await Promise.all(snapshots.map(({ entry }) => entry.flush()))).every(Boolean) || !current()) {
             throw new Error(t("Source changed; repeat the rename."));
           }
-          const buffers = new Map<string, RenameBuffer>();
-          for (const { editor, entry, doc } of snapshots) {
-            const path = pathFromUri(entry.uri);
-            if (path === undefined || buffers.has(uriFromPath(path))) throw new Error(t("Rename contains unsupported or stale file changes."));
-            buffers.set(uriFromPath(path), { view: editor, doc, version: session.documentVersion(path) });
-          }
-          const response = await session.request("textDocument/rename", { ...params, newName });
-          if (!current()) throw new Error(t("Source changed; repeat the rename."));
-          const targets=renameTargets(response);
-          const missing=targets?.filter(target=>!buffers.has(target.uri))??[];
-          if(!missing.length)return renameWorkspaceEdit(response,buffers);
-          const workspace=session.host.workspaceText?.(session.root);
-          const unsupported=()=>new Error(t("Rename contains unsupported or stale file changes."));
-          if(!workspace)throw unsupported();
-          const root=session.root.replace(/\\/g,"/").replace(/\/$/,"");
-          const temporary: {path:string;text:string}[]=[];
-          for(const target of missing){
-            const file=pathFromUri(target.uri), normalized=file?.replace(/\\/g,"/");
-            if(!file||!normalized?.startsWith(root+"/")||normalized.split("/").some(part=>part===".."||part===".")||getEditorView(file)||target.version!=null)throw unsupported();
-            const text=await workspace.read(file);
-            temporary.push({path:file,text});
-            buffers.set(target.uri,diskRenameBuffer(view,file,text,workspace,1));
-          }
-          if(!current())throw new Error(t("Source changed; repeat the rename."));
-          // Recompute the edit against the exact closed-file snapshots, not
-          // guessed offsets from the first request. Any new target is rejected.
-          const checked=await session.withTemporaryDocuments(temporary,async()=>{
-            const result=await session.request("textDocument/rename",{...params,newName});
-            const legend=semanticLegend(await session.start());
-            if(legend){
-              for(let i=0;i<temporary.length;i+=8)await Promise.all(temporary.slice(i,i+8).map(async file=>{
-                const key=uriFromPath(file.path),buffer=buffers.get(key);
-                if(!buffer?.disk||!current())return;
-                const tokens=await session.request<{data:number[]} | null>("textDocument/semanticTokens/full",{textDocument:{uri:key}}).catch(()=>null);
-                if(tokens&&Array.isArray(tokens.data))buffers.set(key,{...buffer,disk:{...buffer.disk,semantic:lspSemanticRanges(buffer.doc,legend,tokens.data)}});
-              }));
-            }
-            return result;
-          },current);
-          if(!current())throw new Error(t("Source changed; repeat the rename."));
-          return renameWorkspaceEdit(checked,buffers);
+          return requestWorkspaceRename(session,view,snapshots,current,()=>session.request("textDocument/rename",{...params,newName}));
         } };
       };
     },

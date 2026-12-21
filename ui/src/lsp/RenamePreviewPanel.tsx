@@ -50,7 +50,7 @@ export function RenamePreviewPanel() {
       if(edits)void applyDockRename();else void previewDockRename();
     }} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();cancelDockRename();}}}>
       <label htmlFor="sp-dock-rename-input">{t("New name")}</label>
-      <TextField id="sp-dock-rename-input" ref={input} value={rename.name} disabled={rename.pending}
+      <TextField id="sp-dock-rename-input" ref={input} value={rename.name} disabled={rename.pending||request.fixedName!==undefined}
         onChange={event=>setDockRenameName(event.target.value)} />
       <div className="sp-rename-dock-actions">
         {edits&&<ToolbarLabel>{t("Edits: {count} · Files: {files}",{count:count??0,files:edits.length})}{edits.some(edit=>edit.disk)&&" · "+t("On disk: {files}",{files:edits.filter(edit=>edit.disk).length})}</ToolbarLabel>}

@@ -1046,3 +1046,61 @@ it("queues an ordinary editor open until a temporary rename snapshot has closed"
   expect(close).toBeGreaterThan(-1);
   expect(open).toBeGreaterThan(close);
 });
+
+describe("workspace file operations",()=>{
+  it("prepares edits only from matching sessions and notifies only after committing the move",async()=>{
+    const root="/refactor-test", path=root+"/lib.rs";
+    const fileMove={from:root+"/old.rs",to:root+"/new.rs",kind:"file" as const};
+    const proposed={documentChanges:[{textDocument:{uri:uriFromPath(path),version:1 as number|null},edits:[
+      {range:{start:{line:0,character:8},end:{line:0,character:11}},newText:"new"},
+    ]}]};
+    const fake=fakeHost({"workspace/willRenameFiles":proposed});
+    const filters=[{scheme:"file",pattern:{glob:"**/*.rs",matches:"file"}}];
+    fake.host.start=vi.fn(async()=>({workspace:{fileOperations:{willRename:{filters},didRename:{filters}}}}));
+    const session=lspSession(fake.host,root,"test-language");
+    const parent=document.body.appendChild(document.createElement("div"));
+    const view=new EditorView({parent,state:EditorState.create({doc:"pub mod old;",extensions:lspExtension(session,path)})});
+    try{
+      await settle();
+      const {prepareSessionFileRename}=await import("./lspExtension");
+      const {applyRenamePlan}=await import("./renameApply");
+      const plan=await prepareSessionFileRename(root,fileMove);
+      expect(plan.edits).toHaveLength(1);
+      expect(view.state.doc.toString()).toBe("pub mod old;");
+      expect(fake.calls).toContain("request workspace/willRenameFiles");
+      expect(fake.host.notify).not.toHaveBeenCalled();
+      await applyRenamePlan(plan.edits,plan.current,async()=>{
+        expect(view.state.doc.toString()).toBe("pub mod new;");
+        expect(fake.host.notify).not.toHaveBeenCalled();
+      });
+      await plan.notifyRenamed();
+      expect(fake.host.notify).toHaveBeenCalledWith(root,"test-language","workspace/didRenameFiles",{
+        files:[{oldUri:uriFromPath(fileMove.from),newUri:uriFromPath(fileMove.to)}],
+      });
+      // Move preview is a dock request, not a filesystem operation until Apply.
+      const {renameProjectEntry}=await import("./projectFileRename");
+      const dock=await import("./renameDockStore");
+      const unregister=dock.registerRenameDock();
+      try{
+        view.dispatch({changes:{from:8,to:11,insert:"old"}});
+        // New LSP version after the unsaved edit.
+        proposed.documentChanges[0].textDocument.version=null;
+        const perform=vi.fn(async()=>{});
+        const cancelled=renameProjectEntry(root,fileMove,perform);
+        await vi.waitFor(()=>expect(dock.getDockRename().edits).toHaveLength(1));
+        expect(perform).not.toHaveBeenCalled();
+        expect(dock.getDockRename().name).toBe("new.rs");
+        dock.cancelDockRename();
+        expect(await cancelled).toBe(false);
+        expect(view.state.doc.toString()).toBe("pub mod old;");
+        const applied=renameProjectEntry(root,fileMove,perform);
+        await vi.waitFor(()=>expect(dock.getDockRename().edits).toHaveLength(1));
+        expect(await dock.applyDockRename()).toBe(true);
+        expect(await applied).toBe(true);
+        expect(perform).toHaveBeenCalledOnce();
+        expect(view.state.doc.toString()).toBe("pub mod new;");
+      }finally{unregister();}
+
+    }finally{view.destroy();parent.remove();}
+  });
+});

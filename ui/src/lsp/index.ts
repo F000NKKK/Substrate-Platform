@@ -21,3 +21,7 @@ export type { LanguageSignature, SignatureRequest } from "./signatureHelp";
 
 export { RenameHost, RenamePreviewPanel } from "./RenamePreviewPanel";
 export { RENAME_PREVIEW_PANEL } from "./renameDockStore";
+
+export { prepareSessionFileRename } from "./lspExtension";
+export type { FileMove } from "./fileOperations";
+export { renameProjectEntry } from "./projectFileRename";
