@@ -42,7 +42,7 @@ The example launches Cargo, streams the output to the console and checks the exi
 Use Node.js 24 and React 19. Clone the tagged source beside the product:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -60,4 +60,4 @@ Choose the relevant Cargo features of [tauri-plugin-substrate](../tauri-plugin/R
 
 - [Context map](context-map.md)
 - [Installer](installer.md)
-- [Release notes](releases/0.5.0.md)
+- [Release notes](releases/0.5.1.md)

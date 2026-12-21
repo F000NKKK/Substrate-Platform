@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
 
 ```sh
-cargo add substrate-lsp-app@0.3.0
+cargo add substrate-lsp-app@0.3.1
 ```
 
 A running language server spoken to over the Language Server Protocol

@@ -210,7 +210,7 @@ substrate-workspace-fs = "0.1.0"
 Clone Substrate beside your application and install its UI dependencies:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -222,7 +222,7 @@ npm ci --prefix Substrate-Platform/ui
 ```
 
 For a runnable Rust example and UI setup, see [Quick Start](docs/quick-start.md).
-Read the [0.5.0 release notes](docs/releases/0.5.0.md) for the language-intelligence and publication changes.
+Read the [0.5.1 release notes](docs/releases/0.5.1.md) for the language-intelligence and publication changes.
 
 ## 🛠️ Development
 

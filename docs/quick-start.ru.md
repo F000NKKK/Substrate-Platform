@@ -42,7 +42,7 @@ cargo run
 Используйте Node.js 24 и React 19. Клонируйте исходники с тегом выпуска рядом с продуктом:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -60,4 +60,4 @@ UI поставляется исходниками: сборщик продук�
 
 - [Карта контекстов](context-map.ru.md)
 - [Установщик](installer.ru.md)
-- [Заметки о выпуске](releases/0.5.0.ru.md)
+- [Заметки о выпуске](releases/0.5.1.ru.md)

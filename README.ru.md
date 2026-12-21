@@ -213,7 +213,7 @@ substrate-workspace-fs = "0.1.0"
 Клонируйте Substrate рядом с приложением и установите зависимости UI:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -225,7 +225,7 @@ npm ci --prefix Substrate-Platform/ui
 ```
 
 Рабочий пример Rust и подключение UI: [Быстрый старт](docs/quick-start.ru.md).
-Изменения языковой поддержки и публикации: [заметки о выпуске 0.5.0](docs/releases/0.5.0.ru.md).
+Изменения языковой поддержки и публикации: [заметки о выпуске 0.5.1](docs/releases/0.5.1.ru.md).
 
 ## 🛠️ Разработка
 

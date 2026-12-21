@@ -11,7 +11,7 @@ Tauri 宿主插件：统一的工作区、链接、Git、终端、LSP 和 DAP UI
 ## 安装
 
 ```sh
-cargo add tauri-plugin-substrate@0.3.0
+cargo add tauri-plugin-substrate@0.3.1
 ```
 
 ## 使用示例

@@ -11,7 +11,7 @@ Tauri-плагин хоста: единые UI-команды рабочих п�
 ## Установка
 
 ```sh
-cargo add tauri-plugin-substrate@0.3.0
+cargo add tauri-plugin-substrate@0.3.1
 ```
 
 ## Пример использования

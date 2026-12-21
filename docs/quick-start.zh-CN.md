@@ -42,7 +42,7 @@ cargo run
 使用 Node.js 24 和 React 19。将对应发布标签的源代码克隆到产品旁边：
 
 ```sh
-git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -60,4 +60,4 @@ UI 以源代码形式提供，产品的构建工具必须编译 TypeScript/TSX�
 
 - [上下文图](context-map.zh-CN.md)
 - [安装器](installer.zh-CN.md)
-- [发布说明](releases/0.5.0.zh-CN.md)
+- [发布说明](releases/0.5.1.zh-CN.md)
