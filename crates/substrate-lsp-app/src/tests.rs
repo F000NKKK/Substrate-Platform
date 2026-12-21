@@ -122,7 +122,16 @@ fn initialize_names_the_workspace_then_says_initialized() {
     let initializing = {
         let client = client.clone();
         let root = root.clone();
-        std::thread::spawn(move || client.initialize(&root, Some(json!({ "opt": true }))))
+        std::thread::spawn(move || {
+            client.initialize(
+                &root,
+                Some(json!({ "opt": true })),
+                Some(json!({
+                    "requests": {"full": true}, "tokenTypes": ["customType", "function"],
+                    "tokenModifiers": [], "formats": ["relative"]
+                })),
+            )
+        })
     };
     let request = server.recv();
     assert_eq!(request["method"], "initialize");
@@ -135,15 +144,19 @@ fn initialize_names_the_workspace_then_says_initialized() {
         request["params"]["initializationOptions"],
         json!({ "opt": true })
     );
+    assert_eq!(
+        request["params"]["capabilities"]["textDocument"]["semanticTokens"]["tokenTypes"],
+        json!(["customType", "function"])
+    );
     server.send(&json!({
         "jsonrpc": "2.0",
         "id": request["id"],
-        "result": { "capabilities": { "hoverProvider": true } },
+        "result": { "capabilities": { "hoverProvider": true, "semanticTokensProvider": { "full": true, "legend": {"tokenTypes": ["function", "customType"], "tokenModifiers": []} } } },
     }));
     assert_eq!(server.recv()["method"], "initialized");
     assert_eq!(
         initializing.join().unwrap().unwrap(),
-        json!({ "hoverProvider": true })
+        json!({ "hoverProvider": true, "semanticTokensProvider": { "full": true, "legend": {"tokenTypes": ["function", "customType"], "tokenModifiers": []} } })
     );
 }
 

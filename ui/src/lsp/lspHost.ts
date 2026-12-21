@@ -1,6 +1,7 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { events, substrate } from "../infra/host/host.generated";
 import { invokeCommand, type HostCommand } from "../infra/host/invokeCommand";
+import { semanticTokenClientCapability } from "./semanticTokens";
 
 /** A language as the host knows it: its files and whether a server serves it. */
 export interface LanguageInfo {
@@ -72,7 +73,7 @@ export function tauriLspHost(names: LspHostNames = SUBSTRATE_NAMES): LspHost {
   const { commands } = names;
   return {
     languages: () => invokeCommand<LanguageInfo[]>(commands.lspLanguages),
-    start: (root, language) => invokeCommand<unknown>(commands.lspStart, { root, language }),
+    start: (root, language) => invokeCommand<unknown>(commands.lspStart, { root, language, semanticTokens: semanticTokenClientCapability() }),
     request: <T>(root: string, language: string, method: string, params: unknown) =>
       invokeCommand<T>(commands.lspRequest, { root, language, method, params }),
     notify: (root, language, method, params) => invokeCommand<void>(commands.lspNotify, { root, language, method, params }),

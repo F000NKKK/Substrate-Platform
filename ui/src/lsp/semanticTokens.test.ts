@@ -1,6 +1,6 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
+import { lspSemanticRanges, semanticLegend, semanticTokenClientCapability } from "./semanticTokens";
 
 describe("LSP semantic tokens", () => {
   it("uses explicit server roles and UTF-16 offsets on each relative row", () => {
@@ -31,5 +31,20 @@ it("preserves explicit constants and lifetimes without treating readonly locals 
     { from: 6, to: 11, kind: "variable" },
     { from: 12, to: 14, kind: "lifetime" },
     { from: 15, to: 20, kind: "constant" },
+  ]);
+});
+
+
+it("advertises renderer support but decodes a server's independent legend ordering", () => {
+  const support = semanticTokenClientCapability();
+  expect(support.tokenTypes).toContain("method");
+  expect(support.tokenTypes).toContain("parameter");
+  const legend = semanticLegend({ semanticTokensProvider: {
+    full: true, legend: { tokenTypes: ["parameter", "newServerToken", "method"] },
+  } })!;
+  expect(legend).toEqual(["parameter", "newServerToken", "method"]);
+  expect(lspSemanticRanges(Text.of(["a X f"]), legend, [0,0,1,0,0, 0,2,1,1,0, 0,2,1,2,0])).toEqual([
+    { from: 0, to: 1, kind: "parameter" },
+    { from: 4, to: 5, kind: "method" },
   ]);
 });

@@ -36,6 +36,12 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
                 "cargo": { "buildScripts": { "enable": false } },
                 "procMacro": { "enable": false }
             })),
+            Some(json!({
+                "requests": {"full": true},
+                "tokenTypes": ["function", "type", "variable", "parameter"],
+                "tokenModifiers": ["declaration", "definition", "readonly"],
+                "formats": ["relative"]
+            })),
         )
         .unwrap();
     assert!(capabilities.get("hoverProvider").is_some());

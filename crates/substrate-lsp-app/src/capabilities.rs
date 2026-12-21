@@ -2,29 +2,11 @@
 
 use serde_json::{Value, json};
 
-const SEMANTIC_TOKEN_TYPES: &[&str] = &[
-    "class",
-    "interface",
-    "struct",
-    "type",
-    "typeParameter",
-    "enum",
-    "enumMember",
-    "function",
-    "method",
-    "property",
-    "parameter",
-    "variable",
-    "constant",
-    "const",
-    "lifetime",
-];
-
 /// What every Substrate editor can show: the common language features, as
 /// plain text or Markdown.
-pub(crate) fn client() -> Value {
+pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
     let markup = json!(["markdown", "plaintext"]);
-    json!({
+    let mut capabilities = json!({
         "general": { "positionEncodings": ["utf-16"] },
         "window": { "workDoneProgress": true },
         "workspace": {
@@ -43,15 +25,6 @@ pub(crate) fn client() -> Value {
                 },
             },
             "hover": { "contentFormat": markup },
-            "semanticTokens": {
-                "dynamicRegistration": false,
-                "requests": { "full": true },
-                "tokenTypes": SEMANTIC_TOKEN_TYPES,
-                "tokenModifiers": ["declaration", "definition", "readonly", "static", "deprecated"],
-                "formats": ["relative"],
-                "overlappingTokenSupport": false,
-                "multilineTokenSupport": false
-            },
             "signatureHelp": {
                 "contextSupport": true,
                 "signatureInformation": {
@@ -69,5 +42,11 @@ pub(crate) fn client() -> Value {
             "codeAction": {},
             "publishDiagnostics": { "relatedInformation": true },
         },
-    })
+    });
+    // The renderer declares its capabilities. The server independently
+    // returns its actual semanticTokensProvider.legend during initialize.
+    if let Some(semantic_tokens) = semantic_tokens {
+        capabilities["textDocument"]["semanticTokens"] = semantic_tokens;
+    }
+    capabilities
 }

@@ -27,7 +27,7 @@ fn yaml_server_serves_yaml_schema_docs_and_completion() {
     let mut definition = ServerDefinition::new("yaml-language-server");
     definition.args.push("--stdio".into());
     let client = Client::start(&SystemLauncher, &definition, &dir, LogSink::new(), |_| {}).unwrap();
-    let capabilities = client.initialize(&dir, None).unwrap();
+    let capabilities = client.initialize(&dir, None, None).unwrap();
     assert_eq!(capabilities["hoverProvider"], true);
     assert!(capabilities["completionProvider"].is_object());
     client.did_open(&source, "yaml", 1, &text).unwrap();

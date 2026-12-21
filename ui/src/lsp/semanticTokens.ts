@@ -8,6 +8,20 @@ const tokenRoles = new Map<string, SymbolRole>([
   ["constant", "constant"], ["const", "constant"], ["lifetime", "lifetime"],
 ]);
 
+/** Standard initialize client capability, derived directly from the
+ * renderer's supported roles. This is not the server's legend. */
+export function semanticTokenClientCapability() {
+  return {
+    dynamicRegistration: false,
+    requests: { full: true },
+    tokenTypes: [...tokenRoles.keys()],
+    tokenModifiers: ["declaration", "definition", "readonly", "static", "deprecated"],
+    formats: ["relative"],
+    overlappingTokenSupport: false,
+    multilineTokenSupport: false,
+  };
+}
+
 interface SemanticCapability {
   full?: boolean | { delta?: boolean };
   legend?: { tokenTypes?: string[] };

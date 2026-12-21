@@ -24,7 +24,7 @@ fn taplo_serves_cargo_schema_documentation_and_completions() {
     let mut definition = ServerDefinition::new("taplo");
     definition.args = vec!["lsp".into(), "stdio".into()];
     let client = Client::start(&SystemLauncher, &definition, &dir, LogSink::new(), |_| {}).unwrap();
-    let capabilities = client.initialize(&dir, None).unwrap();
+    let capabilities = client.initialize(&dir, None, None).unwrap();
     assert!(
         capabilities["hoverProvider"].is_boolean() || capabilities["hoverProvider"].is_object()
     );

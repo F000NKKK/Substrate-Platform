@@ -56,6 +56,7 @@ pub(crate) async fn lsp_start<R: Runtime>(
     servers: State<'_, Servers>,
     root: String,
     language: String,
+    semantic_tokens: Option<Value>,
 ) -> Result<Value, Message> {
     workspace.check(Path::new(&root))?;
     let key = (root.clone(), language.clone());
@@ -70,7 +71,8 @@ pub(crate) async fn lsp_start<R: Runtime>(
         .ok_or_else(|| LspError::NoServer {
             language: language.clone(),
         })?;
-    let started = blocking(move || launch(&app, &definition, &root, &language)).await?;
+    let started =
+        blocking(move || launch(&app, &definition, &root, &language, semantic_tokens)).await?;
     let capabilities = started.capabilities.clone();
     // Another start may have won the race while this one initialized.
     let replaced = servers.running().insert(key, started);
@@ -87,6 +89,7 @@ fn launch<R: Runtime>(
     definition: &ServerDefinition,
     root: &str,
     language: &str,
+    semantic_tokens: Option<Value>,
 ) -> Result<Server, LspError> {
     let log = LogSink::new();
     let (log_app, log_root, log_language) = (app.clone(), root.to_string(), language.to_string());
@@ -118,7 +121,11 @@ fn launch<R: Runtime>(
             note_app.emit(events::LSP_NOTIFICATION, event).ok();
         },
     )?;
-    match client.initialize(&dir, definition.initialization_options.clone()) {
+    match client.initialize(
+        &dir,
+        definition.initialization_options.clone(),
+        semantic_tokens,
+    ) {
         Ok(capabilities) => Ok(Server {
             client,
             capabilities,

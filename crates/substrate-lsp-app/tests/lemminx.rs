@@ -37,7 +37,7 @@ fn lemminx_serves_element_docs_and_attribute_values_from_local_xsd() {
         "validation":{"resolveExternalEntities":false}
     }}});
     let client = Client::start(&SystemLauncher, &definition, &dir, LogSink::new(), |_| {}).unwrap();
-    let capabilities = client.initialize(&dir, Some(options)).unwrap();
+    let capabilities = client.initialize(&dir, Some(options), None).unwrap();
     assert!(capabilities["completionProvider"].is_object());
     client.did_open(&source, "xml", 1, &text).unwrap();
     let at = |character| {
