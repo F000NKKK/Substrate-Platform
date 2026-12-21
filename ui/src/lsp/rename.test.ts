@@ -68,3 +68,32 @@ describe("workspace rename conversion", () => {
     } finally { a.view.destroy();b.view.destroy(); }
   });
 });
+
+it("validates 200 edits in 30 documents and rejects the whole plan if its last buffer changed", async () => {
+  const buffers = new Map<string,RenameBuffer>();
+  const allocation = Array.from({length:30},(_,i)=>i<20?7:6); // 200 edits
+  const documentChanges = allocation.map((count,i)=>{
+    const file=uriFromPath("/work/project/"+String(i).padStart(2,"0")+".rs");
+    const b=buffer(Array(count).fill("value").join(" "),i+1);
+    buffers.set(file,b);
+    return {textDocument:{uri:file,version:i+1},edits:Array.from({length:count},(_,j)=>edit(j*6,j*6+5,"amount"))};
+  });
+  const all=[...buffers.values()];
+  try {
+    const plan=renameWorkspaceEdit({documentChanges},buffers)!;
+    expect(plan).toHaveLength(30);
+    expect(plan.reduce((sum,p)=>sum+p.changes.length,0)).toBe(200);
+    const {renamePreview}=await import("./renamePreview");
+    const preview=renamePreview(plan,all[0].view);
+    expect(preview.querySelectorAll("details")).toHaveLength(30);
+    expect(preview.querySelectorAll("del")).toHaveLength(7); // lazy first file
+    const groups=preview.querySelectorAll("details");
+    groups[29].open=true; groups[29].dispatchEvent(new Event("toggle"));
+    expect(preview.querySelectorAll("del")).toHaveLength(13);
+    const last=all[29];
+    last.view.dispatch({changes:{from:0,to:5,insert:"stale"}});
+    expect(()=>renameWorkspaceEdit({documentChanges},buffers)).toThrow();
+    expect(all.slice(0,29).every(b=>b.view.state.doc===b.doc)).toBe(true);
+    expect(last.view.state.doc.toString()).toMatch(/^stale /);
+  } finally {all.forEach(b=>b.view.destroy());}
+});

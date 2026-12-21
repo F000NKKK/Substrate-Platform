@@ -3,7 +3,7 @@ import { showTooltip, type EditorView, type Tooltip } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
 import { errorText } from "../infra/i18n";
 import { unchanged, type RenameDocumentEdit } from "./rename";
-import { pathFromUri } from "./uri";
+import { renamePreview } from "./renamePreview";
 
 const setPrompt = StateEffect.define<Tooltip | null>();
 export const inlineRename = StateField.define<Tooltip | null>({
@@ -90,36 +90,7 @@ export function openInlineRename(view: EditorView, offset: number, placeholder: 
             if (!result?.length) throw new Error(t("The language server did not return rename edits."));
             plan = result;
             status.textContent = t("Edits: {count} · Files: {files}", {count:String(result.reduce((sum, item) => sum + item.changes.length,0)),files:String(result.length)});
-            for (const edit of result) {
-              const section = details.appendChild(document.createElement("section"));
-              const title = section.appendChild(document.createElement("div"));
-              title.className = "sp-rename-file";
-              const path = pathFromUri(edit.uri) ?? edit.uri;
-              title.textContent = path.split(/[\\/]/).pop() || path;
-              title.title = path;
-              for (const change of edit.changes) {
-                const row = section.appendChild(document.createElement("div"));
-                row.className = "sp-rename-change";
-                const line = edit.doc.lineAt(change.from);
-                const withinLine = change.to <= line.to && !change.insert.includes("\n");
-                const prefix = withinLine ? edit.doc.sliceString(line.from, change.from) : "";
-                const suffix = withinLine ? edit.doc.sliceString(change.to, line.to) : "";
-                const render = (replacement: string, added: boolean) => {
-                  const content = row.appendChild(document.createElement("div"));
-                  content.className = "sp-rename-diff-line";
-                  const location = content.appendChild(document.createElement("span"));
-                  location.className = "sp-rename-diff-number";
-                  location.textContent = (added ? "+ " : "− ") + line.number;
-                  const code = content.appendChild(document.createElement("code"));
-                  code.append(document.createTextNode(prefix));
-                  const marked = code.appendChild(document.createElement(added ? "ins" : "del"));
-                  marked.textContent = replacement;
-                  code.append(document.createTextNode(suffix));
-                };
-                render(edit.doc.sliceString(change.from,change.to),false);
-                render(change.insert,true);
-              }
-            }
+            details.replaceChildren(renamePreview(result, view));
             submit.textContent = t("Apply");
           } catch (error) {
             if (active()) status.textContent = errorText(error);

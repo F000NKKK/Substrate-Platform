@@ -345,11 +345,14 @@
 }
 .sp-rename-actions button[type=submit]:not(:disabled) { background: var(--sp-accent-soft); border-color: var(--sp-accent); }
 .sp-rename-actions button:disabled { opacity: .5; cursor: default; }
-.sp-rename-preview {
+.sp-rename-file-list {
   max-height: 150px;
   overflow: auto;
   font-family: var(--sp-font-mono);
   scrollbar-width: thin;
+  scrollbar-color: var(--sp-text-faint) var(--sp-surface-1);
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 .sp-rename-preview:empty { display: none; }
 .sp-rename-file { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
@@ -368,5 +371,39 @@
 }
 .sp-rename-diff-number { color: var(--sp-text-muted); text-align: right; }
 .sp-rename-diff-line code { font: inherit; }
-.sp-rename-change del { color: var(--sp-danger); }
-.sp-rename-change ins { color: var(--sp-accent-strong); text-decoration: none; }
+.sp-rename-change del { background: color-mix(in srgb, var(--sp-danger) 18%, transparent); text-decoration-color: var(--sp-danger); }
+.sp-rename-change ins { background: var(--sp-accent-soft); text-decoration: none; }
+/* Big rename plans remain navigable: collapsed file groups occupy one row. */
+.sp-rename-prompt:has(.sp-rename-preview-controls) { min-width: min(440px, 85vw); }
+.sp-rename-prompt:has(.sp-rename-preview-controls) .sp-rename-file-list { max-height: min(320px, 45vh); overflow-y: scroll; }
+.sp-rename-file-list:focus-visible { outline: 1px solid var(--sp-accent); outline-offset: 1px; border-radius: var(--sp-radius-xs); }
+.sp-rename-file-list::-webkit-scrollbar { width: 9px; }
+.sp-rename-file-list::-webkit-scrollbar-track { background: var(--sp-surface-1); }
+.sp-rename-file-list::-webkit-scrollbar-thumb { background: var(--sp-text-faint); border-radius: var(--sp-radius-xs); border: 2px solid var(--sp-surface-1); }
+.sp-rename-preview-controls {
+  background: var(--sp-surface-2);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-space-sm);
+  padding: var(--sp-space-xs) 0;
+}
+.sp-rename-preview-controls button {
+  background: transparent;
+  border: 0;
+  color: var(--sp-accent-strong);
+  font: inherit;
+  cursor: pointer;
+}
+.sp-rename-file-group { border-top: 1px solid var(--sp-border); }
+.sp-rename-file-group summary {
+  cursor: pointer;
+  padding: var(--sp-space-xs) 0;
+}
+.sp-rename-file-group summary span:first-child { vertical-align: middle; }
+.sp-rename-file-count {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-text-muted);
+  font-weight: normal;
+  padding: 0 var(--sp-space-xs);
+}

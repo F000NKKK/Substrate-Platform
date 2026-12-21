@@ -1,0 +1,89 @@
+import type { EditorView } from "@codemirror/view";
+import { t } from "../infra/i18n/i18n";
+import type { RenameDocumentEdit } from "./rename";
+import { pathFromUri } from "./uri";
+import { sourceFragment, renamedSymbolClass } from "./sourceFragment";
+
+function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement) {
+  for (const change of edit.changes) {
+    const row = parent.appendChild(document.createElement("div"));
+    row.className = "sp-rename-change";
+    const line = edit.doc.lineAt(change.from);
+    const withinLine = change.to <= line.to && !change.insert.includes("\n");
+    const state = edit.view.state;
+    const valid = state.doc === edit.doc;
+    function append(parent: HTMLElement, from: number, to: number) {
+      if (valid) parent.append(sourceFragment(state,from,to));
+      else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
+    }
+    const render = (replacement: string, added: boolean) => {
+      const content = row.appendChild(document.createElement("div"));
+      content.className = "sp-rename-diff-line";
+      const location = content.appendChild(document.createElement("span"));
+      location.className = "sp-rename-diff-number";
+      location.textContent = (added ? "+ " : "− ") + line.number;
+      const code = content.appendChild(document.createElement("code"));
+      if (withinLine) append(code,line.from,change.from);
+      const marked = code.appendChild(document.createElement(added ? "ins" : "del"));
+      if (!added) append(marked,change.from,change.to);
+      else {
+        const role=valid && renamedSymbolClass(state,change.from,change.to);
+        if (role) { const token=marked.appendChild(document.createElement("span"));token.className=role;token.textContent=replacement; }
+        else marked.textContent=replacement;
+      }
+      if (withinLine) append(code,change.to,line.to);
+    };
+    render(edit.doc.sliceString(change.from, change.to), false);
+    render(change.insert, true);
+  }
+}
+
+/** Group large changes by file, render each changed file's diff only when
+ * expanded. The Apply action still commits the whole validated edit. */
+export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView): HTMLElement {
+  const panel = document.createElement("div");
+  const items = [...edits].sort((a,b) => Number(b.view === active) - Number(a.view === active) || a.uri.localeCompare(b.uri));
+  const paths = items.map(edit => (pathFromUri(edit.uri) ?? edit.uri).replace(/\\/g,"/").split("/"));
+  let common = 0;
+  while (paths.every(path => common < path.length - 1 && path[common] === paths[0][common])) common++;
+  const groups: HTMLDetailsElement[] = [];
+  if (items.length > 1) {
+    const controls = panel.appendChild(document.createElement("div"));
+    controls.className = "sp-rename-preview-controls";
+    for (const [label,open] of [[t("Expand all"),true],[t("Collapse all"),false]] as const) {
+      const button = controls.appendChild(document.createElement("button"));
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click",()=>groups.forEach(group=>group.open=open));
+    }
+  }
+  const list=panel.appendChild(document.createElement("div"));
+  list.className="sp-rename-file-list";
+  list.tabIndex=0;
+  list.setAttribute("role","region");
+  list.setAttribute("aria-label",t("Preview changes"));
+  list.addEventListener("wheel",event=>event.stopPropagation());
+  for (const [index, edit] of items.entries()) {
+    const section = list.appendChild(document.createElement("details"));
+    section.className = "sp-rename-file-group";
+    groups.push(section);
+    const summary = section.appendChild(document.createElement("summary"));
+    summary.className = "sp-rename-file";
+    const name = summary.appendChild(document.createElement("span"));
+    name.textContent = paths[index].slice(common).join("/");
+    name.title = paths[index].join("/");
+    const count = summary.appendChild(document.createElement("span"));
+    count.className = "sp-rename-file-count";
+    count.textContent = String(edit.changes.length);
+    let rendered = false;
+    const reveal = () => {
+      if (!section.open || rendered) return;
+      rendered = true;
+      renderChanges(edit,section);
+    };
+    section.addEventListener("toggle",reveal);
+    section.open = index === 0;
+    reveal();
+  }
+  return panel;
+}
