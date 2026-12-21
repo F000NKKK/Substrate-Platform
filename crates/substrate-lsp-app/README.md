@@ -10,7 +10,7 @@ cargo add substrate-lsp-app@0.3.0
 
 A running language server spoken to over the Language Server Protocol
 (`Client`): requests matched to their responses by id, notifications both ways,
-the server's own requests answered (semantic-token and `CodeLens` refresh reach
+the server's own requests answered (semantic-token, `CodeLens` and inlay-hint refresh reach
 the notification listener), the document lifecycle
 (`didOpen`/`didChange`/`didClose`) and the `initialize`…`exit` handshake. The
 caller supplies any explicitly supported client-command IDs during

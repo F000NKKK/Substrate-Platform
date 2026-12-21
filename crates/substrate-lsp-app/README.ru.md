@@ -4,7 +4,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
 
-Клиент LSP сопоставляет запросы и ответы по ID, передаёт уведомления в обе стороны, отвечает на запросы сервера, включая обновления semantic tokens и CodeLens. Управляет didOpen/didChange/didClose и initialize…exit. Поддерживаемые клиентские команды задаёт вызывающая сторона при инициализации; сервер получает их через experimental capability. Аргументы и результаты остаются JSON; запуск выполняется через ServiceLauncher, журнал через LogSink.
+Клиент LSP сопоставляет запросы и ответы по ID, передаёт уведомления в обе стороны, отвечает на запросы сервера, включая обновления semantic tokens, CodeLens и inlay hints. Управляет didOpen/didChange/didClose и initialize…exit. Поддерживаемые клиентские команды задаёт вызывающая сторона при инициализации; сервер получает их через experimental capability. Аргументы и результаты остаются JSON; запуск выполняется через ServiceLauncher, журнал через LogSink.
 
 **Слой и контекст:** app · language-server
 

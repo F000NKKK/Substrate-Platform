@@ -58,8 +58,45 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
     verify_completion(&client, &main, text, &at(2, 15));
     verify_signature(&client, &main, text);
+    verify_inlay_hints(&client, &main, text);
     client.shutdown();
     std::fs::remove_dir_all(&dir).ok();
+}
+
+fn verify_inlay_hints(client: &Client, main: &std::path::Path, text: &str) {
+    let source = text.replace(
+        "fn main() { answer(); }",
+        "fn main() { let inferred = 41_u32; let _ = inferred; }",
+    );
+    client
+        .did_change(main, 4, &source)
+        .expect("send inferred variable");
+    let params = json!({
+        "textDocument": { "uri": uri::from_path(main) },
+        "range": { "start": {"line": 0, "character": 0}, "end": {"line": 3, "character": 0} },
+    });
+    eventually(client, "textDocument/inlayHint", &params, |result| {
+        result
+            .as_array()
+            .is_some_and(|hints| hints.iter().any(is_inferred_hint))
+    })
+    .expect("rust-analyzer returns an inferred type inlay hint");
+}
+
+fn is_inferred_hint(hint: &Value) -> bool {
+    if hint["position"]["line"] != 2 || hint["kind"] != 1 {
+        return false;
+    }
+    let label = &hint["label"];
+    if let Some(text) = label.as_str() {
+        return text.contains("u32");
+    }
+    label.as_array().is_some_and(|parts| {
+        parts
+            .iter()
+            .filter_map(|part| part["value"].as_str())
+            .any(|value| value.contains("u32"))
+    })
 }
 
 fn verify_signature(client: &Client, main: &std::path::Path, text: &str) {

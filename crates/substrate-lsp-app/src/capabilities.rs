@@ -14,6 +14,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "workspaceFolders": true,
             "symbol": {},
             "codeLens": { "refreshSupport": true },
+            "inlayHint": { "refreshSupport": true },
         },
         "textDocument": {
             "synchronization": { "didSave": true, "dynamicRegistration": false },
@@ -38,6 +39,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "references": {},
             "documentHighlight": {},
             "codeLens": { "dynamicRegistration": false },
+            "inlayHint": { "dynamicRegistration": false },
             "documentSymbol": { "hierarchicalDocumentSymbolSupport": true },
             "formatting": {},
             "rename": { "prepareSupport": true },

@@ -866,3 +866,57 @@ it("maps only declared client commands to reference searches and validates the t
     expect(received).toEqual({ textDocument: {uri:docUri}, position, context:{includeDeclaration:false} });
   } finally { clearFindResults(); view.destroy(); }
 });
+
+
+it("uses generic inlay hints over the visible LSP range without editing source text", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ inlayHintProvider: true });
+  const source = "let 😀x = 1;";
+  let received: unknown;
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method !== "textDocument/inlayHint") return null as T;
+    received = params;
+    return [
+      { position: { line:0, character:7 }, label: [{value: ": "}, {value: "int"}], kind:1, paddingLeft:true },
+      { position: { line:0, character:5 }, label:"invalid surrogate" },
+      { position: { line:1, character:0 }, label:"invalid line" },
+      { position: { line:0, character:99 }, label:"invalid column" },
+      { position: { line:0, character:7 }, label:"split\nline" },
+    ] as T;
+  };
+  const view = editor(host, source);
+  try {
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-lsp-inlay-type")?.textContent).toBe(": int"));
+    expect(view.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(1);
+    expect(received).toEqual({ textDocument: {uri:"file:///w/src/main.rs"}, range:{start:{line:0,character:0},end:{line:0,character:source.length}} });
+    expect(view.state.doc.toString()).toBe(source);
+    view.dispatch({changes:{from:0,insert:"// edit\n"}});
+    expect(view.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(0);
+  } finally { view.destroy(); }
+});
+
+it("ignores stale inlay hints after a server refresh, and does not request unsupported hints", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ inlayHintProvider: {} });
+  let calls = 0;
+  let finishOld!: (result: unknown) => void;
+  const hints = (label: string) => [{position:{line:0,character:3},label,kind:2}];
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/inlayHint") return null as T;
+    if (++calls === 1) return new Promise<T>(resolve => { finishOld = result => resolve(result as T); });
+    return hints("parameter:") as T;
+  };
+  const view = editor(host, "call(1)");
+  const unsupported = fakeHost();
+  const other = editor(unsupported.host, "call(1)");
+  try {
+    await vi.waitFor(() => expect(finishOld).toBeTypeOf("function"));
+    notify({root:"/w",language:"rust",method:"workspace/inlayHint/refresh",params:null});
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-lsp-inlay-parameter")?.textContent).toBe("parameter:"));
+    finishOld(hints("stale:"));
+    await settle();
+    expect(view.dom.querySelector(".cm-lsp-inlay-parameter")?.textContent).toBe("parameter:");
+    expect(unsupported.calls).not.toContain("request textDocument/inlayHint");
+    expect(other.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(0);
+  } finally { view.destroy(); other.destroy(); }
+});

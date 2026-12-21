@@ -25,6 +25,7 @@ import { pathFromUri, uriFromPath } from "./uri";
 import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
 import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
+import { inlayHints, InlayHintController } from "./inlayHints";
 import "./lsp.css";
 
 /** How long typing pauses before the server hears the new text. */
@@ -83,6 +84,7 @@ class DocumentSync {
   private readonly stopLensRefresh: () => void;
   private readonly stopView: () => void;
   private readonly sessionView: SessionView;
+  private readonly hints: InlayHintController;
 
   constructor(
     private readonly session: LspSession,
@@ -92,6 +94,7 @@ class DocumentSync {
   ) {
     const registration = registerSessionView(session, view, path, () => this.invalidateSibling());
     this.sessionView = registration.entry;
+    this.hints = new InlayHintController(session, path, view, () => this.flush());
     this.stopView = registration.dispose;
     this.stopRefresh = session.onSemanticRefresh(() => this.invalidateSibling());
     this.stopLensRefresh = session.onCodeLensRefresh(() => this.invalidateLenses());
@@ -106,6 +109,7 @@ class DocumentSync {
       if (!opened || this.stopped) return;
       const capabilities = await session.start();
       this.onCapabilities(capabilities);
+      this.hints.enable(capabilities);
       this.semanticSupported = !!semanticLegend(capabilities);
       const lensCaps = capabilities as { codeLensProvider?: { resolveProvider?: boolean }; executeCommandProvider?: { commands?: unknown } } | null;
       this.lensSupported = !!lensCaps?.codeLensProvider;
@@ -120,6 +124,7 @@ class DocumentSync {
   }
 
   update(update: ViewUpdate) {
+    if (update.docChanged || update.viewportChanged) this.hints.schedule(update.docChanged ? CHANGE_DEBOUNCE_MS + 80 : 160);
     if (update.selectionSet || update.docChanged) {
       this.scheduleHighlights(update.docChanged ? CHANGE_DEBOUNCE_MS : 120);
     }
@@ -171,6 +176,7 @@ class DocumentSync {
       this.scheduleHighlights(120);
     }
     this.invalidateLenses();
+    this.hints.schedule(160);
     if (!this.semanticSupported) return;
     this.semanticEpoch++;
     if (this.sessionView.semanticDoc) {
@@ -283,6 +289,7 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
+    this.hints.destroy();
     this.highlightEpoch++;
     this.lensEpoch++;
     clearTimeout(this.lensTimer);
@@ -351,7 +358,7 @@ export function lspExtension(
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
-  return [sync, documentHighlights, codeLensRows, Prec.high(languageIntelligence({
+  return [sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;

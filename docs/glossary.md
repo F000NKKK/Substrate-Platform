@@ -201,6 +201,7 @@ renames the other in the same change. Contexts are listed in
 | XML vocabulary | Describes allowable child elements, attributes, and values, with optional documentation. Plain XML still supports closing tags and standard attributes. | `XmlSchema`, `xmlSchemaLanguage` |
 | JSON schema association | An application can supply schemas to the JSON editor; documents cannot cause network requests for unrecognized schema URLs. | `JsonEditorProps.schemas` |
 | CodeLens | A reference count or action rendered above its declaration with local line spacing. | `LspCodeLens`, `codeLensRows` |
+| Inlay hint | A read-only inline label from the language server for the visible source interval; never part of the file. | `InlayHintController`, `inlayHints` |
 | Document highlights | Ranges the language server reports for occurrences in the current document. | `LspDocumentHighlight`, `documentHighlights` |
 | Find references | Requests the references of a symbol and presents the server results. | `findReferences`, `textDocument/references` |
 | Client command | A configured alias for a supported generic editor action, not an arbitrary command. | `substrate_lsp_domain::{ClientCommand, ClientAction}` |

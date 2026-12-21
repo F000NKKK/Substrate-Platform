@@ -166,7 +166,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 - `resolveEditor(filename)` picks an editor by extension: CodeMirror 6 text
   and code editors (breakpoint gutter, per-language highlighting), Markdown
   with preview (GFM, KaTeX, Mermaid), a `.properties` grid and an image viewer
-- Shared language intelligence over LSP: semantic tokens, completion, hover documentation, signature help, definition and references, document highlights, diagnostics and CodeLens. Products declare their own language servers and supported client commands.
+- Shared language intelligence over LSP: semantic tokens, completion, hover documentation, signature help, definition and references, document highlights, diagnostics, CodeLens and inlay hints. Products declare their own language servers and supported client commands.
 - `DiffEditor` for side-by-side diffs
 - Source Control windows (`GitHost`) and Find and Replace in Files (`FindHost`,
   `FindInFilesWindow`, `FindResultsPanel`) over the plugin's `git` and `search`

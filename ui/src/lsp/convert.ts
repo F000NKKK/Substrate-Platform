@@ -80,6 +80,14 @@ export function validUtf16Boundary(line: string, character: number): boolean {
   return !(unit >= 0xdc00 && unit <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff);
 }
 
+/** Exact offset of a protocol position; invalid lines, columns and split
+ * surrogate pairs must not be clamped to a different source character. */
+export function exactPositionOffset(doc: Text, pos: LspPosition | undefined): number | undefined {
+  if (!pos || !Number.isSafeInteger(pos.line) || pos.line < 0 || pos.line >= doc.lines) return undefined;
+  const line = doc.line(pos.line + 1);
+  return validUtf16Boundary(line.text, pos.character) ? line.from + pos.character : undefined;
+}
+
 /** The offset of `position` in `doc`, clamped into it. */
 export function toOffset(doc: Text, position: LspPosition): number {
   const line = doc.line(Math.min(Math.max(0, position.line), doc.lines - 1) + 1);

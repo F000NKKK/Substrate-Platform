@@ -4,7 +4,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
 
-LSP 客户端按 ID 匹配请求和响应，双向传递通知，响应服务器请求，包括 semantic tokens 与 CodeLens 刷新。管理 didOpen/didChange/didClose 及 initialize…exit。调用方在初始化时明确支持的客户端命令，通过 experimental capability 告知服务器。参数和结果保持 JSON；使用 ServiceLauncher 启动服务，LogSink 接收日志。
+LSP 客户端按 ID 匹配请求和响应，双向传递通知，响应服务器请求，包括 semantic tokens、CodeLens 与 inlay hints 刷新。管理 didOpen/didChange/didClose 及 initialize…exit。调用方在初始化时明确支持的客户端命令，通过 experimental capability 告知服务器。参数和结果保持 JSON；使用 ServiceLauncher 启动服务，LogSink 接收日志。
 
 **层与上下文:** app · language-server
 

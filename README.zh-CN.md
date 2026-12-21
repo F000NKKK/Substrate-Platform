@@ -149,7 +149,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 ### ✍️ 编辑器
 
 - `resolveEditor(filename)` 按扩展名选择 CodeMirror 6 文本和代码编辑器（断点栏、语言高亮）、Markdown 预览（GFM、KaTeX、Mermaid）、`.properties` 表格及图像查看器。
-- 基于 LSP 的共享语言智能：语义标记、补全、悬停文档、签名帮助、定义及引用跳转、文档内高亮、诊断和 CodeLens。产品声明语言服务器及支持的客户端命令。
+- 基于 LSP 的共享语言智能：语义标记、补全、悬停文档、签名帮助、定义及引用跳转、文档内高亮、诊断、CodeLens 和内联提示（inlay hints）。产品声明语言服务器及支持的客户端命令。
 - 并排比较的 `DiffEditor`。
 - 版本控制 `GitHost`、文件查找替换 `FindHost`、`FindInFilesWindow`、`FindResultsPanel`，基于插件的 `git` 与 `search`。
 - `WorkspaceProvider` 管理打开的文件夹和窗口关闭行为。

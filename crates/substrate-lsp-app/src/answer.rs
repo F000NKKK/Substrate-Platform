@@ -11,6 +11,9 @@ pub(crate) const SEMANTIC_REFRESH: &str = "workspace/semanticTokens/refresh";
 /// The standard server-initiated `CodeLens` refresh.
 pub(crate) const CODE_LENS_REFRESH: &str = "workspace/codeLens/refresh";
 
+/// The standard server-initiated inlay hint refresh.
+pub(crate) const INLAY_HINT_REFRESH: &str = "workspace/inlayHint/refresh";
+
 /// The server requests the client knows how to answer.
 enum ServerRequest {
     /// `workspace/configuration`: settings, one item per section asked.
@@ -30,7 +33,7 @@ fn parse_request(method: &str) -> ServerRequest {
         | "client/unregisterCapability"
         | "workspace/diagnostic/refresh"
         | SEMANTIC_REFRESH
-        | "workspace/inlayHint/refresh"
+        | INLAY_HINT_REFRESH
         | CODE_LENS_REFRESH => ServerRequest::Accepted,
         _ => ServerRequest::Unknown,
     }

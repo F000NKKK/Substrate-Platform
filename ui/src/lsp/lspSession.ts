@@ -25,6 +25,7 @@ export class LspSession {
   private closing?: Promise<void>;
   private readonly semanticRefresh = new Set<() => void>();
   private readonly codeLensRefresh = new Set<() => void>();
+  private readonly inlayHintRefresh = new Set<() => void>();
   clientCommands: Readonly<Record<string, ClientAction>> = {};
   private readonly documentVersions = new Map<string, number>();
 
@@ -128,6 +129,17 @@ export class LspSession {
     if (!this.closing) this.codeLensRefresh.forEach(receive => receive());
   }
 
+  /** Subscribe to standard workspace/inlayHint/refresh requests. */
+  onInlayHintRefresh(receive: () => void): () => void {
+    this.inlayHintRefresh.add(receive);
+    return () => { this.inlayHintRefresh.delete(receive); };
+  }
+
+  /** Refresh inlay hints of only this server session. */
+  refreshInlayHints(): void {
+    if (!this.closing) this.inlayHintRefresh.forEach(receive => receive());
+  }
+
   /** Stops the server and drops its diagnostics. */
   stop(): Promise<void> {
     if (this.closing) return this.closing;
@@ -135,6 +147,7 @@ export class LspSession {
     sessions.delete(key);
     this.semanticRefresh.clear();
     this.codeLensRefresh.clear();
+    this.inlayHintRefresh.clear();
     this.documentVersions.clear();
     const started = this.started;
     const previous = closingSessions.get(key);
@@ -191,6 +204,10 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
     }
     if (method === "workspace/codeLens/refresh") {
       sessions.get(sessionKey(host, root, language))?.refreshCodeLenses();
+      return;
+    }
+    if (method === "workspace/inlayHint/refresh") {
+      sessions.get(sessionKey(host, root, language))?.refreshInlayHints();
       return;
     }
     if (method !== "textDocument/publishDiagnostics") return;
