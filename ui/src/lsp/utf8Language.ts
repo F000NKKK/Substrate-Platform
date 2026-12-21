@@ -1,4 +1,5 @@
 import type { LanguageIntelligenceProvider } from "./languageIntelligence";
+import { presentCompletion } from "./completionPresentation";
 import { completionSymbolIcon, type SymbolRange, type SymbolRole } from "./languageSymbols";
 
 /** UTF-8 byte ranges for providers that use byte offsets. */
@@ -90,7 +91,7 @@ export function utf8LanguageProvider(
       if (from === undefined || to === undefined) return null;
       return {
         from, to, filter: false,
-        options: result.names.map(({ spelling, kind }) => ({ label: spelling, type: completionSymbolIcon(kind) })),
+        options: result.names.map(({ spelling, kind }) => presentCompletion({ label: spelling, type: completionSymbolIcon(kind) }, { symbol: { spelling, kind } })),
       };
     },
   };

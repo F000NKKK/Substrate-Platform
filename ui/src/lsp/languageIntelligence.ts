@@ -3,7 +3,9 @@ import { Facet, Prec, type EditorState, type Extension } from "@codemirror/state
 import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
 import { openFile, type FileOpenRequest } from "../documents/fileOpenBus";
 import { positionCompletionPane } from "./completionPlacement";
+import { completionOptionClass, completionOptionDetail } from "./completionPresentation";
 import { hoverDocumentation } from "./hoverDocumentation";
+import type { DeclarationSource } from "./documentationSymbol";
 import type { LspMarkup } from "./convert";
 import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
@@ -27,7 +29,7 @@ export interface LanguageHover {
   to?: number;
   contents: LspMarkup | LspMarkup[];
   location?: string;
-  declarationAt?: number;
+  source?: DeclarationSource;
 }
 
 export type LanguageDefinition = { open: FileOpenRequest } | { from: number; to: number };
@@ -156,7 +158,7 @@ function sharedLanguageIntelligence(): Extension {
       create: () => {
         const symbol = resolvedSymbolAt(view.state, at);
         const dom = hoverDocumentation(hit.contents, view.state,
-          symbol ? { ...symbol, declarationAt: hit.declarationAt ?? symbol.from } : undefined);
+          symbol ? { ...symbol, source: hit.source ?? { state: view.state, offset: symbol.from } } : undefined);
         if (hit.location) {
           const location = dom.appendChild(document.createElement("small"));
           location.className = "cm-language-hover-location";
@@ -172,6 +174,8 @@ function sharedLanguageIntelligence(): Extension {
     autocompletion({
       override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))],
       positionInfo: positionCompletionPane,
+      optionClass: completionOptionClass,
+      addToOptions: [{ render: completionOptionDetail, position: 81 }],
     }),
     hover,
     signatureHelp((state) => state.facet(registry)),

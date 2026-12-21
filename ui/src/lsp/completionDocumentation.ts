@@ -7,7 +7,7 @@ import { colorDocumentationSymbol, type DocumentationSymbol } from "./documentat
 
 /** A declaration and its documentation belong beside the selected result, not in every row. */
 export function completionDocumentation(
-  title: string, declaration: string | undefined, documentation: LspMarkup | undefined, state?: EditorState, symbol?: DocumentationSymbol,
+  title: string, declaration: string | undefined, documentation: LspMarkup | undefined, state?: EditorState, symbol?: DocumentationSymbol, sources?: readonly EditorState[],
 ): HTMLElement | null {
   if (!declaration && !documentation) return null;
   const panel = document.createElement("div");
@@ -23,7 +23,7 @@ export function completionDocumentation(
     const pre = panel.appendChild(document.createElement("pre"));
     pre.className = "sp-completion-declaration";
     const code = pre.appendChild(documentationCode(declaration, state));
-    colorDocumentationSymbol(code, symbol, state);
+    colorDocumentationSymbol(code, symbol, sources);
   }
   if (documentation) panel.appendChild(hoverDocumentation(documentation, state));
   return panel;

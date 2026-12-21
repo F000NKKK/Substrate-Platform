@@ -97,6 +97,6 @@ export function hoverDocumentation(contents: LspMarkup | LspMarkup[], state?: Ed
     }
   }
   const declaration = leadingDeclaration(panel);
-  if (declaration) colorDocumentationSymbol(declaration, symbol, state);
+  if (declaration) colorDocumentationSymbol(declaration, symbol);
   return panel;
 }

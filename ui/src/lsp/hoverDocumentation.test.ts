@@ -146,7 +146,7 @@ it("reuses parameter and type colors only for an exact local declaration", () =>
     { from: 3, to: 7, kind: "method" }, { from: 8, to: 13, kind: "parameter" },
     { from: 15, to: 20, kind: "type" }, { from: 25, to: 31, kind: "type" },
   ]);
-  const symbol = { spelling: "read", kind: "method", declarationAt: 3 } as const;
+  const symbol = { spelling: "read", kind: "method", source: { state: view.state, offset: 3 } } as const;
   const render = (value: string) => hoverDocumentation({ language: "rust", value }, view.state, symbol);
   try {
     expect(render(declaration).querySelector(".cm-language-symbol-parameter")?.textContent).toBe("value");
@@ -155,4 +155,56 @@ it("reuses parameter and type colors only for an exact local declaration", () =>
     expect(render(declaration.replace("Input", "Other")).querySelector(".cm-language-symbol-parameter")).toBeNull();
     expect(render(declaration.replace("Input", "Other")).querySelector(".cm-language-symbol-method")?.textContent).toBe("read");
   } finally { view.destroy(); }
+});
+
+it("colors a repeated method name from the exact semantic source, not its spelling", () => {
+  const declaration = "fn read(read: Input) -> Output";
+  const source = declaration + " { todo!() }";
+  const view = new EditorView({ state: EditorState.create({ doc: source, extensions: [rust(), languageSymbols] }) });
+  const caller = EditorState.create({ doc: "read(value)", extensions: [rust()] });
+  try {
+    showLanguageSymbols(view, source, [
+      { from: 3, to: 7, kind: "method" }, { from: 8, to: 12, kind: "parameter" },
+      { from: 14, to: 19, kind: "type" }, { from: 24, to: 30, kind: "type" },
+    ]);
+    const panel = completionDocumentation("read", declaration, undefined, caller, { spelling: "read", kind: "method" }, [view.state]);
+    const code = panel?.querySelector("pre code");
+    expect(code?.querySelector(".cm-language-symbol-method")?.textContent).toBe("read");
+    expect(code?.querySelector(".cm-language-symbol-parameter")?.textContent).toBe("read");
+    expect([...code!.querySelectorAll(".cm-language-symbol-type")].map((node) => node.textContent)).toEqual(["Input", "Output"]);
+    const hover = hoverDocumentation({ language: "rust", value: declaration }, caller, {
+      spelling: "read", kind: "method", source: { state: view.state, offset: 3 },
+    });
+    expect(hover.querySelector("pre .cm-language-symbol-parameter")?.textContent).toBe("read");
+    // Editing a source immediately invalidates its semantic ranges.
+    view.dispatch({ changes: { from: 14, to: 19, insert: "Other" } });
+    const stale = completionDocumentation("read", declaration, undefined, caller, { spelling: "read", kind: "method" }, [view.state]);
+    expect(stale?.querySelector("pre .cm-language-symbol-parameter")).toBeNull();
+    expect(stale?.querySelector("pre .cm-language-symbol-method")).toBeNull();
+  } finally { view.destroy(); }
+});
+
+it("refuses conflicting semantic headers and uses the exact LSP label suffix for the callable", () => {
+  const declaration = "fn read(read: Input) -> Output";
+  const views = ["type", "enum"].map((kind) => {
+    const view = new EditorView({ state: EditorState.create({ doc: declaration, extensions: [rust(), languageSymbols] }) });
+    showLanguageSymbols(view, declaration, [
+      { from: 3, to: 7, kind: "method" }, { from: 8, to: 12, kind: "parameter" },
+      { from: 14, to: 19, kind: kind as "type" | "enum" }, { from: 24, to: 30, kind: "type" },
+    ]);
+    return view;
+  });
+  const caller = EditorState.create({ extensions: [rust()] });
+  try {
+    const panel = completionDocumentation("read", declaration, undefined, caller, {
+      spelling: "read", kind: "method", labelSuffix: "(read: Input) -> Output",
+    }, views.map((view) => view.state));
+    expect(panel?.querySelector("pre .cm-language-symbol-method")?.textContent).toBe("read");
+    expect(panel?.querySelector("pre .cm-language-symbol-parameter")).toBeNull();
+    expect(panel?.querySelector("pre .cm-language-symbol-enum")).toBeNull();
+    const same = completionDocumentation("read", declaration, undefined, caller, {
+      spelling: "read", kind: "method", labelSuffix: "(read: Input) -> Output",
+    }, [views[0].state, views[0].state]);
+    expect(same?.querySelector("pre .cm-language-symbol-parameter")?.textContent).toBe("read");
+  } finally { views.forEach((view) => view.destroy()); }
 });

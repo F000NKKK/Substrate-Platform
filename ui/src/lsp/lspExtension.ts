@@ -14,6 +14,7 @@ import {
 } from "./convert";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
+import type { DeclarationSource } from "./documentationSymbol";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
@@ -23,6 +24,26 @@ import "./lsp.css";
 
 /** How long typing pauses before the server hears the new text. */
 export const CHANGE_DEBOUNCE_MS = 300;
+
+// The editor states already attached to this exact LSP session. Never borrow
+// roles from another workspace or language server.
+interface SessionView {
+  uri: string;
+  /** The source revision for which this server supplied semantic tokens. */
+  semanticDoc?: Text;
+}
+const sessionViews = new WeakMap<LspSession, Map<EditorView, SessionView>>();
+function registerSessionView(session: LspSession, view: EditorView, path: string) {
+  const views = sessionViews.get(session) ?? new Map<EditorView, SessionView>();
+  sessionViews.set(session, views);
+  const entry: SessionView = { uri: uriFromPath(path) };
+  views.set(view, entry);
+  return { entry, dispose: () => { if (views.get(view) === entry) views.delete(view); } };
+}
+function semanticStates(session: LspSession) {
+  return [...(sessionViews.get(session) ?? [])].flatMap(([view, entry]) =>
+    entry.semanticDoc === view.state.doc ? [view.state] : []);
+}
 
 /**
  * Keeps the server's copy of one document: open with the editor, the whole
@@ -37,6 +58,8 @@ class DocumentSync {
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
   private readonly stopDiagnostics: () => void;
+  private readonly stopView: () => void;
+  private readonly sessionView: SessionView;
 
   constructor(
     private readonly session: LspSession,
@@ -44,6 +67,9 @@ class DocumentSync {
     private readonly view: EditorView,
     private readonly onCapabilities: (value: unknown) => void,
   ) {
+    const registration = registerSessionView(session, view, path);
+    this.sessionView = registration.entry;
+    this.stopView = registration.dispose;
     this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
       if (this.stopped || this.timer !== undefined || (version !== undefined && version !== this.version)) return;
       syncDiagnostics(view, items);
@@ -92,6 +118,7 @@ class DocumentSync {
       });
       if (!this.stopped && this.view.state.doc === doc && Array.isArray(result?.data)) {
         showLanguageSymbols(this.view, doc.toString(), lspSemanticRanges(doc, legend, result.data));
+        this.sessionView.semanticDoc = doc;
       }
     } catch {
       // Servers without semantic tokens keep their lexical highlighting.
@@ -101,6 +128,7 @@ class DocumentSync {
   destroy() {
     this.stopped = true;
     this.stopDiagnostics();
+    this.stopView();
     void this.flush().then((opened) => {
       if (opened) return this.session.didClose(this.path).catch(() => {});
     });
@@ -134,6 +162,15 @@ function at(view: EditorView, path: string, pos: number) {
   return { textDocument: { uri: uriFromPath(path) }, position: toPosition(view.state.doc, pos) };
 }
 
+function sourceForDefinition(session: LspSession, targets: LspDefinition): DeclarationSource | undefined {
+  for (const [view, entry] of sessionViews.get(session) ?? []) {
+    const state = view.state;
+    if (entry.semanticDoc !== state.doc) continue;
+    const offset = localDefinitionOffset(targets, entry.uri, state.doc);
+    if (offset !== undefined) return { state, offset };
+  }
+}
+
 /**
  * Language server features for the editor of `path`: the document kept in
  * sync, completion, hover, and Go To Definition (F12, Ctrl/Cmd+click) through
@@ -161,7 +198,8 @@ export function lspExtension(
         signal.aborted || view.state.doc !== doc
           ? Promise.resolve(null)
           : session.request<LspCompletionItem | null>("completionItem/resolve", item) : undefined;
-      const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state);
+      const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state,
+        () => semanticStates(session));
       return converted.options.length ? converted : null;
     },
     get signatureTriggers() { return capabilities.signatureTriggers; },
@@ -184,16 +222,17 @@ export function lspExtension(
       const params = at(view, path, offset);
       const result = await session.request<LspHover | null>("textDocument/hover", params);
       if (!result || !markupText(result.contents).trim() || view.state.doc !== doc) return null;
-      let declarationAt: number | undefined;
+      let source: DeclarationSource | undefined;
       if (capabilities.definitions && resolvedSymbolAt(view.state, offset)) {
         const targets = await session.request<LspDefinition>("textDocument/definition", params).catch(() => null);
-        declarationAt = localDefinitionOffset(targets, params.textDocument.uri, doc);
+        source = sourceForDefinition(session, targets);
+        if (view.state.doc !== doc) return null;
       }
       return {
         from: result.range ? toOffset(doc, result.range.start) : offset,
         to: result.range ? toOffset(doc, result.range.end) : offset,
         contents: result.contents,
-        declarationAt,
+        source,
       };
     },
     async definition({ view, offset }) {

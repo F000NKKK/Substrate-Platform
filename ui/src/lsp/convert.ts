@@ -4,6 +4,8 @@
 import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
 import type { EditorState, Text } from "@codemirror/state";
 import { completionDocumentation } from "./completionDocumentation";
+import { presentCompletion } from "./completionPresentation";
+import type { DocumentationSymbol } from "./documentationSymbol";
 import type { SymbolRole } from "./languageSymbols";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
 import type { FileOpenRequest } from "../documents/fileOpenBus";
@@ -173,25 +175,26 @@ const COMPLETION_SYMBOL_ROLES: Readonly<Partial<Record<number, SymbolRole>>> = {
 type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
 
 /** A resolve reply may enrich the information pane, never modify the original edit. */
-function completionInfo(item: LspCompletionItem, resolve?: ResolveCompletion, editor?: () => EditorState): Completion["info"] {
-  const kind = item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
-  const symbol = kind ? { spelling: item.label, kind } : undefined;
-  const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
+function completionInfo(item: LspCompletionItem, symbol: DocumentationSymbol | undefined, declaration: string | undefined, resolve?: ResolveCompletion, editor?: () => EditorState, sources?: () => readonly EditorState[]): Completion["info"] {
   const documentation = markupText(item.documentation).trim() ? item.documentation : undefined;
+  const render = (header: string | undefined, docs: LspMarkup | undefined) => {
+    const state = editor?.();
+    return completionDocumentation(item.label, header, docs, state, symbol, sources?.() ?? (state ? [state] : []));
+  };
   if (documentation || !resolve) {
-    return declaration || documentation ? () => completionDocumentation(item.label, declaration, documentation, editor?.(), symbol) : undefined;
+    return declaration || documentation ? () => render(declaration, documentation) : undefined;
   }
   let resolved: Promise<LspCompletionItem | null> | undefined;
   return async () => {
     const reply = await (resolved ??= resolve(item).catch(() => null));
     const docs = markupText(reply?.documentation).trim() ? reply?.documentation : undefined;
-    return completionDocumentation(item.label, reply?.detail?.trim() || declaration, docs, editor?.(), symbol);
+    return render(reply?.detail?.trim() || declaration, docs);
   };
 }
 
 /** One popup range, but each item applies exactly its own server edit. */
 export function toCompletions(
-  doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion, editor?: () => EditorState,
+  doc: Text, result: LspCompletionResult, from: number, cursor: number, resolve?: ResolveCompletion, editor?: () => EditorState, sources?: () => readonly EditorState[],
 ) {
   const items = result === null ? [] : Array.isArray(result) ? result : result.items;
   let start = cursor;
@@ -210,13 +213,16 @@ export function toCompletions(
     if (!extras || (applySnippet && extras.length)) continue;
     start = Math.min(start, left);
     const label = item.filterText ?? item.label;
-    options.push({
+    const kind = item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
+    const symbol = kind ? { spelling: item.label, kind, labelSuffix: item.labelDetails?.detail } : undefined;
+    const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
+    const option: Completion = {
       label,
       displayLabel: label === item.label ? undefined : item.label,
       sortText: item.sortText,
       type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.labelDetails?.detail || ((labelCounts.get(item.label) ?? 0) > 1 ? item.detail : undefined),
-      info: completionInfo(item, resolve, editor),
+      info: completionInfo(item, symbol, declaration, resolve, editor, sources),
       apply(view, completion) {
         if (view.state.doc !== doc || view.state.readOnly) return;
         if (applySnippet) {
@@ -231,7 +237,8 @@ export function toCompletions(
           userEvent: "input.complete",
         });
       },
-    });
+    };
+    options.push(symbol ? presentCompletion(option, { symbol, header: declaration, sources }) : option);
   }
   // A filter key may differ from the displayed label; only reuse match
   // positions when a matching prefix represents the same text.

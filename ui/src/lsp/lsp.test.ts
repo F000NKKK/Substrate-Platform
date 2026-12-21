@@ -396,3 +396,70 @@ it("keeps the original declaration if a documentation request fails", async () =
   const panel = await option.info(option) as HTMLElement;
   expect(panel.querySelector("code")?.textContent).toBe(item.detail);
 });
+
+it("passes exact same-session semantic roles to each distinct completion pane", async () => {
+  const declaration = "fn read(read: Input) -> Output";
+  const { languageSymbols, showLanguageSymbols } = await import("./languageSymbols");
+  const source = new EditorView({ state: EditorState.create({ doc: declaration, extensions: [languageSymbols] }) });
+  showLanguageSymbols(source, declaration, [
+    { from: 3, to: 7, kind: "method" }, { from: 8, to: 12, kind: "parameter" },
+    { from: 14, to: 19, kind: "type" }, { from: 24, to: 30, kind: "type" },
+  ]);
+  const caller = EditorState.create({ doc: "re" });
+  try {
+    const { options } = toCompletions(caller.doc, [
+      { label: "read", kind: 2, detail: declaration, labelDetails: { detail: "(read: Input) -> Output" }, documentation: "First overload." },
+      { label: "read", kind: 2, detail: "fn read() -> Output", labelDetails: { detail: "() -> Output" }, documentation: "Second overload." },
+    ], 0, 2, undefined, () => caller, () => [source.state]);
+    const [first, second] = options;
+    if (typeof first.info !== "function" || typeof second.info !== "function") throw new Error("Missing pane");
+    const a = await first.info(first) as HTMLElement;
+    const b = await second.info(second) as HTMLElement;
+    expect(a.querySelector("pre .cm-language-symbol-method")?.textContent).toBe("read");
+    expect(a.querySelector("pre .cm-language-symbol-parameter")?.textContent).toBe("read");
+    expect(b.querySelector("pre .cm-language-symbol-parameter")).toBeNull();
+    expect(b.querySelector("pre .cm-language-symbol-method")?.textContent).toBe("read");
+  } finally { source.destroy(); }
+});
+
+it("colors a completion using a sibling LSP document and navigates to its exact selection", async () => {
+  const declaration = "fn read(read: Input) -> Output";
+  const location = {
+    targetUri: "file:///w/src/lib.rs",
+    targetRange: { start: { line: 0, character: 0 }, end: { line: 0, character: declaration.length } },
+    targetSelectionRange: { start: { line: 0, character: 3 }, end: { line: 0, character: 7 } },
+  };
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({
+    definitionProvider: true,
+    semanticTokensProvider: { full: true, legend: { tokenTypes: ["method", "parameter", "type"] } },
+  });
+  host.request = async <T,>(root: string, _language: string, method: string, params: unknown) => {
+    const uri = (params as { textDocument?: { uri?: string } }).textDocument?.uri;
+    if (method === "textDocument/semanticTokens/full") return { data: uri?.endsWith("lib.rs") ?
+      [0,3,4,0,0, 0,5,4,1,0, 0,6,5,2,0, 0,10,6,2,0] : [] } as T;
+    if (method === "textDocument/completion") return [{ label: "read", kind: 2, detail: declaration,
+      labelDetails: { detail: "(read: Input) -> Output" }, documentation: "Reads." }] as T;
+    if (method === "textDocument/definition" && root === "/w") return [location] as T;
+    return null as T;
+  };
+  const session = lspSession(host, "/w", "rust");
+  const source = new EditorView({ state: EditorState.create({ doc: declaration, extensions: lspExtension(session, "/w/src/lib.rs") }), parent: document.body });
+  const caller = editor(host, "re");
+  const opened: FileOpenRequest[] = [];
+  const stop = onOpenFileRequest((request) => opened.push(request));
+  try {
+    await vi.waitFor(() => expect(source.dom.querySelector(".cm-language-symbol-parameter")?.textContent).toBe("read"));
+    caller.dispatch({ selection: { anchor: 2 } });
+    caller.focus();
+    startCompletion(caller);
+    await vi.waitFor(() => expect(currentCompletions(caller.state).map((item) => item.label)).toEqual(["read"]));
+    const option = currentCompletions(caller.state)[0];
+    if (typeof option.info !== "function") throw new Error("Missing info");
+    expect((await option.info(option) as HTMLElement).querySelector("pre .cm-language-symbol-parameter")?.textContent).toBe("read");
+    source.dispatch({ changes: { from: 14, to: 19, insert: "Other" } });
+    expect((await option.info(option) as HTMLElement).querySelector("pre .cm-language-symbol-parameter")).toBeNull();
+    caller.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", bubbles: true }));
+    await vi.waitFor(() => expect(opened).toEqual([{ path: "/w/src/lib.rs", line: 1, column: 4 }]));
+  } finally { stop(); caller.destroy(); source.destroy(); }
+});

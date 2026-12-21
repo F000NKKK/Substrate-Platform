@@ -50,6 +50,10 @@ export function kindClass(role: SymbolRole): string {
   return "cm-language-symbol-" + role;
 }
 
+export function completionKindClass(role: SymbolRole): string {
+  return "sp-completion-kind-" + role;
+}
+
 export function completionSymbolIcon(role: SymbolRole): string {
   return role === "parameter" ? "variable" : role === "enum_variant" ? "enum" : role;
 }
@@ -80,7 +84,7 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
     parameter: variable, variable, constant: number, lifetime: callable, ...overrides,
   };
   return EditorView.theme(Object.fromEntries(
-    Object.entries(colors).map(([role, color]) => [`.${kindClass(role as SymbolRole)}`, { color }]),
+    Object.entries(colors).map(([role, color]) => [`.${kindClass(role as SymbolRole)}, .${completionKindClass(role as SymbolRole)} > .cm-completionLabel`, { color }]),
   ));
 }
 

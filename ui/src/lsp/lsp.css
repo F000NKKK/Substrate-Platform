@@ -59,6 +59,22 @@
   opacity: 0.8;
 }
 
+/* Keep CodeMirror's native label and matched characters. Only replace
+ * the default detail when our syntax-aware counterpart actually exists. */
+.cm-tooltip-autocomplete li:has(> .sp-completion-semantic-detail) > .cm-completionDetail:not(.sp-completion-semantic-detail) {
+  display: none;
+}
+
+.cm-tooltip-autocomplete .sp-completion-semantic-detail {
+  font-style: normal;
+  opacity: 1;
+  margin-left: var(--sp-space-xs);
+}
+
+.cm-tooltip-autocomplete .sp-completion-semantic-detail code {
+  font-family: var(--sp-font-mono);
+}
+
 .cm-tooltip.cm-completionInfo:has(.sp-completion-documentation) {
   padding: 0;
 }
