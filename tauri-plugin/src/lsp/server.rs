@@ -57,8 +57,9 @@ impl Server {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
 
     #[test]
     fn retired_and_unpublished_generations_do_not_emit() {

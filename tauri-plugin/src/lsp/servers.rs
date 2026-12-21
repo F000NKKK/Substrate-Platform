@@ -129,10 +129,19 @@ impl ServerSlot {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::lsp::server::Generation;
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
+
+    use super::*;
+    use crate::lsp::server::Generation;
+
+    fn fake_server(input: std::io::PipeReader) -> Server {
+        Server {
+            client: Client::connect("fake", input, std::io::sink(), |_| {}),
+            capabilities: serde_json::json!({"first": true}),
+            generation: Generation::default(),
+        }
+    }
 
     #[test]
     fn concurrent_starts_reuse_the_first_initialized_server() {
@@ -146,11 +155,7 @@ mod tests {
                 slot.start("test", || {
                     launches.fetch_add(1, Ordering::Relaxed);
                     std::thread::sleep(Duration::from_millis(50));
-                    Ok(Server {
-                        client: Client::connect("fake", input, std::io::sink(), |_| {}),
-                        capabilities: serde_json::json!({"first":true}),
-                        generation: Generation::default(),
-                    })
+                    Ok(fake_server(input))
                 })
             })
         };

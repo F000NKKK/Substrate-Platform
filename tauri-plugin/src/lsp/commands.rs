@@ -82,15 +82,8 @@ pub(crate) async fn lsp_start<R: Runtime>(
     .await
 }
 
-/// Starts and initializes `definition`'s server for `root`, its log and its
-/// notifications going to the UI.
-fn launch<R: Runtime>(
-    app: &AppHandle<R>,
-    definition: &ServerDefinition,
-    root: &str,
-    language: &str,
-    semantic_tokens: Option<Value>,
-) -> Result<Server, LspError> {
+/// Sends server stderr lines to the UI.
+fn server_log<R: Runtime>(app: &AppHandle<R>, root: &str, language: &str) -> LogSink {
     let log = LogSink::new();
     let (log_app, log_root, log_language) = (app.clone(), root.to_string(), language.to_string());
     log.on_push(move |line| {
@@ -102,6 +95,19 @@ fn launch<R: Runtime>(
         // The UI window is gone: nobody to tell.
         log_app.emit(events::LSP_OUTPUT, event).ok();
     });
+    log
+}
+
+/// Starts and initializes `definition`'s server for `root`, its log and its
+/// notifications going to the UI.
+fn launch<R: Runtime>(
+    app: &AppHandle<R>,
+    definition: &ServerDefinition,
+    root: &str,
+    language: &str,
+    semantic_tokens: Option<Value>,
+) -> Result<Server, LspError> {
+    let log = server_log(app, root, language);
     let dir = PathBuf::from(root);
     let (note_app, note_root, note_language) =
         (app.clone(), root.to_string(), language.to_string());

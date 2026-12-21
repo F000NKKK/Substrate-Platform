@@ -1,10 +1,8 @@
 //! Unexpected transport termination versus an intentional shutdown.
 
-use std::{
-    io::{BufReader, Cursor, Read, Write},
-    sync::mpsc,
-    time::Duration,
-};
+use std::io::{BufReader, Cursor, Read, Write};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use substrate_framing::{read_frame, write_frame};
