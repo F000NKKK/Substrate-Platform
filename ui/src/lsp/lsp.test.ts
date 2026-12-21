@@ -140,6 +140,27 @@ describe("convert", () => {
     expect(localDefinitionOffset({ uri, range }, "file:///workspace/other.rs", doc)).toBeUndefined();
   });
 
+  it("does not split a Unicode code point in completion or definition ranges", () => {
+    const view = new EditorView({ state: EditorState.create({ doc: "😀 Item" }) });
+    const pos = (character: number) => ({ line: 0, character });
+    const range = (start: number, end: number) => ({ start: pos(start), end: pos(end) });
+    try {
+      const result = toCompletions(view.state.doc, [
+        { label: "Broken", textEdit: { range: range(1, 7), newText: "Broken" } },
+        { label: "Broken import", additionalTextEdits: [{ range: range(0, 1), newText: "" }] },
+        { label: "Valid", textEdit: { range: range(3, 7), newText: "Valid" } },
+      ], 3, 7);
+      expect(result.options.map(option => option.label)).toEqual(["Valid"]);
+      const option = result.options[0];
+      if (typeof option.apply !== "function") throw new Error("Missing replacement");
+      option.apply(view, option, result.from, 7);
+      expect(view.state.doc.toString()).toBe("😀 Valid");
+      const uri = "file:///workspace/file";
+      expect(localDefinitionOffset({ uri, range: range(1, 2) }, uri, view.state.doc)).toBeUndefined();
+      expect(localDefinitionOffset({ uri, range: range(2, 3) }, uri, view.state.doc)).toBe(2);
+    } finally { view.destroy(); }
+  });
+
   it("joins hover contents and finds a definition's target", () => {
     expect(markupText([{ language: "rust", value: "fn main()" }, "Entry point."])).toBe("```rust\nfn main()\n```\n\nEntry point.");
     const range = { start: { line: 4, character: 2 }, end: { line: 4, character: 6 } };

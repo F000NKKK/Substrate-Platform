@@ -160,18 +160,11 @@ function snippetTemplate(text: string): string {
   });
 }
 
-function editOffset(doc: Text, pos: LspPosition): number | undefined {
-  if (!Number.isSafeInteger(pos.line) || pos.line < 0 || pos.line >= doc.lines) return;
-  const line = doc.line(pos.line + 1);
-  if (!Number.isSafeInteger(pos.character) || pos.character < 0 || pos.character > line.length) return;
-  return line.from + pos.character;
-}
-
 function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits"], left: number, right: number) {
   const changes = [];
   for (const edit of edits ?? []) {
-    const from = editOffset(doc, edit.range.start);
-    const to = editOffset(doc, edit.range.end);
+    const from = exactPositionOffset(doc, edit.range.start);
+    const to = exactPositionOffset(doc, edit.range.end);
     if (from === undefined || to === undefined || to < from || from === left || (from < right && to > left)) return;
     changes.push({ from, to, insert: edit.newText });
   }
@@ -220,8 +213,8 @@ export function toCompletions(
   for (const item of items) {
     const edit = item.textEdit;
     const range = edit?.range ?? edit?.replace ?? edit?.insert;
-    const left = range ? editOffset(doc, range.start) : from;
-    const right = range ? editOffset(doc, range.end) : cursor;
+    const left = range ? exactPositionOffset(doc, range.start) : from;
+    const right = range ? exactPositionOffset(doc, range.end) : cursor;
     if (left === undefined || right === undefined || left > cursor || right < cursor) continue;
     const insert = edit?.newText ?? item.insertText ?? item.label;
     const applySnippet = item.insertTextFormat === 2 ? snippet(snippetTemplate(insert)) : null;
@@ -272,8 +265,8 @@ export function localDefinitionOffset(result: LspDefinition, uri: string, doc: T
   const target = Array.isArray(result) ? (result.length === 1 ? result[0] : undefined) : result;
   if (!target) return;
   if ("targetUri" in target) {
-    if (target.targetUri === uri) return editOffset(doc, (target.targetSelectionRange ?? target.targetRange).start);
-  } else if (target.uri === uri) return editOffset(doc, target.range.start);
+    if (target.targetUri === uri) return exactPositionOffset(doc, (target.targetSelectionRange ?? target.targetRange).start);
+  } else if (target.uri === uri) return exactPositionOffset(doc, target.range.start);
 }
 
 /** Where a `definition` answer points — its first target — as an "open this file" request. */
