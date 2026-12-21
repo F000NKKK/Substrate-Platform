@@ -1,6 +1,9 @@
 name: Publish Rust crates
 
 on:
+  push:
+    branches: [master]
+    paths: [.github/crates-release-request.json]
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -41,13 +44,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Confirm reviewed commit
+          fetch-depth: 2
+      - name: Confirm reviewed commit and explicit release request
+        id: release
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          REQUESTED_PACKAGES: ${{ inputs.packages }}
+          REQUESTED_PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              request = json.loads(Path(".github/crates-release-request.json").read_text())
+              assert set(request) == {"expected_sha", "packages", "publish"}
+              assert git("diff", "--name-only", "HEAD^", "HEAD").splitlines() == [".github/crates-release-request.json"], "Only the request may change"
+              assert request["expected_sha"] == git("rev-parse", "HEAD^"), "Release commit mismatch"
+              assert request["publish"] is True, "Request must explicitly authorize publication"
+              assert isinstance(request["packages"], list) and all(isinstance(x, str) for x in request["packages"])
+              packages = request["packages"]
+              publish = True
+          else:
+              sha = os.environ["EXPECTED_SHA"]
+              assert re.fullmatch(r"[0-9a-f]{40}", sha) and sha == git("rev-parse", "HEAD"), "Release commit mismatch"
+              packages = os.environ["REQUESTED_PACKAGES"].split()
+              publish = os.environ["REQUESTED_PUBLISH"] == "true"
+          assert packages and len(packages) == len(set(packages))
+          assert all(re.fullmatch(r"[A-Za-z0-9_-]+", x) for x in packages)
+          root = Path(os.environ["RUNNER_TEMP"])
+          (root / "crates-request.txt").write_text("\n".join(packages) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"publish={str(publish).lower()}", file=out)
+          PY
       - name: Select pinned Rust toolchain
         run: |
           if [[ ! -f rust-toolchain.toml && ! -f rust-toolchain ]]; then
@@ -57,11 +88,10 @@ jobs:
           rustup show active-toolchain
           rustc --version
           cargo --version
+
       - name: Install native build prerequisites
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev fonts-dejavu-core
       - name: Validate explicit package selection
-        env:
-          PACKAGES: ${{ inputs.packages }}
         run: |
           set -euo pipefail
           if [[ ! -f Cargo.lock ]]; then cargo generate-lockfile; fi
@@ -71,7 +101,7 @@ jobs:
           from pathlib import Path
           root = Path(os.environ["RUNNER_TEMP"])
           meta = json.loads((root / "crates-metadata.json").read_text())
-          names = os.environ["PACKAGES"].split()
+          names = (root / "crates-request.txt").read_text().splitlines()
           assert names and len(names) == len(set(names)), "Select distinct crate names"
           members = set(meta["workspace_members"])
           eligible = {p["name"]: p for p in meta["packages"]
@@ -88,7 +118,7 @@ jobs:
           selection: ${{ runner.temp }}/crates-selection.txt
           dry-run: 'true'
       - name: Publish reviewed versions with registry backoff
-        if: inputs.publish
+        if: steps.release.outputs.publish == 'true'
         uses: F000NKKK/Substrate-Platform/.github/actions/crates-publish@e1b1a97e3f03a0419e4ff2e40685e5ddf64f2b9a
         with:
           workspace: ${{ github.workspace }}
