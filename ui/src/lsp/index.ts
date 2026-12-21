@@ -18,3 +18,6 @@ export { utf8LanguageProvider, utf8SymbolRanges } from "./utf8Language";
 export type { ByteCompletion, ByteSemanticToken } from "./utf8Language";
 
 export type { LanguageSignature, SignatureRequest } from "./signatureHelp";
+
+export { RenameHost, RenamePreviewPanel } from "./RenamePreviewPanel";
+export { RENAME_PREVIEW_PANEL } from "./renameDockStore";

@@ -4,10 +4,16 @@ import type { RenameDocumentEdit } from "./rename";
 import { pathFromUri } from "./uri";
 import { sourceFragment, renamedSymbolClass } from "./sourceFragment";
 
-function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement) {
+function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?: (edit: RenameDocumentEdit, from: number) => void) {
   for (const change of edit.changes) {
     const row = parent.appendChild(document.createElement("div"));
     row.className = "sp-rename-change";
+    if(navigate){
+      row.tabIndex=0;
+      row.setAttribute("role","button");
+      row.addEventListener("dblclick",()=>navigate(edit,change.from));
+      row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();navigate(edit,change.from);}});
+    }
     const line = edit.doc.lineAt(change.from);
     const withinLine = change.to <= line.to && !change.insert.includes("\n");
     const state = edit.view.state;
@@ -23,15 +29,19 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement) {
       location.className = "sp-rename-diff-number";
       location.textContent = (added ? "+ " : "− ") + line.number;
       const code = content.appendChild(document.createElement("code"));
-      if (withinLine) append(code,line.from,change.from);
-      const marked = code.appendChild(document.createElement(added ? "ins" : "del"));
+      // Theme selectors scope semantic roles, but editor layout styles must
+      // never size a preview row. Attach them to an inline token container.
+      const tokens = code.appendChild(document.createElement("span"));
+      tokens.className = "sp-rename-code-theme " + edit.view.themeClasses;
+      if (withinLine) append(tokens,line.from,change.from);
+      const marked = tokens.appendChild(document.createElement(added ? "ins" : "del"));
       if (!added) append(marked,change.from,change.to);
       else {
         const role=valid && renamedSymbolClass(state,change.from,change.to);
         if (role) { const token=marked.appendChild(document.createElement("span"));token.className=role;token.textContent=replacement; }
         else marked.textContent=replacement;
       }
-      if (withinLine) append(code,change.to,line.to);
+      if (withinLine) append(tokens,change.to,line.to);
     };
     render(edit.doc.sliceString(change.from, change.to), false);
     render(change.insert, true);
@@ -40,8 +50,9 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement) {
 
 /** Group large changes by file, render each changed file's diff only when
  * expanded. The Apply action still commits the whole validated edit. */
-export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView): HTMLElement {
+export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView, navigate?: (edit: RenameDocumentEdit, from: number) => void): HTMLElement {
   const panel = document.createElement("div");
+  panel.className="sp-rename-preview-container";
   const items = [...edits].sort((a,b) => Number(b.view === active) - Number(a.view === active) || a.uri.localeCompare(b.uri));
   const paths = items.map(edit => (pathFromUri(edit.uri) ?? edit.uri).replace(/\\/g,"/").split("/"));
   let common = 0;
@@ -79,7 +90,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
     const reveal = () => {
       if (!section.open || rendered) return;
       rendered = true;
-      renderChanges(edit,section);
+      renderChanges(edit,section,navigate);
     };
     section.addEventListener("toggle",reveal);
     section.open = index === 0;

@@ -14,6 +14,7 @@ import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./
 import { messageDialog } from "../widgets/Dialog";
 import type { RenamePreparation } from "./rename";
 import { inlineRename, inlineRenameActive, openInlineRename } from "./renamePrompt";
+import { openDockRename } from "./renameDockStore";
 import { errorText } from "../infra/i18n";
 import "./lsp.css";
 
@@ -178,12 +179,16 @@ export function renameSymbol(view: EditorView): boolean {
         const prepared = await provider.prepareRename?.({ view, offset, text: doc.toString() });
         if (!current()) throw new Error(t("Source changed; repeat the rename."));
         if (!prepared) continue;
-        openInlineRename(view, offset, prepared.placeholder, () => current() && (prepared.current?.() ?? true), async newName => {
-          if (!current()) throw new Error(t("Source changed; repeat the rename."));
+        const valid = () => current() && (prepared.current?.() ?? true);
+        const rename = async (newName: string) => {
+          if (!valid()) throw new Error(t("Source changed; repeat the rename."));
           const edits = await prepared.rename(newName);
-          if (!current()) throw new Error(t("Source changed; repeat the rename."));
+          if (!valid()) throw new Error(t("Source changed; repeat the rename."));
           return edits;
-        });
+        };
+        if(!openDockRename({view,placeholder:prepared.placeholder,current:valid,request:rename})) {
+          openInlineRename(view,offset,prepared.placeholder,valid,rename);
+        }
         return;
       }
       throw new Error(t("The selected symbol cannot be renamed."));

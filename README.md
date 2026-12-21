@@ -167,7 +167,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
   and code editors (breakpoint gutter, per-language highlighting), Markdown
   with preview (GFM, KaTeX, Mermaid), a `.properties` grid and an image viewer
 - Shared language intelligence over LSP: semantic tokens, completion, hover documentation, signature help, definition and references, document highlights, diagnostics, CodeLens and inlay hints. Products declare their own language servers and supported client commands.
-- F2 or Ctrl+R, Ctrl+R starts a language-server rename in the editor: preview affected text ranges, review the changes, and apply or cancel. Versioned edits to open, writable buffers are checked together; closed-file edits and filesystem operations are refused rather than partially applied. File-tree rename is a separate opt-in action (F2 or a slow second label click).
+- F2 or Ctrl+R, Ctrl+R starts a language-server rename in the editor: preview affected text ranges, review the changes, and apply or cancel. Versioned edits to open, writable buffers are checked together; closed-file edits and filesystem operations are refused rather than partially applied. File-tree rename is a separate opt-in action (F2 or a slow second label click). A product may register the dockable Rename Preview tool window and RenameHost; it reuses the same plan and supports grouped changes, side-by-side diff in wide panes, pinning and navigation, without a portal.
 - `DiffEditor` for side-by-side diffs
 - Source Control windows (`GitHost`) and Find and Replace in Files (`FindHost`,
   `FindInFilesWindow`, `FindResultsPanel`) over the plugin's `git` and `search`

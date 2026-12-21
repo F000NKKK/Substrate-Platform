@@ -407,3 +407,47 @@
   font-weight: normal;
   padding: 0 var(--sp-space-xs);
 }
+
+/* Rename Preview as an ordinary tool-window body. No fixed positions,
+ * overlays or portals; the shell owns its size, pin and dock placement. */
+.sp-rename-dock {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--sp-text);
+  background: var(--sp-surface-1);
+  font-size: var(--sp-font-size-sm);
+}
+.sp-rename-dock-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-space-sm);
+  padding: var(--sp-space-sm);
+  border-bottom: 1px solid var(--sp-border);
+}
+.sp-rename-dock-form .sp-textfield { flex: 1 1 10em; min-width: 6em; }
+.sp-rename-dock-message { padding: var(--sp-space-sm); color: var(--sp-text-muted); }
+.sp-rename-dock-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 var(--sp-space-sm);
+}
+.sp-rename-dock-results .sp-rename-preview-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-family: var(--sp-font-mono);
+}
+.sp-rename-dock-results .sp-rename-file-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: scroll; }
+.sp-rename-dock-results .sp-rename-change[role=button] { cursor: pointer; }
+.sp-rename-dock-results .sp-rename-change[role=button]:is(:hover,:focus-visible) { background: var(--sp-accent-soft); outline: none; }
+.sp-rename-dock-form .sp-textfield { flex: 0 1 28em; max-width: 100%; }
+.sp-rename-dock-results { container-type: inline-size; }
+@container (min-width: 720px) {
+  .sp-rename-dock-results .sp-rename-change { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-space-md); }
+}
+.sp-rename-code-theme { display: inline !important; background: transparent !important; font: inherit !important; }
