@@ -84,3 +84,5 @@ export { ProgressBar } from "./ProgressBar";
 export type { ProgressBarProps } from "./ProgressBar";
 export { useFileActions, joinFilePath } from "./FileActions/useFileActions";
 export type { FileActionEntry } from "./FileActions/useFileActions";
+
+export { NativeTextMenu } from "./NativeTextMenu/NativeTextMenu";

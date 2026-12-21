@@ -1,5 +1,5 @@
 import { useImperativeHandle, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
-import { ContextMenu } from "../ContextMenu";
+import { ContextMenu, useContextMenu } from "../ContextMenu";
 import { IconButton } from "../IconButton";
 import { IconClose } from "../../infra/icons";
 import { tn, useT } from "../../infra/i18n";
@@ -137,6 +137,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   const { cellNavigation = false, showSelectColumn = true, showGroupPanel = true, rowClassName, cellClassName, cellTitle, handleRef, onRowContextMenu } = props;
   const grid = useDataGrid(props);
   const t = useT();
+  const cellMenu = useContextMenu<{ rowId: string; key: string; text: string; editable: boolean }>();
   // `selectable` below means "has the checkbox column"; row selection itself is `selectableRows`.
   const selectable = selectableRows && showSelectColumn;
 
@@ -344,11 +345,22 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                   onKeyDown={(e) => grid.handleItemKeyDown(e, index)}
                   onDoubleClick={() => onRowActivate?.(row)}
                   onContextMenu={(e) => {
+                    if (e.defaultPrevented || !(e.target instanceof Element) || e.target.closest("input, textarea, [contenteditable=true]")) return;
                     e.stopPropagation();
-                    if (!onRowContextMenu) return;
+                    e.preventDefault();
                     grid.setActiveIndex(index);
                     if (selectableRows && !selected && rowIndexInSorted >= 0) grid.selectRow(rowIndexInSorted, { toggle: false, range: false });
-                    onRowContextMenu(row, e);
+                    if (onRowContextMenu) {
+                      onRowContextMenu(row, e);
+                      return;
+                    }
+                    const cell = e.target.closest<HTMLElement>("[data-column-key]");
+                    const column = cell && grid.columnByKey.get(cell.dataset.columnKey ?? "");
+                    if (!cell || !column) return;
+                    const text = column.editValue?.(row) ?? cell.textContent ?? "";
+                    if (text.length === 0 && !column.editable) return;
+                    grid.setActiveColumnKey(column.key);
+                    cellMenu.openAtPoint({ rowId: id, key: column.key, text, editable: !!column.editable }, e);
                   }}
                   onClick={(e) => {
                     grid.setActiveIndex(index);
@@ -374,6 +386,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
                         className={["sp-datagrid-cell", cellClassName?.(row, column.key)].filter(Boolean).join(" ")}
                         title={editing ? undefined : cellTitle?.(row, column.key)}
                         data-align={column.align ?? "left"}
+                        data-column-key={column.key}
                         data-active={(rowActive && grid.activeCellKey === column.key) || undefined}
                         data-editing={editing || undefined}
                         onClick={() => grid.setActiveColumnKey(column.key)}
@@ -451,6 +464,14 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         </div>
       )}
 
+      <ContextMenu
+        target={cellMenu.target}
+        items={cellMenu.target ? [
+          { label: t("Copy"), disabled: !cellMenu.target.node.text, onSelect: () => { void navigator.clipboard.writeText(cellMenu.target!.node.text).catch(() => {}); } },
+          ...(cellMenu.target.node.editable ? [{ label: t("Edit…"), onSelect: () => grid.startEdit(cellMenu.target!.node.rowId, cellMenu.target!.node.key) }] : []),
+        ] : []}
+        onClose={cellMenu.close}
+      />
       <ContextMenu
         target={grid.gridMenu.target && grid.gridMenu.target.mode === "viewport" ? { mode: "viewport", x: grid.gridMenu.target.x, y: grid.gridMenu.target.y } : null}
         onClose={grid.gridMenu.close}

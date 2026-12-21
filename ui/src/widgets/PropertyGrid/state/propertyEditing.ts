@@ -28,7 +28,7 @@ export function propertyEditing(grid: PropertyGridState) {
     if (editedInPlace(p)) {
       // Always-rendered dropdowns and fields — focusing one is "editing" it.
       const row = `[data-property-id="${CSS.escape(p.id)}"]`;
-      rowsRef.current?.querySelector<HTMLElement>(`${row} select, ${row} input`)?.focus();
+      rowsRef.current?.querySelector<HTMLElement>(`${row} select, ${row} input, ${row} button[role=combobox]`)?.focus();
       return;
     }
     setEditing({ id: p.id, draft: draftOf(p), session: ++sessionRef.current });

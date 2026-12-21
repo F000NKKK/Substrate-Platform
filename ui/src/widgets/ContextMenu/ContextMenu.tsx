@@ -29,6 +29,8 @@ export interface ContextMenuProps {
   onClose: () => void;
   /** Focus the menu and support keyboard navigation; restore origin on Escape. */
   keyboardNavigation?: boolean;
+  /** Keep a blur-committing text field focused while acting on its menu. */
+  preserveFocus?: boolean;
 }
 
 const SUBMENU_CLOSE_DELAY = 150;
@@ -56,6 +58,7 @@ function SubmenuPanel({
         className="sp-contextmenu-submenu"
         style={style}
         onPointerDown={(e) => e.stopPropagation()}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
       >
@@ -135,11 +138,41 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
   );
 }
 
-function ContextMenuList({ items, onClose, keyboardNavigation=false }: { items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean }) {
+function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFocus=false }: { items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean; preserveFocus?:boolean }) {
   const ref=useRef<HTMLDivElement>(null);
   const buttons=()=>Array.from(ref.current?.querySelectorAll<HTMLButtonElement>(":scope > .sp-contextmenu-itemwrap > button:not(:disabled)")??[]);
   useEffect(()=>{
     if(!keyboardNavigation)return;
+    if (preserveFocus) {
+      // Moving focus out of an inline field would commit and unmount it. Keep
+      // keyboard navigation within the menu without moving DOM focus.
+      let index = 0;
+      const mark = () => buttons().forEach((button, i) => {
+        if (i === index) button.dataset.menuKeyboardActive = "";
+        else delete button.dataset.menuKeyboardActive;
+      });
+      mark();
+      const navigatePreserved = (event: globalThis.KeyboardEvent) => {
+        const choices = buttons();
+        if (!choices.length) return;
+        switch (event.key) {
+          case "ArrowDown": index = (index + 1) % choices.length; break;
+          case "ArrowUp": index = (index - 1 + choices.length) % choices.length; break;
+          case "Home": index = 0; break;
+          case "End": index = choices.length - 1; break;
+          case "Enter":
+          case " ": choices[index]?.click(); break;
+          case "Escape": onClose(); break;
+          case "Tab": onClose(); return;
+          default: return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        mark();
+      };
+      window.addEventListener("keydown", navigatePreserved, true);
+      return () => window.removeEventListener("keydown", navigatePreserved, true);
+    }
     const origin=document.activeElement;
     buttons()[0]?.focus({preventScroll:true});
     const escape=(event:globalThis.KeyboardEvent)=>{
@@ -148,7 +181,7 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false }: { items: 
     };
     window.addEventListener("keydown",escape,true);
     return()=>window.removeEventListener("keydown",escape,true);
-  },[keyboardNavigation]);
+  },[keyboardNavigation,preserveFocus]);
   function navigate(event:KeyboardEvent<HTMLDivElement>){
     const choices=buttons(),current=choices.indexOf(document.activeElement as HTMLButtonElement);
     let next:number;
@@ -173,13 +206,13 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false }: { items: 
 }
 
 /** Portaled viewport-fixed popup, clamped to stay fully on-screen regardless of where the triggering click landed. */
-function ViewportMenu({ x, y, items, onClose, keyboardNavigation }: { x: number; y: number; items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean }) {
+function ViewportMenu({ x, y, items, onClose, keyboardNavigation, preserveFocus }: { x: number; y: number; items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean; preserveFocus?:boolean }) {
   const { ref, style } = useViewportPosition({ x, y });
 
   return (
     <ViewportPortal>
-      <div ref={ref} className="sp-contextmenu" style={style} onPointerDown={(e) => e.stopPropagation()}>
-        <ContextMenuList items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} />
+      <div ref={ref} className="sp-contextmenu" onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }} style={style} onPointerDown={(e) => { e.stopPropagation(); if (preserveFocus) e.preventDefault(); }} onMouseDown={(e) => { if (preserveFocus) e.preventDefault(); }}>
+        <ContextMenuList items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} preserveFocus={preserveFocus} />
       </div>
     </ViewportPortal>
   );
@@ -201,16 +234,16 @@ function ViewportMenu({ x, y, items, onClose, keyboardNavigation }: { x: number;
  * via CSS relative to whatever already-positioned ancestor the consumer
  * renders it inside — that ancestor is the point, so it isn't portaled.
  */
-export function ContextMenu({ target, items, onClose, keyboardNavigation }: ContextMenuProps) {
-  if (!target) return null;
+export function ContextMenu({ target, items, onClose, keyboardNavigation, preserveFocus }: ContextMenuProps) {
+  if (!target || items.length === 0) return null;
 
   if (target.mode === "anchor") {
     return (
-      <div className="sp-contextmenu sp-contextmenu--anchor" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="sp-contextmenu sp-contextmenu--anchor" onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }} onPointerDown={(e) => e.stopPropagation()}>
         <ContextMenuList items={items} onClose={onClose} />
       </div>
     );
   }
 
-  return <ViewportMenu x={target.x} y={target.y} items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} />;
+  return <ViewportMenu x={target.x} y={target.y} items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} preserveFocus={preserveFocus} />;
 }

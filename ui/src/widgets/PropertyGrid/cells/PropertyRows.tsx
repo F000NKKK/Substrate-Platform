@@ -1,3 +1,4 @@
+import { ContextMenu, useContextMenu } from "../../ContextMenu";
 import { Icon } from "../../../infra/icons";
 import { useT } from "../../../infra/i18n";
 import { PROPERTY_KIND, type PropertyDescriptor } from "../state/propertyTypes";
@@ -67,6 +68,8 @@ function CustomRow({ grid, item }: { grid: PropertyGridModel; item: Property }) 
 
 function PropertyRow({ grid, item }: { grid: PropertyGridModel; item: Property }) {
   const { editing, error, beginEdit, cycle } = grid;
+  const menu = useContextMenu<void>();
+  const t = useT();
   const p = item.property;
   const kind = kindOf(p);
   const editable = isEditable(p);
@@ -80,6 +83,12 @@ function PropertyRow({ grid, item }: { grid: PropertyGridModel; item: Property }
         data-multiline={(isEditing && kind === PROPERTY_KIND.text) || undefined}
         data-readonly={!editable || undefined}
         {...rowProps(grid, item.key)}
+        onContextMenu={(e) => {
+          if (e.defaultPrevented || !(e.target instanceof Element) || e.target.closest("input:not([type=checkbox]), textarea, [contenteditable=true]")) return;
+          e.stopPropagation();
+          grid.setCursor(item.key);
+          menu.openAtPoint(undefined, e);
+        }}
       >
         <NameCell grid={grid} p={p} />
         <div
@@ -95,6 +104,10 @@ function PropertyRow({ grid, item }: { grid: PropertyGridModel; item: Property }
           {p.edit && <EllipsisButton p={p} />}
         </div>
       </div>
+      <ContextMenu target={menu.target} items={[
+        { label: t("Copy"), disabled: p.value === null, onSelect: () => { void navigator.clipboard.writeText(Array.isArray(p.value) ? p.value.join(", ") : String(p.value ?? "")).catch(() => {}); } },
+        ...(editable ? [{ label: t("Edit…"), onSelect: () => p.edit ? p.edit() : beginEdit(p) }] : []),
+      ]} onClose={menu.close} />
       {rowError && (
         <div className="sp-propgrid-error" role="alert">
           {rowError}

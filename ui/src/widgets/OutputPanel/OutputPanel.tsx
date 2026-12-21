@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useReducer, useRef } from "react";
-import { getOutputBuffer, getOutputBufferStart, subscribeOutput, MAX_LINES_DEFAULT } from "./outputBuffer";
+import { ContextMenu, useContextMenu } from "../ContextMenu";
+import { clearOutputBuffer, getOutputBuffer, getOutputBufferStart, subscribeOutput, MAX_LINES_DEFAULT } from "./outputBuffer";
 import { useT } from "../../infra/i18n";
 import "./OutputPanel.css";
 
@@ -46,6 +47,7 @@ export function OutputPanel({
 }: OutputPanelProps) {
   const [, forceUpdate] = useReducer((n: number) => n + 1, 0);
   const t = useT();
+  const menu = useContextMenu<string>();
   const containerRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
 
@@ -82,12 +84,23 @@ export function OutputPanel({
   }
 
   return (
-    <div className="sp-output-panel" ref={containerRef} onScroll={handleScroll}>
+    <div className="sp-output-panel" ref={containerRef} onScroll={handleScroll} onContextMenu={(e) => {
+      if (!lines.length || e.defaultPrevented) return;
+      const selection = window.getSelection();
+      const selected = selection?.anchorNode && selection.focusNode && e.currentTarget.contains(selection.anchorNode) && e.currentTarget.contains(selection.focusNode) ? selection.toString() : "";
+      e.stopPropagation();
+      menu.openAtPoint(selected, e);
+    }}>
       {lines.length === 0 ? (
         <p className="sp-output-panel-empty">{emptyLabel ?? t("No output yet.")}</p>
       ) : (
         lines.map((line, i) => <OutputLine key={start + i} line={line} lineLevel={lineLevel} />)
       )}
+      <ContextMenu target={menu.target} items={[
+        { label: t("Copy"), disabled: !menu.target?.node, onSelect: () => { void navigator.clipboard.writeText(menu.target?.node ?? "").catch(() => {}); } },
+        { label: t("Copy All"), disabled: !lines.length, onSelect: () => { void navigator.clipboard.writeText(lines.join("\n")).catch(() => {}); } },
+        ...(eventName ? [{ label: t("Clear Output"), separatorBefore: true, onSelect: () => clearOutputBuffer(eventName) }] : []),
+      ]} preserveFocus onClose={menu.close} />
     </div>
   );
 }

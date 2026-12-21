@@ -98,3 +98,5 @@
 .sp-contextmenu-list .sp-tab--list:focus-visible { background: var(--sp-surface-2); box-shadow: none; }
 .sp-contextmenu-list .sp-tab-label { display: flex; align-items: center; gap: var(--sp-space-sm); flex: 1; min-width: 0; }
 .sp-contextmenu-shortcut { margin-left: auto; padding-left: var(--sp-space-md); text-align: right; }
+
+.sp-contextmenu-list .sp-tab--list[data-menu-keyboard-active] { background: var(--sp-surface-2); }

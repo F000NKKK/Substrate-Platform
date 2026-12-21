@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { ContextMenu, useContextMenu } from "../ContextMenu";
 import { useT } from "../../infra/i18n";
 import { Toolbar, ToolbarButton, ToolbarGroup } from "../Toolbar";
 import { fitZoom, parseZoomPercent, stepZoom, zoomPercent } from "./zoom";
@@ -22,6 +23,8 @@ interface Anchor {
  * sharp from 100% up. `children` fills the zoomed box.
  */
 export function ZoomView({ width, height, children, className }: { width: number; height: number; children: ReactNode; className?: string }) {
+  const menu = useContextMenu<void>();
+  const t = useT();
   const portRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<[number, number]>([0, 0]);
@@ -79,14 +82,18 @@ export function ZoomView({ width, height, children, className }: { width: number
     if (e.button !== PAN_BUTTON) return;
     const port = e.currentTarget;
     const start = { x: e.clientX, y: e.clientY, left: port.scrollLeft, top: port.scrollTop };
+    let moved = false;
     port.setPointerCapture(e.pointerId);
     port.dataset.panning = "true";
     const move = (ev: PointerEvent) => {
+      moved ||= Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) >= 4;
+      if (!moved) return;
       port.scrollLeft = start.left - (ev.clientX - start.x);
       port.scrollTop = start.top - (ev.clientY - start.y);
     };
-    const end = () => {
+    const end = (ev: PointerEvent) => {
       delete port.dataset.panning;
+      if (ev.type === "pointerup" && !moved) menu.openAtPosition(undefined, ev.clientX, ev.clientY, port);
       port.removeEventListener("pointermove", move);
       port.removeEventListener("pointerup", end);
       port.removeEventListener("pointercancel", end);
@@ -98,12 +105,21 @@ export function ZoomView({ width, height, children, className }: { width: number
 
   return (
     <div className={["sp-zoom-view", className].filter(Boolean).join(" ")}>
-      <div className="sp-zoom-view-port" ref={portRef} onPointerDown={startPan} onContextMenu={(e) => e.preventDefault()}>
+      <div className="sp-zoom-view-port" ref={portRef} tabIndex={0} onPointerDown={startPan} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => {
+        if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+        e.preventDefault();
+        const rect = e.currentTarget.getBoundingClientRect();
+        menu.openAtPosition(undefined, rect.left + rect.width / 2, rect.top + rect.height / 2, e.currentTarget);
+      }}>
         <div className="sp-zoom-view-page" ref={pageRef} data-pixelated={zoom >= 1 || undefined} style={{ width: width * zoom, height: height * zoom }}>
           {children}
         </div>
       </div>
       <ZoomBar zoom={zoom} fitted={chosen === null} onZoom={zoomAtCentre} />
+      <ContextMenu target={menu.target} items={[
+        { label: t("Fit to window"), checked: chosen === null, onSelect: () => zoomAtCentre(null) },
+        { label: t("Actual size"), checked: chosen === 1, onSelect: () => zoomAtCentre(1) },
+      ]} onClose={menu.close} keyboardNavigation />
     </div>
   );
 }

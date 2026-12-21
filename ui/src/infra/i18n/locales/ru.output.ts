@@ -6,6 +6,8 @@ registerTranslations(RU, {
   // Output
   "Show output from:": "Показать выходные данные из:",
   "Clear {source} Output": "Очистить вывод: {source}",
+  "Copy All": "Копировать всё",
+  "Clear Output": "Очистить вывод",
   "No messages.": "Нет сообщений.",
   "General": "Общие",
   "{what} failed: {error}": "{what}: ошибка — {error}",

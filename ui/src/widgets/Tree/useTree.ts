@@ -203,7 +203,13 @@ export function useTree<T>({
   }
 
   function openContextMenu(node: TreeNode<T>, e: ReactMouseEvent) {
-    if (!getMenuItems) return;
+    if (!getMenuItems || e.defaultPrevented || (e.target instanceof Element && e.target.closest("input, textarea, [contenteditable=true]"))) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (getMenuItems(node).length === 0) return;
+    if (!activeSelected.has(node.id)) commitSelected(new Set([node.id]));
+    setActiveId(node.id);
+    lastAnchorRef.current = node.id;
     menu.openAtPoint(node, e);
   }
 

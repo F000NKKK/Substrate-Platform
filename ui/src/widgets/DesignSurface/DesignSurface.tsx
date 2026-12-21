@@ -508,7 +508,7 @@ export function DesignSurface({
               onPointerDown={(e) => e.stopPropagation()}
               onPointerMove={(e) => e.stopPropagation()}
               onPointerUp={(e) => e.stopPropagation()}
-              onContextMenu={(e) => e.stopPropagation()}
+              onContextMenu={(e) => { if (!e.defaultPrevented) handleContextMenu(e); e.stopPropagation(); }}
               onDoubleClick={(e) => e.stopPropagation()}
             >
               {adorners}
