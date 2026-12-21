@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useState } from "react";
+import type { Text } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { getEditorView, useEditorView } from "../widgets/Editor/registry/editorRegistry";
+import { Tree, type TreeNode } from "../widgets/Tree";
+import { SymbolIcon } from "../widgets/SymbolIcon";
+import { useT } from "../infra/i18n";
+import { documentSymbolProvider } from "./languageIntelligence";
+import { documentSymbolIcon, type DocumentSymbol, type DocumentSymbolProvider } from "./documentSymbols";
+import "./documentSymbolOutline.css";
+
+interface Snapshot {
+  view: EditorView;
+  doc: Text;
+  provider: DocumentSymbolProvider;
+  symbols?: readonly DocumentSymbol[];
+  failed?: boolean;
+}
+
+function branchIds(nodes: TreeNode<DocumentSymbol>[]): string[] {
+  return nodes.flatMap(node => node.children ? [node.id, ...branchIds(node.children)] : []);
+}
+
+function treeNodes(symbols: readonly DocumentSymbol[], parent = ""): TreeNode<DocumentSymbol>[] {
+  const occurrences = new Map<string, number>();
+  return symbols.map(symbol => {
+    const key = JSON.stringify([symbol.kind, symbol.name]);
+    const occurrence = occurrences.get(key) ?? 0;
+    occurrences.set(key, occurrence + 1);
+    const id = parent + "/" + key + ":" + occurrence;
+    return {
+      id, text: symbol.name, data: symbol,
+      label: <span className="sp-document-symbol-label" title={symbol.detail}>
+        <span data-deprecated={symbol.deprecated || undefined}>{symbol.name}</span>
+        {symbol.detail && <span className="sp-document-symbol-detail">{symbol.detail}</span>}
+      </span>,
+      openable: true,
+      ...(symbol.children.length ? { children: treeNodes(symbol.children, id) } : {}),
+    };
+  });
+}
+
+/** Dockable, language-neutral outline of the currently mounted text editor.
+ * Requests are lazy, debounced and tied to the exact editor/document/provider. */
+export function DocumentSymbolOutline({ path }: { path?: string | null }) {
+  const t = useT();
+  const view = useEditorView(path);
+  const doc = view?.state.doc;
+  const provider = view && documentSymbolProvider(view);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [expansion, setExpansion] = useState<{ view: EditorView; collapsed: Set<string> }>();
+
+  useEffect(() => {
+    if (!view || !doc || !provider) return;
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && !!path && getEditorView(path) === view && view.state.doc === doc
+      && documentSymbolProvider(view) === provider;
+    const timer = setTimeout(async () => {
+      if (!current()) return;
+      try {
+        const symbols = await provider(view, controller.signal);
+        if (current()) setSnapshot({ view, doc, provider, symbols });
+      } catch {
+        if (current()) setSnapshot({ view, doc, provider, failed: true });
+      }
+    }, 160);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [path, view, doc, provider]);
+  const result = snapshot?.view === view && snapshot?.doc === doc && snapshot?.provider === provider
+    ? snapshot : undefined;
+  const nodes = useMemo(() => treeNodes(result?.symbols ?? []), [result]);
+  const branches = useMemo(() => branchIds(nodes), [nodes]);
+  const collapsed = expansion?.view === view ? expansion?.collapsed : undefined;
+  const expanded = new Set(branches.filter(id => !collapsed?.has(id)));
+  const message = !view ? t("Open a text document to see its structure.")
+    : !provider ? t("Document symbols are not supported.")
+    : !result ? t("Loading…")
+    : result.failed ? t("The language server did not return document symbols.")
+    : !result.symbols ? t("Document symbols are not supported.")
+    : !nodes.length ? t("No document symbols.") : undefined;
+  return <div className="sp-document-symbol-outline">
+    {message ? <div className="sp-document-symbol-message" role="status">{message}</div>
+      : <Tree key={path} nodes={nodes} expandedIds={expanded}
+        onExpandedChange={ids => {
+          if (view) setExpansion({ view, collapsed: new Set(branches.filter(id => !ids.has(id))) });
+        }}
+        renderIcon={node => <SymbolIcon kind={documentSymbolIcon(node.data.kind)} />}
+        onActivate={({ data }) => {
+          if (!view || !path || getEditorView(path) !== view || !result || view.state.doc !== result.doc || documentSymbolProvider(view) !== result.provider) return;
+          view.dispatch({ selection: { anchor: data.selectionFrom, head: data.selectionTo },
+            effects: EditorView.scrollIntoView(data.selectionFrom, { y: "center" }) });
+          view.focus();
+        }} />}
+  </div>;
+}

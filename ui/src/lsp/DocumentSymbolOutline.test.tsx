@@ -1,0 +1,89 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { expect, it, vi } from "vitest";
+import { DocumentSymbolOutline } from "./DocumentSymbolOutline";
+import { lspExtension } from "./lspExtension";
+import { LspSession } from "./lspSession";
+import type { LspHost } from "./lspHost";
+import { notifyEditorUpdate, registerEditorView } from "../widgets/Editor/registry/editorRegistry";
+import { documentSymbolProvider } from "./languageIntelligence";
+
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}), emit: vi.fn(async () => {}) }));
+const range = (from: number, to: number) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } });
+const symbol = (name: string, from = 0) => ({ name, kind: 12, range: range(from, from + name.length), selectionRange: range(from, from + name.length) });
+const settle = () => new Promise(resolve => setTimeout(resolve, 210));
+
+it("queries the current unsaved buffer, rejects stale responses, activates exact selections and switches documents", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let resolveFirst!: (result: unknown) => void;
+  let requestCount = 0;
+  let firstSynced = "";
+  const requests: unknown[] = [];
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
+    request: async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+      if (method !== "textDocument/documentSymbol") return null as T;
+      requests.push(params);
+      if (++requestCount === 1) return await new Promise<unknown>(resolve => { resolveFirst = resolve; }) as T;
+      return [symbol(requestCount === 2 ? firstSynced : "Second")] as T;
+    },
+    notify: async () => {}, didOpen: async () => {}, didClose: async () => {},
+    didChange: async (_root, _language, _path, _version, text) => { firstSynced = text; },
+    didSave: async () => {}, stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const session = new LspSession(host, "/w", "generic");
+  const parent = document.body.appendChild(document.createElement("div"));
+  const mount = createRoot(parent);
+  const a = "/w/a", b = "/w/b";
+  const editor = (path: string, doc: string) => new EditorView({
+    parent: document.body.appendChild(document.createElement("div")),
+    state: EditorState.create({ doc, extensions: [lspExtension(session, path), EditorView.updateListener.of(u => {
+      if (u.docChanged || u.selectionSet || u.transactions.some(t => t.reconfigured)) notifyEditorUpdate();
+    })] }),
+  });
+  const first = editor(a, "Old"), second = editor(b, "Second");
+  const unregisterFirst = registerEditorView(a, first), unregisterSecond = registerEditorView(b, second);
+  try {
+    await act(async () => mount.render(<DocumentSymbolOutline path={a} />));
+    await act(async () => { await settle(); });
+    expect(requestCount).toBe(1);
+    await act(async () => first.dispatch({ changes: { from: 0, to: 3, insert: "Current" } }));
+    await act(async () => { await settle(); });
+    expect(firstSynced).toBe("Current");
+    expect(parent.textContent).toContain("Current");
+    await act(async () => { resolveFirst([symbol("Old")]); await Promise.resolve(); });
+    expect(parent.textContent).not.toContain("Old");
+    const row = parent.querySelector<HTMLElement>(".sp-tree-row")!;
+    expect(row).toBeTruthy();
+    await act(async () => row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(first.state.selection.main.from).toBe(0);
+    expect(first.state.selection.main.to).toBe(7);
+    await act(async () => mount.render(<DocumentSymbolOutline path={b} />));
+    expect(parent.textContent).not.toContain("Current");
+    await act(async () => { await settle(); });
+    expect(parent.textContent).toContain("Second");
+    expect(requests).toEqual([a, a, b].map(path => ({ textDocument: { uri: "file://" + path } })));
+  } finally {
+    await act(async () => mount.unmount());
+    unregisterFirst(); unregisterSecond();
+    first.destroy(); second.destroy();
+    await session.stop(); parent.remove();
+  }
+});
+
+it("does not request document symbols from a server without the capability", async () => {
+  const request = vi.fn(async () => null);
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({}), request: async <T,>() => await request() as T, notify: async () => {},
+    didOpen: async () => {}, didClose: async () => {}, didChange: async () => {}, didSave: async () => {},
+    stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const session = new LspSession(host, "/w", "none");
+  const view = new EditorView({ state: EditorState.create({ doc: "abc", extensions: lspExtension(session, "/w/a") }) });
+  try {
+    expect(await documentSymbolProvider(view)?.(view, new AbortController().signal)).toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
+  } finally { view.destroy(); await session.stop(); }
+});

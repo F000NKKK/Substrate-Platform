@@ -9,6 +9,7 @@ import { completionOptionClass, completionOptionDetail } from "./completionPrese
 import { hoverDocumentation } from "./hoverDocumentation";
 import type { DeclarationSource } from "./documentationSymbol";
 import type { LspMarkup } from "./convert";
+import type { DocumentSymbolProvider } from "./documentSymbols";
 import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
 import { messageDialog } from "../widgets/Dialog";
@@ -56,6 +57,7 @@ export interface LanguageIntelligenceProvider {
   hover?(request: LanguageRequest): Promise<LanguageHover | null>;
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
+  documentSymbols?: DocumentSymbolProvider;
   references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
   format?(request: LanguageRequest & { range?: { from: number; to: number } }): Promise<readonly LanguageTextEdit[] | undefined>;
   formatSelection?: boolean;
@@ -131,6 +133,11 @@ export function languageIntelligence(
   provider: LanguageIntelligenceProvider = {}, { shiftClick = false }: { shiftClick?: boolean } = {},
 ): Extension {
   return registry.of({ provider, shiftClick });
+}
+
+/** The active analyzer's document structure provider, independent of language. */
+export function documentSymbolProvider(view: EditorView): DocumentSymbolProvider | undefined {
+  return view.state.facet(registry).find(({ provider }) => provider.documentSymbols)?.provider.documentSymbols;
 }
 
 /** Find references is a common editor action, regardless of the analyzer. */

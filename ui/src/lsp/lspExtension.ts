@@ -14,6 +14,7 @@ import {
   type LspDefinition,
   type LspLocation,
 } from "./convert";
+import { documentSymbols } from "./documentSymbols";
 import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
@@ -170,7 +171,7 @@ class DocumentSync {
   }
 
   /** Rename must not act on a revision whose didChange transport failed. */
-  private async flushConfirmed(): Promise<boolean> {
+  async flushConfirmed(): Promise<boolean> {
     return await this.flush() && !this.stopped && this.syncedDoc === this.view.state.doc;
   }
 
@@ -326,6 +327,7 @@ function serverCapabilities(value: unknown) {
   const caps = value as {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
     definitionProvider?: unknown;
+    documentSymbolProvider?: unknown;
     documentFormattingProvider?: unknown;
     documentRangeFormattingProvider?: unknown;
     referencesProvider?: unknown;
@@ -335,6 +337,7 @@ function serverCapabilities(value: unknown) {
   return {
     initialized: caps!==undefined&&caps!==null,
     completion: !!caps?.completionProvider,
+    documentSymbols: !!caps?.documentSymbolProvider,
     formatting: !!caps?.documentFormattingProvider,
     rangeFormatting: !!caps?.documentRangeFormattingProvider,
     triggers: stringList(caps?.completionProvider?.triggerCharacters),
@@ -534,6 +537,15 @@ export function lspExtension(
         contents: result.contents,
         source,
       };
+    },
+    async documentSymbols(view, signal) {
+      const doc = view.state.doc, connection = view.plugin(sync);
+      const current = () => !signal.aborted && view.state.doc === doc && view.plugin(sync) === connection;
+      if (!connection || !await connection.flushConfirmed() || !current()) return undefined;
+      if (!serverCapabilities(await session.start()).documentSymbols || !current()) return undefined;
+      const uri = uriFromPath(path);
+      const result = await session.request<unknown>("textDocument/documentSymbol", { textDocument: { uri } });
+      return current() ? documentSymbols(doc, uri, result) : undefined;
     },
     get references() {
       if (!capabilities.references) return undefined;

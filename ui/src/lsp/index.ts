@@ -25,3 +25,7 @@ export { RENAME_PREVIEW_PANEL } from "./renameDockStore";
 export { prepareSessionFileRename } from "./lspExtension";
 export type { FileMove } from "./fileOperations";
 export { renameProjectEntry } from "./projectFileRename";
+
+export { DocumentSymbolOutline } from "./DocumentSymbolOutline";
+export { documentSymbolProvider } from "./languageIntelligence";
+export type { DocumentSymbol, DocumentSymbolProvider } from "./documentSymbols";

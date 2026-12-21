@@ -16,4 +16,8 @@ registerTranslations(RU, {
   "{title}: finished.": "{title}: завершено.",
   "Language server reconnected.": "Языковой сервер восстановлен.",
   "Restarting language server in {seconds} s.": "Перезапуск языкового сервера через {seconds} с.",
+  "Open a text document to see its structure.": "Откройте текстовый документ, чтобы увидеть его структуру.",
+  "Document symbols are not supported.": "Символы документа не поддерживаются.",
+  "The language server did not return document symbols.": "Языковой сервер не вернул символы документа.",
+  "No document symbols.": "В документе нет символов.",
 });

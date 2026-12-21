@@ -14,4 +14,8 @@ registerTranslations(ZH, {
   "{title}: finished.": "{title}：已完成。",
   "Language server reconnected.": "语言服务器已重新连接。",
   "Restarting language server in {seconds} s.": "将在 {seconds} 秒后重新启动语言服务器。",
+  "Open a text document to see its structure.": "打开文本文档以查看其结构。",
+  "Document symbols are not supported.": "不支持文档符号。",
+  "The language server did not return document symbols.": "语言服务器未返回文档符号。",
+  "No document symbols.": "没有文档符号。",
 });
