@@ -256,10 +256,18 @@ describe("lspExtension", () => {
       const items = [{ range: { start: { line: 0, character: 3 }, end: { line: 0, character: 7 } }, message: "match" }];
       push(0, items);
       expect(view.dom.querySelector(".cm-lintRange-error")).toBeNull();
+      expect(getDiagnostics()).toEqual([]);
       push(1, items);
       expect(view.dom.querySelector(".cm-lintRange-error")?.textContent).toBe("main");
-      push(1, []);
+      expect(getDiagnostics().map(d => d.message)).toEqual(["match"]);
+      push(0, []);
+      expect(getDiagnostics().map(d => d.message)).toEqual(["match"]);
+      view.dispatch({ changes: { from: 0, insert: "pub " } });
+      await new Promise(resolve => setTimeout(resolve, CHANGE_DEBOUNCE_MS + 10));
+      push(2, []);
+      push(1, items);
       expect(view.dom.querySelector(".cm-lintRange-error")).toBeNull();
+      expect(getDiagnostics()).toEqual([]);
     } finally { view.destroy(); }
   });
 
@@ -520,4 +528,48 @@ it("routes server-initiated semantic refresh only to open views of that workspac
     for (const view of [otherRoot, otherLanguage]) expect(view.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader");
     expect(calls).toEqual(["/w:lang-a", "/w:lang-a"]);
   } finally { views.forEach(view => view.destroy()); }
+});
+
+it("isolates Error List entries between independent LSP hosts and ignores stopped sessions", async () => {
+  const first = fakeHost();
+  const second = fakeHost();
+  const a = editor(first.host, "Reader");
+  const b = editor(second.host, "Reader");
+  const event = (message: string): LspNotification => ({
+    root: "/w", language: "rust", method: "textDocument/publishDiagnostics",
+    params: { uri: "file:///w/src/main.rs", version: 1, diagnostics: [{
+      range: { start: {line: 0, character: 0}, end: {line: 0, character: 6} }, message,
+    }] },
+  });
+  try {
+    await settle();
+    first.notify(event("first"));
+    second.notify(event("second"));
+    expect(getDiagnostics().map(d => d.message).sort()).toEqual(["first", "second"]);
+    await lspSession(first.host, "/w", "rust").stop();
+    first.notify(event("late"));
+    expect(getDiagnostics().map(d => d.message)).toEqual(["second"]);
+  } finally { a.destroy(); b.destroy(); }
+});
+
+it("never restores stale semantic roles after a server refresh supersedes an in-flight reply", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["class", "enum"] } } });
+  let calls = 0;
+  let finishOld!: (result: unknown) => void;
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/semanticTokens/full") return null as T;
+    if (++calls === 1) return new Promise<T>(resolve => { finishOld = result => resolve(result as T); });
+    return { data: [0,0,6,1,0] } as T;
+  };
+  const view = editor(host, "Reader");
+  try {
+    await vi.waitFor(() => expect(calls).toBe(1));
+    notify({ root: "/w", language: "rust", method: "workspace/semanticTokens/refresh", params: null });
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-language-symbol-enum")?.textContent).toBe("Reader"));
+    finishOld({ data: [0,0,6,0,0] });
+    await settle();
+    expect(view.dom.querySelector(".cm-language-symbol-type")).toBeNull();
+    expect(view.dom.querySelector(".cm-language-symbol-enum")?.textContent).toBe("Reader");
+  } finally { view.destroy(); }
 });

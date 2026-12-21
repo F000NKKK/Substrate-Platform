@@ -7,8 +7,12 @@ import type { LspHost } from "./lspHost";
 import { pathFromUri, uriFromPath } from "./uri";
 
 /** The Error List's set for a server's diagnostics of one file. */
-function diagnosticsKey(root: string, language: string, path: string): string {
-  return `lsp:${root}\u0000${language}\u0000${path}`;
+function diagnosticsKey(host: LspHost, root: string, language: string, path: string): string {
+  return `lsp:${sessionKey(host, root, language)}\u0000${path}`;
+}
+
+function canonicalPath(path: string): string {
+  return pathFromUri(uriFromPath(path)) ?? path;
 }
 
 /**
@@ -20,6 +24,7 @@ export class LspSession {
   private started?: Promise<unknown>;
   private closing?: Promise<void>;
   private readonly semanticRefresh = new Set<() => void>();
+  private readonly documentVersions = new Map<string, number>();
 
   constructor(
     readonly host: LspHost,
@@ -54,10 +59,12 @@ export class LspSession {
   async didOpen(path: string, version: number, text: string): Promise<void> {
     await this.start();
     if (this.closing) return;
+    this.documentVersions.set(canonicalPath(path), version);
     await this.host.didOpen(this.root, this.language, path, version, text);
   }
 
   didChange(path: string, version: number, text: string): Promise<void> {
+    this.documentVersions.set(canonicalPath(path), version);
     return this.host.didChange(this.root, this.language, path, version, text);
   }
 
@@ -66,12 +73,20 @@ export class LspSession {
   }
 
   async didClose(path: string): Promise<void> {
+    this.documentVersions.delete(canonicalPath(path));
     await this.host.didClose(this.root, this.language, path);
+  }
+
+  /** Ignore versioned results for a different revision of an open document.
+   * Unversioned diagnostics and diagnostics for unopened files remain valid LSP. */
+  acceptsDiagnostics(path: string, version?: number): boolean {
+    const current = this.documentVersions.get(path);
+    return !this.closing && (version === undefined || current === undefined || version === current);
   }
 
   /** Subscribe a document view to the same diagnostics that reach the Error List. */
   onDiagnostics(path: string, receive: (items: readonly Diagnostic[], version?: number) => void): () => void {
-    const key = diagnosticsKey(this.root, this.language, pathFromUri(uriFromPath(path)) ?? path);
+    const key = diagnosticsKey(this.host, this.root, this.language, canonicalPath(path));
     let hostListeners = diagnosticListeners.get(this.host);
     if (!hostListeners) {
       hostListeners = new Map();
@@ -103,9 +118,10 @@ export class LspSession {
     const key = sessionKey(this.host, this.root, this.language);
     sessions.delete(key);
     this.semanticRefresh.clear();
+    this.documentVersions.clear();
     const started = this.started;
     const previous = closingSessions.get(key);
-    clearDiagnostics((key) => key.startsWith(diagnosticsKey(this.root, this.language, "")));
+    clearDiagnostics((key) => key.startsWith(diagnosticsKey(this.host, this.root, this.language, "")));
     const task = Promise.resolve(previous).catch(() => {})
       .then(() => started).catch(() => {})
       .then(() => this.host.stop(this.root, this.language))
@@ -160,7 +176,9 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
     const { uri, diagnostics, version } = params as { uri: string; diagnostics: LspDiagnostic[]; version?: number };
     const path = pathFromUri(uri);
     if (path === undefined) return;
-    const key = diagnosticsKey(root, language, path);
+    const session = sessions.get(sessionKey(host, root, language));
+    if (!session?.acceptsDiagnostics(path, version)) return;
+    const key = diagnosticsKey(host, root, language, path);
     const items = toDiagnostics(path, diagnostics ?? [], language);
     setDiagnostics(key, items);
     diagnosticListeners.get(host)?.get(key)?.forEach((receive) => receive(items, version));
