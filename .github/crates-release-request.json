@@ -1,0 +1,12 @@
+{
+  "expected_sha": "ddd5300baf4044999dd9b0caecec23a5e061d6c3",
+  "packages": [
+    "substrate-lsp-domain",
+    "substrate-lsp-app",
+    "substrate-lsp-toml",
+    "substrate-host-contract",
+    "tauri-plugin-substrate"
+  ],
+  "publish": true,
+  "platform_version": "0.5.0"
+}
