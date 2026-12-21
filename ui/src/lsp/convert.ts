@@ -278,7 +278,7 @@ export function toCompletions(
       label,
       displayLabel: label === item.label ? undefined : item.label,
       sortText: item.sortText,
-      type: kind === "macro" || kind === "type_parameter" || kind === "lifetime" ? kind : item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
+      type: kind === "macro" || kind === "type_parameter" || kind === "lifetime" || kind === "label" ? kind : item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.labelDetails?.detail || ((labelCounts.get(item.label) ?? 0) > 1 ? item.detail : undefined),
       info: completionInfo(item, symbol, declaration, resolve, editor, sources),
       apply(view, completion) {

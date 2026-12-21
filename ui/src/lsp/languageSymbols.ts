@@ -9,7 +9,7 @@ import type { LanguageDefinition, LanguageHover } from "./languageIntelligence";
 /** Roles are supplied by an analyzer; the editor only chooses their presentation. */
 export type SymbolRole =
   | "type" | "type_parameter" | "enum" | "enum_variant" | "method" | "property"
-  | "parameter" | "variable" | "constant" | "lifetime" | "decorator" | "macro";
+  | "parameter" | "variable" | "constant" | "lifetime" | "label" | "decorator" | "macro";
 
 export interface SymbolRange {
   from: number;
@@ -82,7 +82,7 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
     enum: dark ? (warm ? "#f0a7d8" : "#cfa8f0") : (warm ? "#892861" : "#753697"),
     enum_variant: dark ? (warm ? "#8ddbc4" : "#eebd78") : (warm ? "#156654" : "#8b4800"),
     method: callable, property: dark ? "#ffffff" : "#24292f",
-    parameter: variable, variable, constant: number, lifetime: callable, decorator: type, macro: hslToCss(scheme.macro), ...overrides,
+    parameter: variable, variable, constant: number, lifetime: callable, label: callable, decorator: type, macro: hslToCss(scheme.macro), ...overrides,
   };
   return EditorView.theme({
     ...Object.fromEntries(
@@ -90,6 +90,7 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
     ),
     ".cm-completionIcon-macro:after": { content: "'!'" },
     ".cm-completionIcon-type_parameter:after": { content: "'T'" },
+    ".cm-completionIcon-label:after": { content: "':'" },
     ".cm-completionIcon-lifetime:after": { content: "'ʹ'" },
   });
 }

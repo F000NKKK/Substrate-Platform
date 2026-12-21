@@ -150,6 +150,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 
 - `resolveEditor(filename)` 按扩展名选择 CodeMirror 6 文本和代码编辑器（断点栏、语言高亮）、Markdown 预览（GFM、KaTeX、Mermaid）、`.properties` 表格及图像查看器。
 - 基于 LSP 的共享语言智能：语义标记、补全、悬停文档、签名帮助、定义及引用跳转、文档内高亮、诊断、CodeLens 、内联提示（inlay hints）和文档符号。共享的 `DocumentSymbolOutline` 接收当前编辑器路径，显示服务器返回的层级或平面符号，并跳转到准确的选区。产品声明语言服务器及支持的客户端命令。
+- 独立的标签语义标记和补全类别可区分跳转目标与同名变量。
 - 类型参数和宏拥有独立可配置的主题颜色和补全图标，并在编辑器与文档提示中共享。标记身份来自服务器图例，显式补全元数据保留 LSP CompletionItemKind 缺少的角色。
 - 在编辑器中按 F2 或 Ctrl+R、Ctrl+R，由语言服务器重命名符号：预览受影响的文本范围、应用或取消。已打开的可编辑缓冲区保留未保存状态；通过临时 LSP 快照重新验证未打开的项目文件，并进行受保护的批量替换。创建、删除和移动文件操作会被整体拒绝，而非部分执行。文件树支持独立的可选重命名操作（F2 或缓慢的第二次名称单击）。 产品可以注册可停靠的 Rename Preview 工具窗口和 RenameHost；复用同一编辑计划，支持分组、宽窗口并排差异、导航及固定，无需门户弹窗。
 - 并排比较的 `DiffEditor`。

@@ -94,3 +94,11 @@ it("uses separate generic and macro categories from both LSP representations", (
     "type_parameter", "macro", "function", "macro", "class", "lifetime", "function",
   ]);
 });
+
+it("makes explicit label completion independent of a variable or reference", () => {
+  const { options } = toCompletions(EditorState.create({doc: ""}).doc, [
+    {label:"finish",kind:6}, {label:"finish",kind:18,data:{semanticTokenType:"label"}},
+  ],0,0);
+  expect(options.map(completionOptionClass)).toEqual(["sp-completion-kind-variable","sp-completion-kind-label"]);
+  expect(options[1].type).toBe("label");
+});

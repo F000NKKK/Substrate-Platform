@@ -105,3 +105,10 @@ it("keeps generic parameters independent from concrete types and macro tokens", 
     ]);
   }
 });
+
+it("keeps labels distinct from values with the same spelling", () => {
+  expect(lspSemanticRanges(Text.of(["finish finish"]), ["variable", "label"], [0,0,6,0,0, 0,7,6,1,0])).toEqual([
+    {from: 0, to: 6, kind: "variable"},
+    {from: 7, to: 13, kind: "label"},
+  ]);
+});
