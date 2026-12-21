@@ -8,6 +8,9 @@ const METHOD_NOT_FOUND: i64 = -32601;
 /// The standard server-initiated semantic token refresh.
 pub(crate) const SEMANTIC_REFRESH: &str = "workspace/semanticTokens/refresh";
 
+/// The standard server-initiated `CodeLens` refresh.
+pub(crate) const CODE_LENS_REFRESH: &str = "workspace/codeLens/refresh";
+
 /// The server requests the client knows how to answer.
 enum ServerRequest {
     /// `workspace/configuration`: settings, one item per section asked.
@@ -28,7 +31,7 @@ fn parse_request(method: &str) -> ServerRequest {
         | "workspace/diagnostic/refresh"
         | SEMANTIC_REFRESH
         | "workspace/inlayHint/refresh"
-        | "workspace/codeLens/refresh" => ServerRequest::Accepted,
+        | CODE_LENS_REFRESH => ServerRequest::Accepted,
         _ => ServerRequest::Unknown,
     }
 }

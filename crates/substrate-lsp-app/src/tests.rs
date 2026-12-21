@@ -116,7 +116,7 @@ fn the_servers_requests_are_answered() {
 }
 
 #[test]
-fn semantic_refresh_is_acknowledged_and_delivered_to_the_renderer() {
+fn refresh_requests_are_acknowledged_and_delivered_to_the_renderer() {
     let (_client, mut server, heard) = connected();
     server.send(&json!({
         "jsonrpc": "2.0",
@@ -130,6 +130,18 @@ fn semantic_refresh_is_acknowledged_and_delivered_to_the_renderer() {
     let notification = heard.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_eq!(notification.method, "workspace/semanticTokens/refresh");
     assert_eq!(notification.params, Value::Null);
+    server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": "refresh-2",
+        "method": "workspace/codeLens/refresh",
+    }));
+    assert_eq!(
+        server.recv(),
+        json!({ "jsonrpc": "2.0", "id": "refresh-2", "result": null })
+    );
+    let lens_notification = heard.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(lens_notification.method, "workspace/codeLens/refresh");
+    assert_eq!(lens_notification.params, Value::Null);
     server.send(&json!({"jsonrpc":"2.0","id":9,"method":"window/workDoneProgress/create"}));
     assert_eq!(server.recv()["result"], Value::Null);
     assert!(heard.recv_timeout(Duration::from_millis(30)).is_err());
@@ -172,6 +184,7 @@ fn initialize_names_the_workspace_then_says_initialized() {
         request["params"]["capabilities"]["workspace"]["semanticTokens"]["refreshSupport"],
         true
     );
+    assert_code_lens_capabilities(&request["params"]["capabilities"]);
     server.send(&json!({
         "jsonrpc": "2.0",
         "id": request["id"],
@@ -242,4 +255,15 @@ fn a_request_without_an_answer_times_out_and_is_cancelled() {
     let cancel = server.recv();
     assert_eq!(cancel["method"], "$/cancelRequest");
     assert_eq!(cancel["params"]["id"], request["id"]);
+}
+
+fn assert_code_lens_capabilities(capabilities: &Value) {
+    assert_eq!(
+        capabilities["workspace"]["codeLens"]["refreshSupport"],
+        true
+    );
+    assert_eq!(
+        capabilities["textDocument"]["codeLens"]["dynamicRegistration"],
+        false
+    );
 }

@@ -24,6 +24,7 @@ export class LspSession {
   private started?: Promise<unknown>;
   private closing?: Promise<void>;
   private readonly semanticRefresh = new Set<() => void>();
+  private readonly codeLensRefresh = new Set<() => void>();
   private readonly documentVersions = new Map<string, number>();
 
   constructor(
@@ -112,12 +113,24 @@ export class LspSession {
     if (!this.closing) this.semanticRefresh.forEach((receive) => receive());
   }
 
+  /** Subscribe to standard workspace/codeLens/refresh requests. */
+  onCodeLensRefresh(receive: () => void): () => void {
+    this.codeLensRefresh.add(receive);
+    return () => { this.codeLensRefresh.delete(receive); };
+  }
+
+  /** Refresh the lenses of only this server session. */
+  refreshCodeLenses(): void {
+    if (!this.closing) this.codeLensRefresh.forEach(receive => receive());
+  }
+
   /** Stops the server and drops its diagnostics. */
   stop(): Promise<void> {
     if (this.closing) return this.closing;
     const key = sessionKey(this.host, this.root, this.language);
     sessions.delete(key);
     this.semanticRefresh.clear();
+    this.codeLensRefresh.clear();
     this.documentVersions.clear();
     const started = this.started;
     const previous = closingSessions.get(key);
@@ -170,6 +183,10 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
   const watching = host.onNotification(({ root, language, method, params }) => {
     if (method === "workspace/semanticTokens/refresh") {
       sessions.get(sessionKey(host, root, language))?.refreshSemanticTokens();
+      return;
+    }
+    if (method === "workspace/codeLens/refresh") {
+      sessions.get(sessionKey(host, root, language))?.refreshCodeLenses();
       return;
     }
     if (method !== "textDocument/publishDiagnostics") return;

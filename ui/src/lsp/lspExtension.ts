@@ -80,6 +80,7 @@ class DocumentSync {
   private readonly opened: Promise<boolean>;
   private readonly stopDiagnostics: () => void;
   private readonly stopRefresh: () => void;
+  private readonly stopLensRefresh: () => void;
   private readonly stopView: () => void;
   private readonly sessionView: SessionView;
 
@@ -93,6 +94,7 @@ class DocumentSync {
     this.sessionView = registration.entry;
     this.stopView = registration.dispose;
     this.stopRefresh = session.onSemanticRefresh(() => this.invalidateSibling());
+    this.stopLensRefresh = session.onCodeLensRefresh(() => this.invalidateLenses());
     this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
       if (this.stopped || this.timer !== undefined || (version !== undefined && version !== this.version)) return;
       syncDiagnostics(view, items);
@@ -168,7 +170,7 @@ class DocumentSync {
       showDocumentHighlights(this.view, []);
       this.scheduleHighlights(120);
     }
-    if (this.lensSupported) { this.lensCache = undefined; this.scheduleLenses(160); }
+    this.invalidateLenses();
     if (!this.semanticSupported) return;
     this.semanticEpoch++;
     if (this.sessionView.semanticDoc) {
@@ -185,6 +187,12 @@ class DocumentSync {
         if (!this.stopped && this.timer === undefined) return this.refreshSymbols(this.view.state.doc);
       });
     }, 40);
+  }
+
+  private invalidateLenses() {
+    if (this.stopped || !this.lensSupported) return;
+    this.lensCache = undefined;
+    this.scheduleLenses(160);
   }
 
   private scheduleHighlights(delay: number) {
@@ -282,6 +290,7 @@ class DocumentSync {
     clearTimeout(this.refreshTimer);
     this.stopDiagnostics();
     this.stopRefresh();
+    this.stopLensRefresh();
     this.stopView();
     void this.flush().then((opened) => {
       if (opened) return this.session.didClose(this.path).then(() => this.invalidateSiblings()).catch(() => {});

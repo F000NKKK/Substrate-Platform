@@ -757,3 +757,71 @@ it("discards a delayed CodeLens response from an earlier document revision", asy
     expect(view.dom.querySelectorAll(".cm-lsp-code-lens")).toHaveLength(0);
   } finally { view.destroy(); }
 });
+
+it("refreshes CodeLens in the matching workspace and language without repainting other views", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ codeLensProvider: {} });
+  let count = 1;
+  const calls: string[] = [];
+  host.request = async <T,>(root: string, language: string, method: string) => {
+    if (method !== "textDocument/codeLens") return null as T;
+    calls.push(root + ":" + language);
+    return [{
+      range: { start: {line: 0, character: 3}, end: {line: 0, character: 4} },
+      command: { title: "References", command: "substrate.findReferences", arguments: [count] },
+    }] as T;
+  };
+  const make = (root: string, language: string, file: string) => new EditorView({
+    state: EditorState.create({
+      doc: "fn A() {}", extensions: lspExtension(lspSession(host, root, language), root + "/" + file),
+    }),
+    parent: document.body,
+  });
+  const a = make("/w", "lang-a", "a.txt");
+  const b = make("/w", "lang-a", "b.txt");
+  const otherRoot = make("/other", "lang-a", "a.txt");
+  const otherLanguage = make("/w", "lang-b", "b.txt");
+  const views = [a, b, otherRoot, otherLanguage];
+  const label = (view: EditorView) => view.dom.querySelector(".cm-lsp-code-lens-link")?.textContent;
+  try {
+    await vi.waitFor(() => {
+      for (const view of views) expect(label(view)).toBe("References: 1");
+    });
+    calls.length = 0;
+    count = 120;
+    const doc = a.state.doc;
+    notify({root: "/w", language: "lang-a", method: "workspace/codeLens/refresh", params: null});
+    await vi.waitFor(() => {
+      for (const view of [a, b]) expect(label(view)).toBe("References: 99+");
+    });
+    expect(a.state.doc).toBe(doc);
+    expect(label(otherRoot)).toBe("References: 1");
+    expect(label(otherLanguage)).toBe("References: 1");
+    expect(calls).toEqual(["/w:lang-a", "/w:lang-a"]);
+  } finally { views.forEach(view => view.destroy()); }
+});
+
+it("discards a CodeLens reply superseded by a server refresh on the same document", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ codeLensProvider: {} });
+  let calls = 0;
+  let finishOld!: (result: unknown) => void;
+  const lenses = (count: number) => [{
+    range: { start: {line: 0, character: 3}, end: {line: 0, character: 4} },
+    command: { title: "References", command: "substrate.findReferences", arguments: [count] },
+  }];
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/codeLens") return null as T;
+    if (++calls === 1) return new Promise<T>(resolve => { finishOld = result => resolve(result as T); });
+    return lenses(7) as T;
+  };
+  const view = editor(host, "fn A() {}");
+  try {
+    await vi.waitFor(() => expect(finishOld).toBeTypeOf("function"));
+    notify({root: "/w", language: "rust", method: "workspace/codeLens/refresh", params: null});
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-lsp-code-lens-link")?.textContent).toBe("References: 7"));
+    finishOld(lenses(99));
+    await settle();
+    expect(view.dom.querySelector(".cm-lsp-code-lens-link")?.textContent).toBe("References: 7");
+  } finally { view.destroy(); }
+});

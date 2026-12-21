@@ -13,6 +13,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
             "configuration": true,
             "workspaceFolders": true,
             "symbol": {},
+            "codeLens": { "refreshSupport": true },
         },
         "textDocument": {
             "synchronization": { "didSave": true, "dynamicRegistration": false },
@@ -36,6 +37,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
             "definition": { "linkSupport": true },
             "references": {},
             "documentHighlight": {},
+            "codeLens": { "dynamicRegistration": false },
             "documentSymbol": { "hierarchicalDocumentSymbolSupport": true },
             "formatting": {},
             "rename": { "prepareSupport": true },
