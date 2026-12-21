@@ -1020,5 +1020,327 @@
     "repository_name": "tunnel-lattice",
     "workflow_filename": "publish-crates.yml",
     "environment": "crates-io"
+  },
+  {
+    "crate": "yog-abi",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-analysis",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-api",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-body",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-book",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-cli",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-codegen",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-codegen-java",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-codegen-rust",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-codegen-typescript",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-codegen-ys",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-command",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-config",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-core",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-data",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-debugger",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-dimensions",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-event",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-font",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-formats",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-gfx",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-graphics",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-home",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-hot-reload",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-ids",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-interop",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-inventory",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-kit",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-logging",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-mappings",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-media",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-mirror",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-network",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-registry",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-runtime",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script-analyze",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script-build",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script-ids",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script-java",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-script-run",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-storage",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-symbols",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-sync",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-ui",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
+  },
+  {
+    "crate": "yog-worldgen",
+    "repository_owner": "F000NKKK",
+    "repository_name": "Yog-Mod-Loader",
+    "workflow_filename": "publish-crates.yml",
+    "environment": "crates-io"
   }
 ]
