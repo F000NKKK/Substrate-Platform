@@ -24,10 +24,11 @@ export async function renameProjectEntry(root:string,move:FileMove,perform:()=>P
   }
   const view=prepared.view;
   if(!view)throw new Error(t("Rename contains unsupported or stale file changes."));
-  const filename=(path:string)=>path.replace(/\\/g,"/").split("/").at(-1)??path;
+  const base=root.replace(/\\/g,"/").replace(/\/$/,"");
+  const relative=(path:string)=>path.replace(/\\/g,"/").slice(base.length+1);
   return new Promise<boolean>((resolve,reject)=>{
     const opened=openDockRename({
-      view,placeholder:filename(move.from),fixedName:filename(move.to),current:prepared.current,
+      view,placeholder:relative(move.from),fixedName:relative(move.to),current:prepared.current,
       request:async()=>prepared.edits,
       async apply(edits){
         await applyRenamePlan(edits,prepared.current,perform);

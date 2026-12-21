@@ -54,13 +54,13 @@ pub fn create(path: &Path) -> io::Result<()> {
     std::fs::create_dir(path)
 }
 
-/// Moves `from` to `to`.
+/// Atomically moves `from` to `to`, never replacing an existing entry.
 ///
 /// # Errors
-///
-/// The underlying I/O error.
+/// The underlying I/O error, including an occupied destination or a
+/// filesystem that cannot guarantee an exclusive rename.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    std::fs::rename(from, to)
+    super::rename_entry::exclusive(from, to)
 }
 
 /// Removes a file or a directory (recursively) at `path`.
@@ -188,5 +188,56 @@ mod tests {
             io::ErrorKind::InvalidData
         );
         remove(&dir).unwrap();
+    }
+    #[test]
+    fn exclusive_rename_preserves_existing_files_and_directories() {
+        let root = temp_dir("rename-exclusive");
+        let from = root.join("source");
+        let to = root.join("destination");
+        write_file(&from, "source contents").unwrap();
+        write_file(&to, "destination contents").unwrap();
+        assert!(rename(&from, &to).is_err());
+        assert_eq!(read_file(&from).unwrap(), "source contents");
+        assert_eq!(read_file(&to).unwrap(), "destination contents");
+        let renamed = root.join("new");
+        rename(&from, &renamed).unwrap();
+        assert!(!from.exists());
+        assert_eq!(read_file(&renamed).unwrap(), "source contents");
+        let old_dir = root.join("old-dir");
+        let other_dir = root.join("existing-dir");
+        create(&old_dir).unwrap();
+        create(&other_dir).unwrap();
+        write_file(&old_dir.join("child"), "preserve").unwrap();
+        assert!(rename(&old_dir, &other_dir).is_err());
+        assert_eq!(read_file(&old_dir.join("child")).unwrap(), "preserve");
+        let moved_dir = root.join("new-dir");
+        rename(&old_dir, &moved_dir).unwrap();
+        assert!(!old_dir.exists());
+        assert_eq!(read_file(&moved_dir.join("child")).unwrap(), "preserve");
+        remove(&root).unwrap();
+    }
+
+    #[test]
+    fn concurrent_renames_do_not_replace_the_winner() {
+        let root = temp_dir("rename-race");
+        let one = root.join("one");
+        let two = root.join("two");
+        let destination = root.join("destination");
+        write_file(&one, "one").unwrap();
+        write_file(&two, "two").unwrap();
+        let outcomes = std::thread::scope(|scope| {
+            let first = scope.spawn(|| rename(&one, &destination));
+            let second = scope.spawn(|| rename(&two, &destination));
+            (first.join().unwrap(), second.join().unwrap())
+        });
+        assert_ne!(outcomes.0.is_ok(), outcomes.1.is_ok());
+        if outcomes.0.is_ok() {
+            assert_eq!(read_file(&destination).unwrap(), "one");
+            assert_eq!(read_file(&two).unwrap(), "two");
+        } else {
+            assert_eq!(read_file(&destination).unwrap(), "two");
+            assert_eq!(read_file(&one).unwrap(), "one");
+        }
+        remove(&root).unwrap();
     }
 }

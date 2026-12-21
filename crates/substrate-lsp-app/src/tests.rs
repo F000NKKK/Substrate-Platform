@@ -274,6 +274,10 @@ fn assert_code_lens_capabilities(capabilities: &Value) {
         true
     );
     assert_eq!(
+        capabilities["workspace"]["fileOperations"],
+        json!({"dynamicRegistration":false,"willRename":true,"didRename":true})
+    );
+    assert_eq!(
         capabilities["textDocument"]["rename"]["prepareSupport"],
         true
     );

@@ -15,6 +15,7 @@ mod fs_error;
 mod fs_error_message;
 pub mod messages;
 mod read_text;
+mod rename_entry;
 mod text_batch;
 
 pub use copy::copy_new;

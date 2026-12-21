@@ -58,6 +58,7 @@ fn workspace() -> Value {
         "configuration": true,
         "workspaceFolders": true,
         "workspaceEdit": { "documentChanges": true },
+        "fileOperations": { "dynamicRegistration": false, "willRename": true, "didRename": true },
         "symbol": {},
         "codeLens": { "refreshSupport": true },
         "inlayHint": { "refreshSupport": true },

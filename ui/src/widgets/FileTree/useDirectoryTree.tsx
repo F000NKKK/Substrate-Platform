@@ -209,13 +209,24 @@ export function useDirectoryTree(
     await loadFolder(folderId);
   }
 
+  /** Refresh the tree after a move committed elsewhere (e.g. a reviewed
+   * LSP file rename). No second filesystem rename is performed here. */
+  async function entryRenamed(from: string, to: string) {
+    const parent=parentById[from];
+    if(!parent)return;
+    forgetSubtree(from);
+    await loadFolder(parent);
+    const destination=to.replace(/[/\\][^/\\]*$/, "");
+    if(destination!==parent&&loadedRef.current.has(destination))await loadFolder(destination);
+  }
+
   async function renameNode(node: FileTreeNode, newName: string) {
     if (!commands.rename) return;
     const parent = parentById[node.id];
     if (!parent) return;
-    await commands.rename(node.id, joinPath(parent, newName));
-    forgetSubtree(node.id);
-    await loadFolder(parent);
+    const to=joinPath(parent,newName);
+    await commands.rename(node.id,to);
+    await entryRenamed(node.id,to);
   }
 
   async function removeNode(node: FileTreeNode) {
@@ -304,6 +315,7 @@ export function useDirectoryTree(
     createFileIn,
     createDirIn,
     renameNode,
+    entryRenamed,
     removeNode,
     reload: (id: string) => loadFolder(id).then(() => {}),
     expandSubtree,

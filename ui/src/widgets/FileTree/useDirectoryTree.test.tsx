@@ -95,3 +95,19 @@ describe("useDirectoryTree.expandSubtree / revealPath", () => {
     expect(await tree().revealPath("/elsewhere/x.rs")).toBe(false);
   });
 });
+
+describe("useDirectoryTree.entryRenamed",()=>{
+  it("refreshes committed moves without repeating a filesystem rename",async()=>{
+    disk.set("/p",[dir("/p/old"),dir("/p/new")]);
+    disk.set("/p/old",[file("/p/old/a.rs")]);
+    disk.set("/p/new",[]);
+    const tree=await mount();
+    await act(async()=>tree().onExpandedChange(new Set(["/p","/p/old","/p/new"])));
+    expect(names(tree(),"/p/old")).toEqual(["a.rs"]);
+    disk.set("/p/old",[]);
+    disk.set("/p/new",[file("/p/new/b.rs")]);
+    await act(()=>tree().entryRenamed("/p/old/a.rs","/p/new/b.rs"));
+    expect(names(tree(),"/p/old")).toEqual([]);
+    expect(names(tree(),"/p/new")).toEqual(["b.rs"]);
+  });
+});

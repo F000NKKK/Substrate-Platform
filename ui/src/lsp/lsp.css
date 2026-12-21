@@ -470,3 +470,8 @@
   margin-right:var(--sp-space-sm);
   white-space:normal;
 }
+
+.sp-rename-file-move { display: flex; align-items: center; gap: .55em; min-width: 0; font-family: var(--sp-font-mono); }
+.sp-rename-file-move > span:first-child, .sp-rename-file-move > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-rename-file-move > span:nth-child(2) { flex-shrink: 0; color: var(--sp-text-muted); }
+.sp-rename-file-move > strong { font-weight: 500; }

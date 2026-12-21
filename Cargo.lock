@@ -4181,12 +4181,14 @@ name = "substrate-workspace-fs"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "libc",
  "notify",
  "substrate-lock",
  "substrate-message",
  "substrate-workspace-app",
  "substrate-workspace-domain",
  "thiserror 2.0.21",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
