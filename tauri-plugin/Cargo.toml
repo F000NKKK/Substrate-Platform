@@ -16,7 +16,7 @@ links = "tauri-plugin-substrate"
 dap = ["dep:serde_json", "dep:substrate-dap-app", "dep:substrate-dap-domain", "dep:substrate-run-app", "dep:substrate-run-process"]
 fs = []
 git = ["dep:substrate-git-app", "dep:substrate-git-domain", "dep:substrate-git-gitcli"]
-lsp = ["dep:serde_json", "dep:substrate-lsp-app", "dep:substrate-lsp-domain", "dep:substrate-run-app", "dep:substrate-run-process"]
+lsp = ["dep:serde_json", "dep:substrate-lsp-app", "dep:substrate-lsp-domain", "dep:substrate-run-app", "dep:substrate-run-domain", "dep:substrate-run-process"]
 search = ["dep:substrate-search-app", "dep:substrate-search-domain", "dep:substrate-search-ignore"]
 state = ["dep:substrate-state-json", "dep:serde_json"]
 terminal = ["dep:substrate-terminal-app", "dep:substrate-terminal-domain", "dep:substrate-terminal-pty"]
@@ -43,6 +43,7 @@ substrate-lock = { version = "0.1.0", path = "../crates/substrate-lock" }
 substrate-message = { version = "0.1.0", path = "../crates/substrate-message" }
 substrate-process = { version = "0.1.0", path = "../crates/substrate-process" }
 substrate-run-app = { version = "0.1.0", path = "../crates/substrate-run-app", optional = true }
+substrate-run-domain = { version = "0.1.0", path = "../crates/substrate-run-domain", optional = true }
 substrate-run-process = { version = "0.1.0", path = "../crates/substrate-run-process", optional = true }
 substrate-workspace-app = { version = "0.1.0", path = "../crates/substrate-workspace-app" }
 substrate-workspace-domain = { version = "0.1.0", path = "../crates/substrate-workspace-domain" }
