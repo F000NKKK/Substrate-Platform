@@ -1,0 +1,50 @@
+.sp-number-field {
+  display: inline-flex;
+  position: relative;
+  width: 96px;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--sp-control-height);
+  flex-shrink: 0;
+}
+.sp-number-field > .sp-textfield {
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding-right: calc(var(--sp-control-height-sm) + var(--sp-control-padding-x));
+}
+.sp-number-steps {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  inset: 1px 1px 1px auto;
+  width: var(--sp-control-height-sm);
+  border-left: 1px solid var(--sp-border);
+  overflow: hidden;
+  border-radius: 0 var(--sp-radius-xs) var(--sp-radius-xs) 0;
+}
+.sp-number-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-height: 0;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  color: var(--sp-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.sp-number-step + .sp-number-step { border-top: 1px solid var(--sp-border); }
+.sp-number-step > span {
+  width: var(--sp-space-xs);
+  height: var(--sp-space-xs);
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  box-sizing: content-box;
+}
+.sp-number-step.is-up > span { transform: rotate(225deg); }
+.sp-number-step:hover:not(:disabled) { background: var(--sp-surface-3); color: var(--sp-text); }
+.sp-number-step:disabled { color: var(--sp-text-faint); cursor: default; }

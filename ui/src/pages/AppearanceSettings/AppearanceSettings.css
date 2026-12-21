@@ -13,28 +13,13 @@
 .sp-appearance-settings-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--sp-space-sm);
 }
 
-/* A ghost select: `.sp-btn--ghost`'s look (transparent until hover) at the
-   shared control height, so it lines up with the `Button`s next to it. */
-.sp-appearance-settings-select {
-  appearance: none;
-  height: var(--sp-control-height);
-  padding: 0 var(--sp-select-chevron-space) 0 var(--sp-control-padding-x);
-  border: none;
-  border-radius: var(--sp-control-radius);
-  background: transparent var(--sp-select-chevron) no-repeat right var(--sp-control-padding-x) center;
-  color: var(--sp-text-muted);
-  font-family: var(--sp-font-ui);
-  font-size: var(--sp-font-size);
-  line-height: var(--sp-control-height);
-  cursor: pointer;
-}
-
-.sp-appearance-settings-select:hover {
-  background-color: var(--sp-surface-2);
-  color: var(--sp-text);
+.sp-appearance-settings-select.sp-form-select {
+  width: 290px;
+  max-width: 100%;
 }
 
 .sp-appearance-settings-error {

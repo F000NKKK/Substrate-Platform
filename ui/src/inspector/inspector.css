@@ -46,7 +46,7 @@
 }
 
 .sp-inspector-input,
-.sp-inspector-select {
+.sp-inspector-select.sp-form-select {
   font: inherit;
   font-family: var(--sp-font-mono);
   color: var(--sp-text);
@@ -58,8 +58,13 @@
   max-width: 24ch;
 }
 
+.sp-inspector-select.sp-form-select {
+  padding-right: var(--sp-select-chevron-space);
+  background: var(--sp-surface-2) var(--sp-select-chevron) no-repeat right var(--sp-space-xs) center;
+}
+
 .sp-inspector-input:focus,
-.sp-inspector-select:focus {
+.sp-inspector-select.sp-form-select:focus {
   outline: none;
   border-color: var(--sp-accent);
 }

@@ -100,17 +100,13 @@ describe("DataInspector", () => {
     const host = mount({ shape: transformShape, value: transformValue, onEdit, readOnly: false });
     act(() => rowNamed(host, "visible").querySelector("input")!.click());
     expect(onEdit).toHaveBeenLastCalledWith(["visible"], false);
-    const mode = rowNamed(host, "mode").querySelector("select")!;
-    act(() => {
-      mode.value = "slow";
-      mode.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const mode = rowNamed(host, "mode").querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    act(() => mode.click());
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.querySelector("span")?.textContent === "slow")!.click());
     expect(onEdit).toHaveBeenLastCalledWith(["mode"], "slow");
-    const light = rowNamed(host, "light").querySelector("select")!;
-    act(() => {
-      light.value = "off";
-      light.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    const light = rowNamed(host, "light").querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    act(() => light.click());
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.querySelector("span")?.textContent === "off")!.click());
     expect(onEdit).toHaveBeenLastCalledWith(["light"], { kind: "off" });
   });
 

@@ -1,0 +1,61 @@
+/* Native popup rendering is deliberately avoided; the trigger and popup use shared tokens. */
+.sp-form-select {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--sp-control-height);
+  padding: 0 var(--sp-select-chevron-space) 0 var(--sp-control-padding-x);
+  border: var(--sp-control-border);
+  border-radius: var(--sp-control-radius);
+  background: var(--sp-surface-2) var(--sp-select-chevron) no-repeat right var(--sp-control-padding-x) center;
+  color: var(--sp-text);
+  font: inherit;
+  font-family: var(--sp-font-ui);
+  font-size: var(--sp-font-size);
+  align-self: flex-start;
+  cursor: pointer;
+  text-align: left;
+}
+.sp-form-select > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-form-select:hover:not(:disabled), .sp-form-select[aria-expanded="true"] { background-color: var(--sp-surface-3); }
+.sp-form-select:focus-visible { outline: none; border-color: var(--sp-accent); box-shadow: var(--sp-focus-ring); }
+.sp-form-select:disabled { color: var(--sp-text-faint); cursor: default; }
+.sp-toolbar .sp-form-select, .sp-form-list-row .sp-form-select { align-self: center; }
+.sp-select-popup {
+  position: fixed;
+  z-index: 1100;
+  width: max-content;
+  max-width: calc(100vw - var(--sp-space-md));
+  overflow: auto;
+  padding: var(--sp-space-2xs);
+  border: var(--sp-control-border);
+  border-radius: var(--sp-control-radius);
+  background: var(--sp-surface-2);
+  color: var(--sp-text);
+  font: var(--sp-font-size) var(--sp-font-ui);
+  box-shadow: var(--sp-shadow-md);
+  overscroll-behavior: contain;
+}
+.sp-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-space-md);
+  min-height: var(--sp-control-height);
+  padding: var(--sp-space-2xs) var(--sp-control-padding-x);
+  border-radius: var(--sp-radius-xs);
+  cursor: pointer;
+}
+.sp-select-option > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-select-option.is-active:not([aria-disabled="true"]) { background: var(--sp-selection); }
+.sp-select-option[aria-disabled="true"] { color: var(--sp-text-faint); cursor: default; }
+.sp-select-check { color: var(--sp-accent-strong); flex: none; }
+.sp-select-group { padding: var(--sp-space-xs) var(--sp-control-padding-x); color: var(--sp-text-muted); font-size: var(--sp-font-size-xs); }

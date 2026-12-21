@@ -1,3 +1,4 @@
+import { SelectField } from "../widgets/Form";
 import { useState } from "react";
 import { useT } from "../infra/i18n";
 import type { DataPath } from "./dataPath";
@@ -64,20 +65,9 @@ export function ValueEditor({ row, editor, onEdit }: EditorProps) {
   }
   if (editor.kind === "variant") {
     return (
-      <select
-        className="sp-inspector-select"
-        value={String(row.value)}
-        aria-label={t("Variant of {name}", { name: row.name })}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-        onChange={(event) => onEdit(row.path, variantValue(editor.tag, event.target.value))}
-      >
-        {editor.options.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
+      <SelectField className="sp-inspector-select" value={String(row.value)} aria-label={t("Variant of {name}", { name: row.name })}
+        options={editor.options.map((name) => ({ value: name, label: name }))}
+        onKeyDown={(event) => event.stopPropagation()} onChange={(value) => onEdit(row.path, variantValue(editor.tag, value))} />
     );
   }
   return <TextEditor key={String(row.value)} row={row} editor={editor} onEdit={onEdit} />;

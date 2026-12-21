@@ -27,3 +27,23 @@ export function hslToRgb(h: number, s: number, l: number): [number, number, numb
   else [r, g, b] = [c, 0, x];
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
 }
+
+/** Parse an opaque RGB hex string to HSL without quantising the channels. */
+export function hexToHsl(hex: string): HslColor | null {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((c) => c / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  const l = (max + min) / 2;
+  let h = 0;
+  if (delta) {
+    h = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return { h, s: delta ? delta / (1 - Math.abs(2 * l - 1)) * 100 : 0, l: l * 100 };
+}
+
+/** The nearest opaque RGB hex value represented by this color. */
+export function hslToHex(color: HslColor): string {
+  return `#${hslToRgb((color.h % 360 + 360) % 360, color.s / 100, color.l / 100).map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}

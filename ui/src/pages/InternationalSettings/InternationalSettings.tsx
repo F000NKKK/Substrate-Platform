@@ -1,3 +1,4 @@
+import { SelectField } from "../../widgets/Form";
 import { Label } from "../../widgets/Label";
 import { SETTINGS_HISTORY, undoable } from "../../infra/history";
 import { availableLocales, localeFollowsSystem, resolvedLocale, setLocale, useT } from "../../infra/i18n";
@@ -25,18 +26,9 @@ export function InternationalSettings() {
   return (
     <div className="sp-international-settings">
       <Label>{t("Language")}</Label>
-      <select
-        className="sp-international-settings-select"
-        value={localeFollowsSystem() ? SYSTEM : shown}
-        onChange={(e) => undoable(SETTINGS_HISTORY, localeFollowsSystem() ? null : resolvedLocale(), e.target.value === SYSTEM ? null : e.target.value, setLocale)}
-      >
-        <option value={SYSTEM}>{t("Same as system ({language})", { language: systemName })}</option>
-        {locales.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </select>
+      <SelectField className="sp-international-settings-select" aria-label={t("Language")} value={localeFollowsSystem() ? SYSTEM : shown}
+        options={[{ value: SYSTEM, label: t("Same as system ({language})", { language: systemName }) }, ...locales.map((l) => ({ value: l.id, label: l.name }))]}
+        onChange={(value) => undoable(SETTINGS_HISTORY, localeFollowsSystem() ? null : resolvedLocale(), value === SYSTEM ? null : value, setLocale)} />
       <span className="sp-international-settings-hint">{t("Languages without a translation fall back to English.")}</span>
     </div>
   );

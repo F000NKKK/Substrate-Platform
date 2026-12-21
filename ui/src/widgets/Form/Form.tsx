@@ -260,33 +260,5 @@ export function CheckField({ checked, onChange, label, disabled }: { checked: bo
   );
 }
 
-export interface SelectOption {
-  value: string;
-  label: string;
-  /** Options with the same group are listed under it (an `<optgroup>`), in the order groups first appear. */
-  group?: string;
-  /** Shown but not pickable (nothing to look in yet). */
-  disabled?: boolean;
-}
-
-export function SelectField({ id, value, options, onChange, disabled, "aria-label": ariaLabel }: { id?: string; value: string; options: readonly SelectOption[]; onChange: (value: string) => void; disabled?: boolean; "aria-label"?: string }) {
-  const option = (o: SelectOption) => (
-    <option key={o.value} value={o.value} disabled={o.disabled}>
-      {o.label}
-    </option>
-  );
-  const groups = [...new Set(options.map((o) => o.group))];
-  return (
-    <select id={id} className="sp-form-select" value={value} disabled={disabled} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)}>
-      {groups.map((g) =>
-        g === undefined ? (
-          options.filter((o) => o.group === undefined).map(option)
-        ) : (
-          <optgroup key={g} label={g}>
-            {options.filter((o) => o.group === g).map(option)}
-          </optgroup>
-        )
-      )}
-    </select>
-  );
-}
+export { SelectField } from "./SelectField";
+export type { SelectOption, SelectFieldProps } from "./SelectField";

@@ -23,3 +23,58 @@ body,
   height: 100%;
   overflow: hidden;
 }
+
+/* Floating windows are siblings of the shell, so they must inherit the same type and surface. */
+body {
+  font-family: var(--sp-font-ui);
+  font-size: var(--sp-font-size);
+  color: var(--sp-text);
+  background: var(--sp-surface-0);
+}
+
+/* Keep native check/radio semantics and keyboard behavior, but render them in the platform's theme. */
+input[type="checkbox"], input[type="radio"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: var(--sp-icon-size-sm);
+  height: var(--sp-icon-size-sm);
+  margin: 0;
+  background: var(--sp-surface-2);
+  color: var(--sp-accent-contrast);
+  border: var(--sp-control-border);
+  border-radius: var(--sp-radius-xs);
+  cursor: pointer;
+  vertical-align: middle;
+}
+input[type="radio"] { border-radius: 50%; }
+input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate, input[type="radio"]:checked {
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+}
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: calc(var(--sp-space-xs) + 1px);
+  height: var(--sp-space-sm);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+input[type="checkbox"]:indeterminate::before {
+  content: "";
+  width: var(--sp-space-sm);
+  height: var(--sp-space-2xs);
+  background: currentColor;
+  border: 0;
+  transform: none;
+}
+input[type="radio"]:checked::before {
+  content: "";
+  width: var(--sp-space-xs);
+  height: var(--sp-space-xs);
+  border-radius: 50%;
+  background: currentColor;
+}
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: none; box-shadow: var(--sp-focus-ring); }
+input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; cursor: default; }

@@ -1,3 +1,4 @@
+import { SelectField } from "../../Form";
 import { PROPERTY_KIND, type PropertyDescriptor } from "../state/propertyTypes";
 import { displayText, draftOf, isEditable, kindOf, propertyKey } from "../state/propertyValues";
 import { TextBox } from "./TextBox";
@@ -21,25 +22,10 @@ export function ValueCell({ grid, p }: { grid: PropertyGridModel; p: PropertyDes
     // A value outside the declared options still shows as itself.
     const choices = p.options?.includes(value) ? p.options : [value, ...(p.options ?? [])];
     return (
-      <select
-        className="sp-propgrid-select"
-        value={value}
-        disabled={busy}
-        onChange={(e) => void commitChoice(p, e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            focusRows();
-          }
-        }}
-        onFocus={onFocus}
-      >
-        {choices.map((c) => (
-          <option key={c} value={c}>
-            {p.optionLabel?.(c) ?? c}
-          </option>
-        ))}
-      </select>
+      <SelectField className="sp-propgrid-select" value={value} disabled={busy}
+        options={choices.map((c) => ({ value: c, label: p.optionLabel?.(c) ?? c }))} aria-label={p.name}
+        onChange={(next) => void commitChoice(p, next)} onFocus={onFocus}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); focusRows(); } }} />
     );
   }
   if (editing?.id === p.id) return <TextBox grid={grid} p={p} editing={editing} />;

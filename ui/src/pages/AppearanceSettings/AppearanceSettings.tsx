@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
+import { SelectField } from "../../widgets/Form";
 import { Label } from "../../widgets/Label";
 import { AccentColorField } from "../../widgets/AccentColorField";
 import { EditorColorField, editorColorLabels } from "../../widgets/EditorColorField/EditorColorField";
@@ -82,13 +83,8 @@ export function AppearanceSettings() {
 
       <Label>{t("Editor Color Profile")}</Label>
       <div className="sp-appearance-settings-row">
-        <select className="sp-appearance-settings-select" value={editorTheme} onChange={(e) => setEditorTheme(e.target.value)}>
-          {editorProfiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.builtIn ? t(p.name) : p.name}
-            </option>
-          ))}
-        </select>
+        <SelectField className="sp-appearance-settings-select" aria-label={t("Editor Color Profile")} value={editorTheme}
+          options={editorProfiles.map((p) => ({ value: p.id, label: p.builtIn ? t(p.name) : p.name }))} onChange={setEditorTheme} />
         <Button variant="ghost" onClick={handleNewProfile}>
           {t("New Profile…")}
         </Button>
