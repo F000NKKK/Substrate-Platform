@@ -14,7 +14,9 @@ Every command Substrate's UI calls.
 - `allow-dir-remove`
 - `allow-dir-copy`
 - `allow-file-read`
+- `allow-file-read-workspace`
 - `allow-file-write`
+- `allow-file-replace-batch`
 - `allow-allow-path`
 - `allow-fs-watch`
 - `allow-git-status`
@@ -438,6 +440,58 @@ Enables the file_read command without any pre-configured scope.
 <td>
 
 Denies the file_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:allow-file-read-workspace`
+
+</td>
+<td>
+
+Enables the file_read_workspace command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:deny-file-read-workspace`
+
+</td>
+<td>
+
+Denies the file_read_workspace command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:allow-file-replace-batch`
+
+</td>
+<td>
+
+Enables the file_replace_batch command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:deny-file-replace-batch`
+
+</td>
+<td>
+
+Denies the file_replace_batch command without any pre-configured scope.
 
 </td>
 </tr>

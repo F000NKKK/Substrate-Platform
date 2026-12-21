@@ -11,6 +11,9 @@ import { invokeCommand } from "./invokeCommand";
 export const hostFiles = {
   read: (path: string) => invokeCommand<string>(substrate.fs.fileRead, { path }),
   write: (path: string, contents: string) => invokeCommand<void>(substrate.fs.fileWrite, { path, contents }),
+  readWorkspace: (root:string,path:string) => invokeCommand<string>(substrate.fs.fileReadWorkspace,{root,path}),
+  replaceTextBatch: (root:string, files: readonly { path: string; expected: string; replacement: string }[]) =>
+    invokeCommand<void>(substrate.fs.fileReplaceBatch, { root, files }),
   list: (path: string) => invokeCommand<DirEntry[]>(substrate.fs.dirList, { path }),
   createFile: (path: string) => invokeCommand<void>(substrate.fs.dirCreateFile, { path }),
   createDir: (path: string) => invokeCommand<void>(substrate.fs.dirCreateDir, { path }),

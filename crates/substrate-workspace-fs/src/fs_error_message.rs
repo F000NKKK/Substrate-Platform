@@ -2,7 +2,7 @@
 
 use substrate_message::Message;
 
-use crate::{FsError, messages};
+use crate::{FsError, TextBatchError, messages};
 
 impl From<FsError> for Message {
     fn from(error: FsError) -> Self {
@@ -19,6 +19,26 @@ impl From<FsError> for Message {
                 .arg("path", path.display())
                 .arg("error", source),
         }
+    }
+}
+
+impl From<TextBatchError> for Message {
+    fn from(error: TextBatchError) -> Self {
+        if error.recovery.is_empty() {
+            return Message::new(messages::FAILED)
+                .arg("path", error.path.display())
+                .arg("error", error.source);
+        }
+        let paths = error
+            .recovery
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        Message::new(messages::BATCH_RECOVERY)
+            .arg("path", error.path.display())
+            .arg("error", error.source)
+            .arg("recovery", paths)
     }
 }
 

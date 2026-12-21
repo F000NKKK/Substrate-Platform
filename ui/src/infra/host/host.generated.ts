@@ -16,6 +16,7 @@ export const messages = {
     alreadyExists: "{path} already exists.",
     intoItself: "A folder can't be copied into itself.",
     failed: "{path}: {error}",
+    batchRecovery: "{path}: {error}. Recovery copies: {recovery}",
   },
   git: {
     missing: "Git isn't installed, or isn't on PATH.",
@@ -88,7 +89,9 @@ export const substrate = {
     dirRemove: { plugin: "substrate", command: "dir_remove" },
     dirCopy: { plugin: "substrate", command: "dir_copy" },
     fileRead: { plugin: "substrate", command: "file_read" },
+    fileReadWorkspace: { plugin: "substrate", command: "file_read_workspace" },
     fileWrite: { plugin: "substrate", command: "file_write" },
+    fileReplaceBatch: { plugin: "substrate", command: "file_replace_batch" },
     allowPath: { plugin: "substrate", command: "allow_path" },
     fsWatch: { plugin: "substrate", command: "fs_watch" },
   },

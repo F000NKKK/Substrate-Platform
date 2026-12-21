@@ -8,6 +8,7 @@ registerTranslations(ZH, {
   [fs.alreadyExists]: "{path} 已存在。",
   [fs.intoItself]: "不能将文件夹复制到自身中。",
   [fs.failed]: "{path}：{error}",
+  [fs.batchRecovery]: "{path}：{error}。恢复副本：{recovery}",
   "Delete selected items": "删除选中项",
   "Delete these items and their sidecar files from disk? {names}": "要从磁盘删除这些项目及其附属文件吗？{names}",
   "Enter a valid portable file name.": "请输入跨平台有效的文件名。",

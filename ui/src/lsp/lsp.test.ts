@@ -987,3 +987,62 @@ it("Ctrl+R, Ctrl+R opens the same rename prompt as F2", async () => {
     expect(view.dom.querySelector<HTMLInputElement>(".sp-rename-prompt input")?.value).toBe("count");
   }finally{view.destroy();}
 });
+
+it("recomputes rename against exact temporary closed-file snapshots and keeps the open buffer unsaved",async()=>{
+  const {host,calls}=fakeHost();vi.mocked(host.start).mockResolvedValue({renameProvider:true});
+  const disk=new Map([["/w/closed.rs","count\r\n"],["/w/src/main.rs","original on disk"]]);
+  const mixed:LspHost={...host,workspaceText:root=>{
+    expect(root).toBe("/w");
+    return {read:async path=>disk.get(path)!,replace:async files=>{
+      for(const file of files)expect(disk.get(file.path)).toBe(file.expected);
+      for(const file of files)disk.set(file.path,file.replacement);
+    }};
+  }};
+  let requests=0;
+  mixed.request=async<T,>(_root:string,_language:string,method:string)=>{
+    if(method!=="textDocument/rename")return null as T;
+    requests++;
+    const change={range:{start:{line:0,character:0},end:{line:0,character:5}},newText:"amount"};
+    return {documentChanges:[
+      {textDocument:{uri:"file:///w/src/main.rs",version:1},edits:[change]},
+      {textDocument:{uri:"file:///w/closed.rs",version:requests===1?null:1},edits:[change]},
+    ]} as T;
+  };
+  const editorView=editor(mixed,"count");
+  try{
+    await settle();
+    editorView.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:"F2",bubbles:true}));
+    await vi.waitFor(()=>expect(editorView.dom.querySelector(".sp-rename-prompt input")).not.toBeNull());
+    const form=editorView.dom.querySelector<HTMLFormElement>(".sp-rename-prompt")!;
+    const input=form.querySelector("input")!;
+    input.value="amount";input.dispatchEvent(new Event("input",{bubbles:true}));
+    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(form.querySelector("button[type=submit]")?.textContent).toBe("Apply"));
+    expect(requests).toBe(2);
+    expect(calls.some(c=>c.startsWith("didOpen /w rust /w/closed.rs 1"))).toBe(true);
+    expect(calls.some(c=>c.startsWith("didClose /w rust /w/closed.rs"))).toBe(true);
+    expect(disk.get("/w/closed.rs")).toBe("count\r\n");
+    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(editorView.state.doc.toString()).toBe("amount"));
+    expect(disk.get("/w/closed.rs")).toBe("amount\r\n");
+    expect(disk.get("/w/src/main.rs")).toBe("original on disk");
+  }finally{editorView.destroy();}
+});
+
+it("queues an ordinary editor open until a temporary rename snapshot has closed",async()=>{
+  const {host,calls}=fakeHost();
+  const session=lspSession(host,"/overlay","rust");
+  let finish!:()=>void;
+  const overlay=session.withTemporaryDocuments([{path:"/overlay/file.rs",text:"snapshot"}],
+    ()=>new Promise<void>(resolve=>{finish=resolve;}),()=>true);
+  await vi.waitFor(()=>expect(finish).toBeTypeOf("function"));
+  const actual=session.didOpen("/overlay/file.rs",2,"user text");
+  await settle();
+  expect(calls.filter(c=>c.startsWith("didOpen"))).toHaveLength(1);
+  finish();
+  await overlay;await actual;
+  const close=calls.findIndex(c=>c.startsWith("didClose"));
+  const open=calls.findIndex(c=>c.startsWith("didOpen /overlay rust /overlay/file.rs 2"));
+  expect(close).toBeGreaterThan(-1);
+  expect(open).toBeGreaterThan(close);
+});

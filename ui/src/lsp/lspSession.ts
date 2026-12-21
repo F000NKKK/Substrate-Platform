@@ -28,6 +28,7 @@ export class LspSession {
   private readonly inlayHintRefresh = new Set<() => void>();
   clientCommands: Readonly<Record<string, ClientAction>> = {};
   private readonly documentVersions = new Map<string, number>();
+  private temporaryDocuments?: Promise<void>;
 
   constructor(
     readonly host: LspHost,
@@ -64,23 +65,55 @@ export class LspSession {
 
   async didOpen(path: string, version: number, text: string): Promise<void> {
     await this.start();
+    while(this.temporaryDocuments) await this.temporaryDocuments;
     if (this.closing) return;
     this.documentVersions.set(canonicalPath(path), version);
     await this.host.didOpen(this.root, this.language, path, version, text);
   }
 
-  didChange(path: string, version: number, text: string): Promise<void> {
+  async didChange(path: string, version: number, text: string): Promise<void> {
+    while(this.temporaryDocuments) await this.temporaryDocuments;
+    if (this.closing) return;
     this.documentVersions.set(canonicalPath(path), version);
     return this.host.didChange(this.root, this.language, path, version, text);
   }
 
-  didSave(path: string): Promise<void> {
+  async didSave(path: string): Promise<void> {
+    while(this.temporaryDocuments) await this.temporaryDocuments;
+    if(this.closing)return;
     return this.host.didSave(this.root, this.language, path);
   }
 
   async didClose(path: string): Promise<void> {
+    while(this.temporaryDocuments) await this.temporaryDocuments;
     this.documentVersions.delete(canonicalPath(path));
     await this.host.didClose(this.root, this.language, path);
+  }
+
+  /** For closed-file refactors, give the server the exact disk snapshots
+   * used in the preview. Ordinary editor open/change/close operations wait
+   * until the temporary overlays have been closed. */
+  async withTemporaryDocuments<T>(files:readonly {path:string;text:string}[], operation:()=>Promise<T>, current:()=>boolean):Promise<T>{
+    await this.start();
+    while(this.temporaryDocuments) await this.temporaryDocuments;
+    if(this.closing||!current())throw new Error("Source changed; repeat the rename.");
+    let release!:()=>void;
+    this.temporaryDocuments=new Promise<void>(resolve=>{release=resolve;});
+    const opened:string[]=[];
+    try{
+      for(const file of files){
+        if(!current())throw new Error("Source changed; repeat the rename.");
+        await this.host.didOpen(this.root,this.language,file.path,1,file.text);
+        opened.push(file.path);
+      }
+      return await operation();
+    }finally{
+      try{
+        const results=await Promise.allSettled(opened.reverse().map(path=>this.host.didClose(this.root,this.language,path)));
+        const failed=results.find(result=>result.status==="rejected");
+        if(failed?.status==="rejected")throw failed.reason;
+      }finally{this.temporaryDocuments=undefined;release();}
+    }
   }
 
   /** Last revision sent to this server for an open document. */

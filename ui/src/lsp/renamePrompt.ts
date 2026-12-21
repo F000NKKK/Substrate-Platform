@@ -2,7 +2,9 @@ import { StateEffect, StateField } from "@codemirror/state";
 import { showTooltip, type EditorView, type Tooltip } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
 import { errorText } from "../infra/i18n";
-import { unchanged, type RenameDocumentEdit } from "./rename";
+import { messageDialog } from "../widgets/Dialog";
+import type { RenameDocumentEdit } from "./rename";
+import { applyRenamePlan } from "./renameApply";
 import { renamePreview } from "./renamePreview";
 
 const setPrompt = StateEffect.define<Tooltip | null>();
@@ -60,7 +62,7 @@ export function openInlineRename(view: EditorView, offset: number, placeholder: 
       input.addEventListener("input",reset);
       cancel.addEventListener("click",close);
       dom.addEventListener("keydown",event => {
-        if (event.key === "Escape") { event.preventDefault(); close(); }
+        if (event.key === "Escape") { event.preventDefault(); if(!cancel.disabled)close(); }
         event.stopPropagation();
       });
       dom.addEventListener("submit",event => {
@@ -68,14 +70,16 @@ export function openInlineRename(view: EditorView, offset: number, placeholder: 
         if (pending || submit.disabled) return;
         if (!active()) { close(); return; }
         if (plan) {
-          if (plan.some(edit => !unchanged(edit))) {
-            reset(); status.textContent = t("Source changed; repeat the rename."); return;
-          }
-          // Validate every edit before the first transaction. Use one
-          // normal undoable transaction per editor, never mutate files on disk.
           const edits = plan;
-          close();
-          for (const edit of edits) edit.view.dispatch({changes:edit.changes,userEvent:"input.rename"});
+          pending = true;
+          submit.disabled = true;
+          input.disabled = true;
+          cancel.disabled = true;
+          status.textContent = t("Applying rename…");
+          void applyRenamePlan(edits,current).then(close,error=>{
+            if(!disposed){pending=false;cancel.disabled=false;input.disabled=false;reset();status.textContent=errorText(error);}
+            else void messageDialog({title:t("Rename Symbol"),message:errorText(error)});
+          });
           return;
         }
         const requestedName = input.value;

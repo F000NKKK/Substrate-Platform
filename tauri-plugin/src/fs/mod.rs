@@ -11,3 +11,5 @@ mod entry_kind_dto;
 mod watcher;
 
 pub(crate) use watcher::Watcher;
+
+mod guarded_text;

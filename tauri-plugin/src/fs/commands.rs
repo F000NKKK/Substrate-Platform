@@ -13,6 +13,7 @@ use substrate_workspace_fs::{DEFAULT_QUIET, DirectoryWatcher, FsError, copy_new,
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use super::entry::Entry;
+use super::guarded_text;
 use super::watcher::Watcher;
 
 /// `path`, once it's known to be in the workspace.
@@ -88,6 +89,32 @@ pub(crate) fn file_write(
 ) -> Result<(), Message> {
     let path = inside(&workspace, &path)?;
     Ok(dir::write_file(&path, &contents).map_err(|e| FsError::io(&path, e))?)
+}
+
+#[tauri::command]
+pub(crate) async fn file_read_workspace(
+    workspace: State<'_, Workspace>,
+    root: String,
+    path: String,
+) -> Result<String, Message> {
+    let boundary = workspace.boundary();
+    crate::blocking::blocking(move || {
+        guarded_text::read_workspace_text(&boundary, Path::new(&root), Path::new(&path))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn file_replace_batch(
+    workspace: State<'_, Workspace>,
+    root: String,
+    files: Vec<guarded_text::BatchTextFile>,
+) -> Result<(), Message> {
+    let boundary = workspace.boundary();
+    crate::blocking::blocking(move || {
+        guarded_text::checked_text_batch(&boundary, Path::new(&root), files)
+    })
+    .await
 }
 
 /// A folder or file the user picked (a native dialog) joins the workspace.

@@ -61,7 +61,11 @@ pub(crate) fn commands<R: tauri::Runtime>()
         #[cfg(feature = "fs")]
         fs::commands::file_read,
         #[cfg(feature = "fs")]
+        fs::commands::file_read_workspace,
+        #[cfg(feature = "fs")]
         fs::commands::file_write,
+        #[cfg(feature = "fs")]
+        fs::commands::file_replace_batch,
         #[cfg(feature = "fs")]
         fs::commands::allow_path,
         #[cfg(feature = "fs")]

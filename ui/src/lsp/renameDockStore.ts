@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../infra/i18n";
 import { t } from "../infra/i18n/i18n";
-import { unchanged, type RenameDocumentEdit } from "./rename";
+import type { RenameDocumentEdit } from "./rename";
+import { applyRenamePlan } from "./renameApply";
 
 export const RENAME_PREVIEW_PANEL = "renamePreview";
 
@@ -39,18 +40,20 @@ export function registerRenameDock():()=>void {
 
 export function openDockRename(request:DockRenameRequest):boolean {
   if(!hosts)return false;
+  if(state.pending&&state.edits)return true;
   sequence++;
   set({...empty,id:sequence,request,name:request.placeholder});
   return true;
 }
 
 export function setDockRenameName(name:string) {
-  if(!state.request)return;
+  if(!state.request||(state.pending&&state.edits))return;
   sequence++;
   set({...state,name,edits:null,pending:false,message:""});
 }
 
 export function cancelDockRename() {
+  if(state.pending&&state.edits)return;
   sequence++;
   set({...empty,id:state.id});
 }
@@ -72,15 +75,17 @@ export async function previewDockRename():Promise<void> {
   }
 }
 
-export function applyDockRename():boolean {
+export async function applyDockRename():Promise<boolean> {
   const {request,edits}=state;
   if(!request||!edits||state.pending)return false;
-  if(!request.current()||edits.some(edit=>!unchanged(edit))){
-    set({...state,edits:null,message:t("Source changed; repeat the rename.")});
+  set({...state,pending:true,message:t("Applying rename…")});
+  try{
+    await applyRenamePlan(edits,request.current);
+    sequence++;
+    set({...empty,id:state.id,message:t("Rename applied · Edits: {count} · Files: {files}",{count:edits.reduce((sum,edit)=>sum+edit.changes.length,0),files:edits.length})});
+    return true;
+  }catch(error){
+    set({...state,pending:false,edits:null,message:errorText(error)});
     return false;
   }
-  for(const edit of edits)edit.view.dispatch({changes:edit.changes,userEvent:"input.rename"});
-  sequence++;
-  set({...empty,id:state.id,message:t("Rename applied.")});
-  return true;
 }

@@ -215,8 +215,9 @@ pub fn replace_text_batch(replacements: Vec<TextReplacement>) -> Result<(), Text
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::sync::atomic::AtomicUsize;
+
+    use super::*;
 
     struct Directory(PathBuf);
     impl Directory {

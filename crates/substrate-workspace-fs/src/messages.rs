@@ -6,5 +6,6 @@ substrate_message::messages! {
         ALREADY_EXISTS = "{path} already exists.",
         INTO_ITSELF = "A folder can't be copied into itself.",
         FAILED = "{path}: {error}",
+        BATCH_RECOVERY = "{path}: {error}. Recovery copies: {recovery}",
     }
 }

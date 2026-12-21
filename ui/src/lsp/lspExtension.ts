@@ -26,7 +26,8 @@ import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
 import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
 import { inlayHints, InlayHintController } from "./inlayHints";
-import { renamePlaceholder, renameWorkspaceEdit, type RenameBuffer } from "./rename";
+import { diskRenameBuffer, renamePlaceholder, renameTargets, renameWorkspaceEdit, type RenameBuffer } from "./rename";
+import { getEditorView } from "../widgets/Editor/registry/editorRegistry";
 import { t } from "../infra/i18n/i18n";
 import "./lsp.css";
 
@@ -451,8 +452,8 @@ export function lspExtension(
       return async ({ view, offset }: import("./languageIntelligence").LanguageRequest) => {
         const entries = [...sessionViews.get(session) ?? []];
         const snapshots = entries.map(([editor, entry]) => ({ editor, entry, doc: editor.state.doc }));
-        const current = () => snapshots.every(({ editor, entry, doc }) => editor.state.doc === doc && editor.dom.isConnected && sessionViews.get(session)?.get(editor) === entry)
-          && sessionViews.get(session)?.size === snapshots.length;
+        const originalCurrent = () => snapshots.every(({ editor, entry, doc }) => editor.state.doc === doc && editor.dom.isConnected && sessionViews.get(session)?.get(editor) === entry);
+        const current = () => originalCurrent() && sessionViews.get(session)?.size === snapshots.length;
         if (!current() || !snapshots.some(item => item.editor === view) || !(await Promise.all(snapshots.map(({ entry }) => entry.flush()))).every(Boolean) || !current()) return null;
         const word = view.state.wordAt(offset), fallback = word ? view.state.doc.sliceString(word.from, word.to) : undefined;
         const params = at(view, path, offset);
@@ -460,7 +461,7 @@ export function lspExtension(
           ? renamePlaceholder(view.state.doc, await session.request("textDocument/prepareRename", params), fallback)
           : fallback;
         if (!placeholder || !current()) return null;
-        return { placeholder, current, async rename(newName: string) {
+        return { placeholder, current:originalCurrent, async rename(newName: string) {
           if (!current() || !(await Promise.all(snapshots.map(({ entry }) => entry.flush()))).every(Boolean) || !current()) {
             throw new Error(t("Source changed; repeat the rename."));
           }
@@ -472,7 +473,39 @@ export function lspExtension(
           }
           const response = await session.request("textDocument/rename", { ...params, newName });
           if (!current()) throw new Error(t("Source changed; repeat the rename."));
-          return renameWorkspaceEdit(response, buffers);
+          const targets=renameTargets(response);
+          const missing=targets?.filter(target=>!buffers.has(target.uri))??[];
+          if(!missing.length)return renameWorkspaceEdit(response,buffers);
+          const workspace=session.host.workspaceText?.(session.root);
+          const unsupported=()=>new Error(t("Rename contains unsupported or stale file changes."));
+          if(!workspace)throw unsupported();
+          const root=session.root.replace(/\\/g,"/").replace(/\/$/,"");
+          const temporary: {path:string;text:string}[]=[];
+          for(const target of missing){
+            const file=pathFromUri(target.uri), normalized=file?.replace(/\\/g,"/");
+            if(!file||!normalized?.startsWith(root+"/")||normalized.split("/").some(part=>part===".."||part===".")||getEditorView(file)||target.version!=null)throw unsupported();
+            const text=await workspace.read(file);
+            temporary.push({path:file,text});
+            buffers.set(target.uri,diskRenameBuffer(view,file,text,workspace,1));
+          }
+          if(!current())throw new Error(t("Source changed; repeat the rename."));
+          // Recompute the edit against the exact closed-file snapshots, not
+          // guessed offsets from the first request. Any new target is rejected.
+          const checked=await session.withTemporaryDocuments(temporary,async()=>{
+            const result=await session.request("textDocument/rename",{...params,newName});
+            const legend=semanticLegend(await session.start());
+            if(legend){
+              for(let i=0;i<temporary.length;i+=8)await Promise.all(temporary.slice(i,i+8).map(async file=>{
+                const key=uriFromPath(file.path),buffer=buffers.get(key);
+                if(!buffer?.disk||!current())return;
+                const tokens=await session.request<{data:number[]} | null>("textDocument/semanticTokens/full",{textDocument:{uri:key}}).catch(()=>null);
+                if(tokens&&Array.isArray(tokens.data))buffers.set(key,{...buffer,disk:{...buffer.disk,semantic:lspSemanticRanges(buffer.doc,legend,tokens.data)}});
+              }));
+            }
+            return result;
+          },current);
+          if(!current())throw new Error(t("Source changed; repeat the rename."));
+          return renameWorkspaceEdit(checked,buffers);
         } };
       };
     },

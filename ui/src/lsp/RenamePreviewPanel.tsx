@@ -47,17 +47,17 @@ export function RenamePreviewPanel() {
   const count=edits?.reduce((sum,edit)=>sum+edit.changes.length,0);
   return <section className="sp-rename-dock">
     <Toolbar><ToolbarLabel>{request?t("Rename Symbol"):t("Rename Preview")}</ToolbarLabel><Spacer/>
-      {edits&&<ToolbarLabel>{t("Edits: {count} · Files: {files}",{count:count??0,files:edits.length})}</ToolbarLabel>}
+      {edits&&<ToolbarLabel>{t("Edits: {count} · Files: {files}",{count:count??0,files:edits.length})}{edits.some(edit=>edit.disk)&&" · "+t("On disk: {files}",{files:edits.filter(edit=>edit.disk).length})}</ToolbarLabel>}
     </Toolbar>
     {request&&<form className="sp-rename-dock-form" onSubmit={event=>{
       event.preventDefault();
-      if(edits)applyDockRename();else void previewDockRename();
+      if(edits)void applyDockRename();else void previewDockRename();
     }} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();cancelDockRename();}}}>
       <label htmlFor="sp-dock-rename-input">{t("New name")}</label>
       <TextField id="sp-dock-rename-input" ref={input} value={rename.name} disabled={rename.pending}
         onChange={event=>setDockRenameName(event.target.value)} />
       <Button type="submit" variant="primary" disabled={rename.pending||!rename.name||rename.name===request.placeholder}>{edits?t("Apply"):t("Preview")}</Button>
-      <Button type="button" onClick={cancelDockRename}>{t("Cancel")}</Button>
+      <Button type="button" disabled={rename.pending&&!!edits} onClick={cancelDockRename}>{t("Cancel")}</Button>
     </form>}
     {rename.message&&<div className="sp-rename-dock-message" role="status">{rename.message}</div>}
     {!request&&!rename.message&&<div className="sp-rename-dock-message">{t("Choose a symbol and press F2 to preview a rename.")}</div>}

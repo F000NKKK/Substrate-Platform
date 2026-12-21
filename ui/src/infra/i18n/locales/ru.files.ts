@@ -10,6 +10,7 @@ registerTranslations(RU, {
   [fs.alreadyExists]: "{path} уже существует.",
   [fs.intoItself]: "Папку нельзя скопировать в саму себя.",
   [fs.failed]: "{path}: {error}",
+  [fs.batchRecovery]: "{path}: {error}. Резервные копии для восстановления: {recovery}",
 });
 
 registerTranslations(RU, {

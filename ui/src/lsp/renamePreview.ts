@@ -2,9 +2,11 @@ import type { EditorView } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
 import type { RenameDocumentEdit } from "./rename";
 import { pathFromUri } from "./uri";
-import { sourceFragment, renamedSymbolClass } from "./sourceFragment";
+import { sourceFragment, renamedSymbolClass, previewSource } from "./sourceFragment";
 
 function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?: (edit: RenameDocumentEdit, from: number) => void) {
+  const viewState=edit.view.state;
+  const source=edit.disk?previewSource(viewState,edit.doc,edit.disk.semantic):undefined;
   for (const change of edit.changes) {
     const row = parent.appendChild(document.createElement("div"));
     row.className = "sp-rename-change";
@@ -17,9 +19,9 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
     const line = edit.doc.lineAt(change.from);
     const withinLine = change.to <= line.to && !change.insert.includes("\n");
     const state = edit.view.state;
-    const valid = state.doc === edit.doc;
+    const valid = !!source || state.doc === edit.doc;
     function append(parent: HTMLElement, from: number, to: number) {
-      if (valid) parent.append(sourceFragment(state,from,to));
+      if (valid) parent.append(sourceFragment(state,from,to,source));
       else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
     }
     const render = (replacement: string, added: boolean) => {
@@ -37,7 +39,7 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
       const marked = tokens.appendChild(document.createElement(added ? "ins" : "del"));
       if (!added) append(marked,change.from,change.to);
       else {
-        const role=valid && renamedSymbolClass(state,change.from,change.to);
+        const role=valid && renamedSymbolClass(state,change.from,change.to,source);
         if (role) { const token=marked.appendChild(document.createElement("span"));token.className=role;token.textContent=replacement; }
         else marked.textContent=replacement;
       }
@@ -86,6 +88,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
     const count = summary.appendChild(document.createElement("span"));
     count.className = "sp-rename-file-count";
     count.textContent = String(edit.changes.length);
+    if(edit.disk){const badge=summary.appendChild(document.createElement("span"));badge.className="sp-rename-file-storage";badge.textContent=t("On disk");}
     let rendered = false;
     const reveal = () => {
       if (!section.open || rendered) return;

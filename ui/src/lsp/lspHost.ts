@@ -2,6 +2,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { events, substrate } from "../infra/host/host.generated";
 import { invokeCommand, type HostCommand } from "../infra/host/invokeCommand";
 import { semanticTokenClientCapability } from "./semanticTokens";
+import { hostFiles } from "../infra/host/hostFiles";
+import type { WorkspaceTextHost } from "./rename";
 
 /** The renderer's supported, language-neutral client actions. */
 export type ClientAction = "showReferences";
@@ -38,6 +40,8 @@ export interface LspOutput {
  * language. Params and results are the protocol's JSON.
  */
 export interface LspHost {
+  /** Optional guarded access to closed documents in the open workspace. */
+  readonly workspaceText?: (root: string) => WorkspaceTextHost;
   languages(): Promise<LanguageInfo[]>;
   /** Starts the server (a running one is reused): its capabilities. */
   start(root: string, language: string): Promise<unknown>;
@@ -77,6 +81,7 @@ const SUBSTRATE_NAMES: LspHostNames = {
 export function tauriLspHost(names: LspHostNames = SUBSTRATE_NAMES): LspHost {
   const { commands } = names;
   return {
+    workspaceText: root => ({read:path=>hostFiles.readWorkspace(root,path),replace:files=>hostFiles.replaceTextBatch(root,files)}),
     languages: () => invokeCommand<LanguageInfo[]>(commands.lspLanguages),
     start: (root, language) => invokeCommand<unknown>(commands.lspStart, { root, language, semanticTokens: semanticTokenClientCapability() }),
     request: <T>(root: string, language: string, method: string, params: unknown) =>
