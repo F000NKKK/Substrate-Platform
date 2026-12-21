@@ -23,7 +23,7 @@ export function presentCompletion(completion: Completion, presentation: Presenta
 // Other language providers (e.g. schema completion) already supply the
 // standard CodeMirror icon category. Honor it; unknown categories stay neutral.
 const explicitRoles = new Map<string, SymbolRole>([
-  ["class", "type"], ["interface", "type"], ["type", "type"], ["function", "method"],
+  ["class", "type"], ["interface", "type"], ["type", "type"], ["type_parameter", "type_parameter"], ["function", "method"],
   ["method", "method"], ["property", "property"], ["variable", "variable"],
   ["constant", "constant"], ["enum", "enum"], ["enum_variant", "enum_variant"],
   ["parameter", "parameter"], ["lifetime", "lifetime"], ["decorator", "decorator"], ["macro", "macro"],

@@ -90,3 +90,18 @@ it("reads deprecation from the server modifier order and rejects split Unicode r
   expect(decode(doc, legend, [0,1,1,0,4])).toEqual([]);
   expect(decode(doc, legend, [0,2,3,0,-1])).toEqual([]);
 });
+
+it("keeps generic parameters independent from concrete types and macro tokens", () => {
+  const doc = Text.of(["T Box Expand T"]);
+  for (const [legend, indexes] of [
+    [["typeParameter", "type", "macro"], [0, 1, 2]],
+    [["macro", "struct", "typeParameter"], [2, 1, 0]],
+  ] as const) {
+    expect(lspSemanticRanges(doc, legend, [0,0,1,indexes[0],0, 0,2,3,indexes[1],0, 0,4,6,indexes[2],0, 0,7,1,indexes[0],0])).toEqual([
+      {from: 0, to: 1, kind: "type_parameter"},
+      {from: 2, to: 5, kind: "type"},
+      {from: 6, to: 12, kind: "macro"},
+      {from: 13, to: 14, kind: "type_parameter"},
+    ]);
+  }
+});

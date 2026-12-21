@@ -41,6 +41,8 @@ registerTranslations(ZH, {
   "Comment": "注释",
   "Number": "数字",
   "Type": "类型",
+  "Type parameter": "类型参数",
+  "Macro": "宏",
   "Function": "函数",
   "Variable/Identifier": "变量/标识符",
   "Operator": "运算符",

@@ -5,6 +5,7 @@ import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomp
 import type { EditorState, Text } from "@codemirror/state";
 import { completionDocumentation } from "./completionDocumentation";
 import { presentCompletion } from "./completionPresentation";
+import { semanticTokenRole } from "./semanticTokens";
 import type { DocumentationSymbol } from "./documentationSymbol";
 import type { SymbolRole } from "./languageSymbols";
 import type { Diagnostic, DiagnosticSeverity } from "../infra/diagnostics";
@@ -167,7 +168,7 @@ const COMPLETION_TYPE: Record<number, string> = {
   21: "constant",
   22: "class",
   23: "keyword",
-  25: "type",
+  25: "type_parameter",
 };
 
 /** The text of hover contents or documentation — Markdown left as the server wrote it. */
@@ -207,8 +208,22 @@ function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits
 const COMPLETION_SYMBOL_ROLES: Readonly<Partial<Record<number, SymbolRole>>> = {
   2: "method", 3: "method", 5: "property", 6: "variable", 7: "type",
   8: "type", 10: "property", 13: "enum", 20: "enum_variant", 21: "constant",
-  22: "type", 25: "type",
+  22: "type", 25: "type_parameter",
 };
+
+/** CompletionItemKind has no Macro (or Lifetime) category. Honor an explicit
+ * semantic token type in the server's opaque data; rust-analyzer also returns
+ * an unambiguous macro declaration in its LSP detail rather than a new kind.
+ * No source text, naming convention, or editor language is inspected. */
+function completionRole(item: LspCompletionItem): SymbolRole | undefined {
+  const role = semanticTokenRole((item.data as { semanticTokenType?: unknown } | null)?.semanticTokenType);
+  if (role) return role;
+  const name = item.filterText ?? item.label.replace(/!$/, "");
+  if (item.kind === 3 && [item.detail, item.labelDetails?.description].some(
+    detail => detail?.trim() === "macro_rules! " + name || detail?.trim() === "macro " + name
+  )) return "macro";
+  return item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
+}
 
 type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
 
@@ -255,15 +270,15 @@ export function toCompletions(
     if (!extras || (applySnippet && extras.length)) continue;
     start = Math.min(start, left);
     const label = item.filterText ?? item.label;
-    const kind = item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
+    const kind = completionRole(item);
     const deprecated = isDeprecated(item);
-    const symbol = kind ? { spelling: item.label, kind, labelSuffix: item.labelDetails?.detail, ...(deprecated ? { deprecated: true } : {}) } : undefined;
+    const symbol = kind ? { spelling: kind === "macro" ? item.label.replace(/!$/, "") : item.label, kind, labelSuffix: item.labelDetails?.detail, ...(deprecated ? { deprecated: true } : {}) } : undefined;
     const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
     const option: Completion = {
       label,
       displayLabel: label === item.label ? undefined : item.label,
       sortText: item.sortText,
-      type: item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
+      type: kind === "macro" || kind === "type_parameter" || kind === "lifetime" ? kind : item.kind === undefined ? undefined : COMPLETION_TYPE[item.kind],
       detail: item.labelDetails?.detail || ((labelCounts.get(item.label) ?? 0) > 1 ? item.detail : undefined),
       info: completionInfo(item, symbol, declaration, resolve, editor, sources),
       apply(view, completion) {

@@ -14,7 +14,7 @@ import {
   isBuiltInProfile,
 } from "./presets";
 import {
-  isEditorColorScheme,
+  readEditorColorScheme,
   loadCustomProfiles,
   loadEditorPreferences,
   loadStoredAccent,
@@ -178,8 +178,8 @@ export function ThemeProvider({ children, initialAccent }: ThemeProviderProps) {
     try {
       const parsed: unknown = JSON.parse(json);
       const name = (parsed as { name?: unknown })?.name;
-      const colors = (parsed as { colors?: unknown })?.colors;
-      if (typeof name !== "string" || !isEditorColorScheme(colors)) return null;
+      const colors = readEditorColorScheme((parsed as { colors?: unknown })?.colors);
+      if (typeof name !== "string" || !colors) return null;
 
       const id = randomId();
       const profile: StoredCustomProfile = { id, name, colors };

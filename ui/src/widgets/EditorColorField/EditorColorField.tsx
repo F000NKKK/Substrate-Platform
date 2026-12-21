@@ -17,6 +17,8 @@ export const editorColorLabels: Record<EditorColorKey, string> = {
   comment: "Comment",
   number: "Number",
   type: "Type",
+  typeParameter: "Type parameter",
+  macro: "Macro",
   function: "Function",
   variable: "Variable/Identifier",
   operator: "Operator",

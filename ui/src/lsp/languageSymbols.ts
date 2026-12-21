@@ -8,7 +8,7 @@ import type { LanguageDefinition, LanguageHover } from "./languageIntelligence";
 
 /** Roles are supplied by an analyzer; the editor only chooses their presentation. */
 export type SymbolRole =
-  | "type" | "enum" | "enum_variant" | "method" | "property"
+  | "type" | "type_parameter" | "enum" | "enum_variant" | "method" | "property"
   | "parameter" | "variable" | "constant" | "lifetime" | "decorator" | "macro";
 
 export interface SymbolRange {
@@ -56,7 +56,7 @@ export function completionKindClass(role: SymbolRole): string {
 }
 
 export function completionSymbolIcon(role: SymbolRole): string {
-  return role === "parameter" ? "variable" : role === "enum_variant" ? "enum" : role === "decorator" ? "class" : role === "macro" ? "function" : role;
+  return role === "parameter" ? "variable" : role === "enum_variant" ? "enum" : role === "decorator" ? "class" : role;
 }
 
 /** Never paint ranges from a stale document or a previous tab. */
@@ -78,15 +78,20 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
   const number = hslToCss(scheme.number);
   const callable = hslToCss(scheme.function);
   const colors: Record<SymbolRole, string> = {
-    type,
+    type, type_parameter: hslToCss(scheme.typeParameter),
     enum: dark ? (warm ? "#f0a7d8" : "#cfa8f0") : (warm ? "#892861" : "#753697"),
     enum_variant: dark ? (warm ? "#8ddbc4" : "#eebd78") : (warm ? "#156654" : "#8b4800"),
     method: callable, property: dark ? "#ffffff" : "#24292f",
-    parameter: variable, variable, constant: number, lifetime: callable, decorator: type, macro: dark ? "#c586c0" : "#7928a1", ...overrides,
+    parameter: variable, variable, constant: number, lifetime: callable, decorator: type, macro: hslToCss(scheme.macro), ...overrides,
   };
-  return EditorView.theme(Object.fromEntries(
-    Object.entries(colors).map(([role, color]) => [`.${kindClass(role as SymbolRole)}, .${completionKindClass(role as SymbolRole)} > .cm-completionLabel`, { color }]),
-  ));
+  return EditorView.theme({
+    ...Object.fromEntries(
+      Object.entries(colors).map(([role, color]) => [`.${kindClass(role as SymbolRole)}, .${completionKindClass(role as SymbolRole)} > .cm-completionLabel, .${completionKindClass(role as SymbolRole)} > .cm-completionIcon`, { color }]),
+    ),
+    ".cm-completionIcon-macro:after": { content: "'!'" },
+    ".cm-completionIcon-type_parameter:after": { content: "'T'" },
+    ".cm-completionIcon-lifetime:after": { content: "'ʹ'" },
+  });
 }
 
 export function symbolDefinitionAt(view: EditorView, pos: number, keyboard = false): LanguageDefinition | undefined {

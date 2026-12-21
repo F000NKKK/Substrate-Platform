@@ -23,6 +23,8 @@ export type EditorColorKey =
   | "comment"
   | "number"
   | "type"
+  | "typeParameter"
+  | "macro"
   | "function"
   | "variable"
   | "operator";

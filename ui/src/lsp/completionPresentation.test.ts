@@ -74,3 +74,23 @@ it("marks only server-deprecated completion rows and their information", () => {
     expect(!!panel.querySelector(".sp-completion-heading.cm-language-deprecated")).toBe(expected);
   }
 });
+
+it("uses separate generic and macro categories from both LSP representations", () => {
+  const doc = EditorState.create({ doc: "" }).doc;
+  const { options } = toCompletions(doc, [
+    { label: "T", kind: 25 },
+    { label: "example", kind: 3, detail: "macro_rules! example", filterText: "example" },
+    { label: "example_fn", kind: 3, detail: "fn() -> i32" },
+    { label: "Square", kind: 3, detail: "macro Square", data: { semanticTokenType: "macro" } },
+    { label: "Box", kind: 7 },
+    { label: "'data", kind: 25, data: { semanticTokenType: "lifetime" } },
+    { label: "fake!", kind: 3, detail: "fn fake()" },
+  ], 0, 0);
+  expect(options.map(completionOptionClass)).toEqual([
+    "sp-completion-kind-type_parameter", "sp-completion-kind-macro", "sp-completion-kind-method",
+    "sp-completion-kind-macro", "sp-completion-kind-type", "sp-completion-kind-lifetime", "sp-completion-kind-method",
+  ]);
+  expect(options.map(option => option.type)).toEqual([
+    "type_parameter", "macro", "function", "macro", "class", "lifetime", "function",
+  ]);
+});

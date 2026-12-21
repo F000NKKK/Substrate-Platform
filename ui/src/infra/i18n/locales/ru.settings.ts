@@ -46,6 +46,8 @@ registerTranslations(RU, {
   Comment: "Комментарий",
   Number: "Число",
   Type: "Тип",
+  "Type parameter": "Параметр типа",
+  Macro: "Макрос",
   Function: "Функция",
   "Variable/Identifier": "Переменная/идентификатор",
   Operator: "Оператор",

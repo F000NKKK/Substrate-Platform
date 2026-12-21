@@ -1,6 +1,6 @@
 import type { HslColor } from "../color";
 import type { AccentColor, EditorColorScheme, EditorPreferences, EditorThemeId } from "./types";
-import { clampEditorPreferences, defaultEditorPreferences, editorColorKeys } from "./presets";
+import { clampEditorPreferences, defaultEditorPreferences, editorColorKeys, vsDarkColorScheme } from "./presets";
 
 const ACCENT_KEY = "substrate-platform:accent";
 const EDITOR_THEME_KEY = "substrate-platform:editor-theme";
@@ -13,9 +13,15 @@ function isHslColor(value: unknown): value is HslColor {
   return typeof v?.h === "number" && typeof v?.s === "number" && typeof v?.l === "number";
 }
 
-export function isEditorColorScheme(value: unknown): value is EditorColorScheme {
+/** Upgrade previously saved profiles without discarding the user's existing colors. */
+export function readEditorColorScheme(value: unknown): EditorColorScheme | null {
   const v = value as Record<string, unknown> | null;
-  return !!v && editorColorKeys.every((key) => isHslColor(v[key]));
+  if (!v || typeof v !== "object") return null;
+  const colors = { ...v };
+  for (const key of ["typeParameter", "macro"] as const) {
+    if (!(key in colors)) colors[key] = vsDarkColorScheme[key];
+  }
+  return editorColorKeys.every((key) => isHslColor(colors[key])) ? colors as EditorColorScheme : null;
 }
 
 export function loadStoredAccent(): AccentColor | null {
@@ -59,7 +65,7 @@ export function loadStoredEditorColors(): EditorColorScheme | null {
     const raw = localStorage.getItem(EDITOR_COLORS_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isEditorColorScheme(parsed) ? parsed : null;
+    return readEditorColorScheme(parsed);
   } catch {
     return null;
   }
@@ -86,9 +92,11 @@ export function loadCustomProfiles(): StoredCustomProfile[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (p): p is StoredCustomProfile => typeof p?.id === "string" && typeof p?.name === "string" && isEditorColorScheme(p?.colors)
-    );
+    return parsed.flatMap((p) => {
+      const colors = readEditorColorScheme(p?.colors);
+      return typeof p?.id === "string" && typeof p?.name === "string" && colors
+        ? [{ id: p.id, name: p.name, colors }] : [];
+    });
   } catch {
     return [];
   }
