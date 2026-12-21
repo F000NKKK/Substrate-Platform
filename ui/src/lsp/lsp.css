@@ -301,3 +301,72 @@
   font-size: 0.9em;
   white-space: pre;
 }
+
+/* Rename is an anchored editor control, not a blocking application dialog. */
+.cm-editor .cm-tooltip.sp-rename-prompt, .cm-tooltip.sp-rename-prompt {
+  background: var(--sp-surface-2);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: var(--sp-radius-sm);
+  box-shadow: var(--sp-shadow-md);
+}
+.sp-rename-prompt {
+  display: grid;
+  gap: var(--sp-space-sm);
+  min-width: 320px;
+  max-width: min(480px, 85vw);
+  padding: var(--sp-space-md);
+  color: var(--sp-text);
+  font: var(--sp-font-size-sm) var(--sp-font-ui);
+}
+.sp-rename-prompt label { display: grid; gap: var(--sp-space-xs); font-weight: 650; }
+.sp-rename-prompt input {
+  min-width: 0;
+  background: var(--sp-surface-1);
+  color: var(--sp-text);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: var(--sp-radius-xs);
+  padding: var(--sp-space-xs) var(--sp-space-sm);
+  font: inherit;
+  font-family: var(--sp-font-mono);
+}
+.sp-rename-prompt input:focus-visible { outline: 1px solid var(--sp-accent); outline-offset: 1px; }
+.sp-rename-status { white-space: normal; overflow-wrap: anywhere; }
+.sp-rename-status:empty { display: none; }
+.sp-rename-actions { display: flex; justify-content: flex-end; gap: var(--sp-space-xs); }
+.sp-rename-actions button {
+  appearance: none;
+  color: var(--sp-text);
+  background: var(--sp-surface-1);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: var(--sp-radius-xs);
+  padding: var(--sp-space-xs) var(--sp-space-sm);
+  cursor: pointer;
+  font: inherit;
+}
+.sp-rename-actions button[type=submit]:not(:disabled) { background: var(--sp-accent-soft); border-color: var(--sp-accent); }
+.sp-rename-actions button:disabled { opacity: .5; cursor: default; }
+.sp-rename-preview {
+  max-height: 150px;
+  overflow: auto;
+  font-family: var(--sp-font-mono);
+  scrollbar-width: thin;
+}
+.sp-rename-preview:empty { display: none; }
+.sp-rename-file { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
+.sp-rename-change {
+  display: grid;
+  padding: var(--sp-space-xs) 0;
+  border-bottom: 1px solid var(--sp-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sp-rename-diff-line {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: var(--sp-space-xs);
+  line-height: 1.5;
+}
+.sp-rename-diff-number { color: var(--sp-text-muted); text-align: right; }
+.sp-rename-diff-line code { font: inherit; }
+.sp-rename-change del { color: var(--sp-danger); }
+.sp-rename-change ins { color: var(--sp-accent-strong); text-decoration: none; }

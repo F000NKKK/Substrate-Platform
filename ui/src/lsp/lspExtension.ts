@@ -26,6 +26,8 @@ import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
 import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
 import { inlayHints, InlayHintController } from "./inlayHints";
+import { renamePlaceholder, renameWorkspaceEdit, type RenameBuffer } from "./rename";
+import { t } from "../infra/i18n/i18n";
 import "./lsp.css";
 
 /** How long typing pauses before the server hears the new text. */
@@ -38,12 +40,13 @@ interface SessionView {
   /** The source revision for which this server supplied semantic tokens. */
   semanticDoc?: Text;
   invalidate: () => void;
+  flush: () => Promise<boolean>;
 }
 const sessionViews = new WeakMap<LspSession, Map<EditorView, SessionView>>();
-function registerSessionView(session: LspSession, view: EditorView, path: string, invalidate: () => void) {
+function registerSessionView(session: LspSession, view: EditorView, path: string, invalidate: () => void, flush: () => Promise<boolean>) {
   const views = sessionViews.get(session) ?? new Map<EditorView, SessionView>();
   sessionViews.set(session, views);
-  const entry: SessionView = { uri: uriFromPath(path), invalidate };
+  const entry: SessionView = { uri: uriFromPath(path), invalidate, flush };
   views.set(view, entry);
   return { entry, dispose: () => { if (views.get(view) === entry) views.delete(view); } };
 }
@@ -59,6 +62,7 @@ function semanticStates(session: LspSession) {
  */
 class DocumentSync {
   private version = 1;
+  private syncedDoc?: Text;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +96,7 @@ class DocumentSync {
     private readonly view: EditorView,
     private readonly onCapabilities: (value: unknown) => void,
   ) {
-    const registration = registerSessionView(session, view, path, () => this.invalidateSibling());
+    const registration = registerSessionView(session, view, path, () => this.invalidateSibling(), () => this.flushConfirmed());
     this.sessionView = registration.entry;
     this.hints = new InlayHintController(session, path, view, () => this.flush());
     this.stopView = registration.dispose;
@@ -103,7 +107,7 @@ class DocumentSync {
       syncDiagnostics(view, items);
     });
     const doc = view.state.doc;
-    this.opened = session.didOpen(path, this.version, doc.toString()).then(() => true, () => false);
+    this.opened = session.didOpen(path, this.version, doc.toString()).then(() => { this.syncedDoc = doc; return true; }, () => false);
     this.queue = this.opened.then(() => {});
     void this.opened.then(async (opened) => {
       if (!opened || this.stopped) return;
@@ -150,6 +154,7 @@ class DocumentSync {
       this.queue = this.queue.then(async () => {
         if (await this.opened) {
           await this.session.didChange(this.path, version, doc.toString());
+          this.syncedDoc = doc;
           this.invalidateSiblings();
         }
       }).catch(() => {});
@@ -159,6 +164,11 @@ class DocumentSync {
     }
     await this.queue;
     return this.opened;
+  }
+
+  /** Rename must not act on a revision whose didChange transport failed. */
+  private async flushConfirmed(): Promise<boolean> {
+    return await this.flush() && !this.stopped && this.syncedDoc === this.view.state.doc;
   }
 
   /** A sibling was synced to this server: its declarations may influence
@@ -314,6 +324,7 @@ function serverCapabilities(value: unknown) {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
     definitionProvider?: unknown;
     referencesProvider?: unknown;
+    renameProvider?: boolean | { prepareProvider?: boolean };
     signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
   } | undefined;
   return {
@@ -322,6 +333,8 @@ function serverCapabilities(value: unknown) {
     signatures: !!caps?.signatureHelpProvider,
     definitions: !!caps?.definitionProvider,
     references: !!caps?.referencesProvider,
+    rename: !!caps?.renameProvider,
+    prepareRename: typeof caps?.renameProvider === "object" && caps.renameProvider.prepareProvider === true,
     signatureTriggers: [
       ...stringList(caps?.signatureHelpProvider?.triggerCharacters),
       ...stringList(caps?.signatureHelpProvider?.retriggerCharacters),
@@ -431,6 +444,36 @@ export function lspExtension(
           return hostFiles.read(file);
         }, signal);
         return current() ? { root: session.root, hits } : undefined;
+      };
+    },
+    get prepareRename() {
+      if (!capabilities.rename) return undefined;
+      return async ({ view, offset }: import("./languageIntelligence").LanguageRequest) => {
+        const entries = [...sessionViews.get(session) ?? []];
+        const snapshots = entries.map(([editor, entry]) => ({ editor, entry, doc: editor.state.doc }));
+        const current = () => snapshots.every(({ editor, entry, doc }) => editor.state.doc === doc && editor.dom.isConnected && sessionViews.get(session)?.get(editor) === entry)
+          && sessionViews.get(session)?.size === snapshots.length;
+        if (!current() || !snapshots.some(item => item.editor === view) || !(await Promise.all(snapshots.map(({ entry }) => entry.flush()))).every(Boolean) || !current()) return null;
+        const word = view.state.wordAt(offset), fallback = word ? view.state.doc.sliceString(word.from, word.to) : undefined;
+        const params = at(view, path, offset);
+        const placeholder = capabilities.prepareRename
+          ? renamePlaceholder(view.state.doc, await session.request("textDocument/prepareRename", params), fallback)
+          : fallback;
+        if (!placeholder || !current()) return null;
+        return { placeholder, current, async rename(newName: string) {
+          if (!current() || !(await Promise.all(snapshots.map(({ entry }) => entry.flush()))).every(Boolean) || !current()) {
+            throw new Error(t("Source changed; repeat the rename."));
+          }
+          const buffers = new Map<string, RenameBuffer>();
+          for (const { editor, entry, doc } of snapshots) {
+            const path = pathFromUri(entry.uri);
+            if (path === undefined || buffers.has(uriFromPath(path))) throw new Error(t("Rename contains unsupported or stale file changes."));
+            buffers.set(uriFromPath(path), { view: editor, doc, version: session.documentVersion(path) });
+          }
+          const response = await session.request("textDocument/rename", { ...params, newName });
+          if (!current()) throw new Error(t("Source changed; repeat the rename."));
+          return renameWorkspaceEdit(response, buffers);
+        } };
       };
     },
     async definition({ view, offset }) {

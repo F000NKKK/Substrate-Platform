@@ -61,6 +61,8 @@ export interface FileTreeProps {
   highlights?: ReadonlyMap<string, TextRanges>;
   /** The node being renamed (or named, for a new one) in place. */
   editingId?: string | null;
+  /** Start the explorer rename action for the focused row (F2). */
+  onRenameStart?: (node: FileTreeNode) => boolean | void;
   /** The name typed into the inline box — Enter, or leaving it. */
   onRenameCommit?: (node: FileTreeNode, name: string) => void;
   onRenameCancel?: (node: FileTreeNode) => void;
@@ -124,7 +126,7 @@ export function nestFiles(nodes: FileTreeNode[], parentOf: (name: string, siblin
 }
 
 /** `Tree` configured for a file explorer: folder/file (open/closed) icons on top of its generic expand/collapse, selection, and context-menu behavior. */
-export function FileTree({ nodes, onActivate, getMenuItems, onDropNodes, canDrag, highlights, onRenameCommit, onRenameCancel, onExpandAll, ...rest }: FileTreeProps) {
+export function FileTree({ nodes, onActivate, getMenuItems, onDropNodes, canDrag, highlights, onRenameStart, onRenameCommit, onRenameCancel, onExpandAll, ...rest }: FileTreeProps) {
   const treeNodes = useMemo(() => toTreeNodes(nodes, highlights), [nodes, highlights]);
 
   return (
@@ -144,6 +146,7 @@ export function FileTree({ nodes, onActivate, getMenuItems, onDropNodes, canDrag
       onDropNodes={onDropNodes && ((ids, target, copy) => onDropNodes(ids, target.data, copy))}
       canDrag={canDrag && ((node) => canDrag(node.data))}
       canDropInto={(node) => node.data.kind === "folder"}
+      onEditStart={onRenameStart && ((node) => onRenameStart(node.data))}
       onEditCommit={onRenameCommit && ((node, text) => onRenameCommit(node.data, text))}
       onEditCancel={onRenameCancel && ((node) => onRenameCancel(node.data))}
       editSelection={nameSelection}

@@ -56,7 +56,7 @@ describe("tree navigation helpers", () => {
 });
 
 /** A rendered tree, selection and expansion owned here — keyboard driven. */
-async function mountTree(onExpandAll?: (node: TreeNode<null>) => void) {
+async function mountTree(onExpandAll?: (node: TreeNode<null>) => void, onEditStart?: (node: TreeNode<null>) => void) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const state = { selected: new Set<string>(), expanded: new Set<string>() };
@@ -71,7 +71,7 @@ async function mountTree(onExpandAll?: (node: TreeNode<null>) => void) {
       onSelectionChange: setSelected,
       expandedIds: expanded,
       onExpandedChange: setExpanded,
-      onExpandAll,
+      onExpandAll, onEditStart,
     });
   }
   await act(async () => createRoot(host).render(createElement(Harness)));
@@ -125,4 +125,27 @@ describe("Tree keyboard", () => {
     await t.press("src", "*");
     expect(seen).toEqual(["src"]);
   });
+});
+
+it("F2 requests editing of the focused row without invoking activation", async () => {
+  const started: string[] = [];
+  const t = await mountTree(undefined,node=>{started.push(node.id);});
+  await t.press("zeta.toml", "F2");
+  expect(started).toEqual(["zeta.toml"]);
+});
+
+it("a slow second selected-label click requests rename, a fast second click does not", async () => {
+  const started:string[] = [];
+  const t = await mountTree(undefined,node=>{started.push(node.id);});
+  const label = t.row("zeta.toml").querySelector(".sp-tree-label")!;
+  const click = async (time:number, detail:number) => act(async () => {
+    const event = new MouseEvent("click",{bubbles:true,detail,button:0});
+    Object.defineProperty(event,"timeStamp",{value:time});
+    label.dispatchEvent(event);
+  });
+  await click(100,1);
+  await click(200,2);
+  expect(started).toEqual([]);
+  await click(1000,1);
+  expect(started).toEqual(["zeta.toml"]);
 });

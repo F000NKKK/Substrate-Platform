@@ -270,6 +270,15 @@ fn a_request_without_an_answer_times_out_and_is_cancelled() {
 
 fn assert_code_lens_capabilities(capabilities: &Value) {
     assert_eq!(
+        capabilities["workspace"]["workspaceEdit"]["documentChanges"],
+        true
+    );
+    assert_eq!(
+        capabilities["textDocument"]["rename"]["prepareSupport"],
+        true
+    );
+
+    assert_eq!(
         capabilities["experimental"]["commands"]["commands"],
         json!(["example.showReferences"])
     );

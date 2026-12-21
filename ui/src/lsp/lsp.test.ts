@@ -920,3 +920,70 @@ it("ignores stale inlay hints after a server refresh, and does not request unsup
     expect(other.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(0);
   } finally { view.destroy(); other.destroy(); }
 });
+
+it("F2 requests a server rename, previews edits, then applies them only after confirmation", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ renameProvider: {prepareProvider:true} });
+  const symbol = (character: number) => ({start:{line:0,character},end:{line:0,character:character+1}});
+  let renameParams: unknown;
+  host.request = async <T,>(_root: string,_language: string, method: string,params:unknown) => {
+    if (method === "textDocument/prepareRename") return {range:symbol(0),placeholder:"x"} as T;
+    if (method === "textDocument/rename") {
+      renameParams = params;
+      return {documentChanges:[{textDocument:{uri:"file:///w/src/main.rs",version:1},edits:[{range:symbol(0),newText:"value"},{range:symbol(4),newText:"value"}]}]} as T;
+    }
+    return null as T;
+  };
+  const view=editor(host,"x + x");
+  try {
+    await settle();
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:"F2",bubbles:true}));
+    await vi.waitFor(()=>expect(view.dom.querySelector(".sp-rename-prompt input")).not.toBeNull());
+    const form=view.dom.querySelector<HTMLFormElement>(".sp-rename-prompt")!;
+    const input=form.querySelector("input")!;
+    expect(input.value).toBe("x");
+    input.value="value";input.dispatchEvent(new Event("input",{bubbles:true}));
+    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(form.querySelector("button[type=submit]")?.textContent).toBe("Apply"));
+    expect(view.state.doc.toString()).toBe("x + x");
+    expect(renameParams).toEqual({textDocument:{uri:"file:///w/src/main.rs"},position:{line:0,character:0},newName:"value"});
+    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    expect(view.state.doc.toString()).toBe("value + value");
+    expect(view.dom.querySelector(".sp-rename-prompt")).toBeNull();
+  } finally {view.destroy();}
+});
+
+it("cancels the inline rename and discards a late server response",async()=>{
+  const {host}=fakeHost(); vi.mocked(host.start).mockResolvedValue({renameProvider:true});
+  let finish:(value:unknown)=>void;
+  host.request=async<T,>(_root:string,_language:string,method:string)=>{
+    if(method==="textDocument/rename")return new Promise<T>(resolve=>{finish= value=>resolve(value as T);});
+    return null as T;
+  };
+  const view=editor(host,"x + x");
+  try {
+    await settle();
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:"F2",bubbles:true}));
+    await vi.waitFor(()=>expect(view.dom.querySelector(".sp-rename-prompt")).not.toBeNull());
+    const form=view.dom.querySelector<HTMLFormElement>(".sp-rename-prompt")!;
+    const input=form.querySelector("input")!;input.value="y";input.dispatchEvent(new Event("input",{bubbles:true}));
+    form.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(finish).toBeTypeOf("function"));
+    form.querySelector<HTMLButtonElement>("button[type=button]")!.click();
+    finish!({changes:{"file:///w/src/main.rs":[{range:{start:{line:0,character:0},end:{line:0,character:1}},newText:"y"}]}});
+    await settle();
+    expect(view.dom.querySelector(".sp-rename-prompt")).toBeNull();
+    expect(view.state.doc.toString()).toBe("x + x");
+  } finally{view.destroy();}
+});
+
+it("Ctrl+R, Ctrl+R opens the same rename prompt as F2", async () => {
+  const {host}=fakeHost(); vi.mocked(host.start).mockResolvedValue({renameProvider:true});
+  const view=editor(host,"count");
+  try{
+    await settle(); view.focus();
+    for(let i=0;i<2;i++) view.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:"r",ctrlKey:true,bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(view.dom.querySelector(".sp-rename-prompt input")).not.toBeNull());
+    expect(view.dom.querySelector<HTMLInputElement>(".sp-rename-prompt input")?.value).toBe("count");
+  }finally{view.destroy();}
+});

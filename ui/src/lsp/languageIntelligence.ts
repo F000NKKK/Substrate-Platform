@@ -11,6 +11,10 @@ import type { DeclarationSource } from "./documentationSymbol";
 import type { LspMarkup } from "./convert";
 import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
+import { messageDialog } from "../widgets/Dialog";
+import type { RenamePreparation } from "./rename";
+import { inlineRename, inlineRenameActive, openInlineRename } from "./renamePrompt";
+import { errorText } from "../infra/i18n";
 import "./lsp.css";
 
 export interface LanguageRequest {
@@ -49,6 +53,7 @@ export interface LanguageIntelligenceProvider {
   signatures?(request: SignatureRequest): Promise<LanguageSignature | null>;
   hover?(request: LanguageRequest): Promise<LanguageHover | null>;
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
   references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
 }
 
@@ -153,6 +158,42 @@ export function findReferences(view: EditorView, offset = view.state.selection.m
   return true;
 }
 
+/** F2 uses the same server-driven rename action for every language. No text
+ * is modified until the entire edit has been validated against its snapshots. */
+export function canRenameSymbol(view: EditorView): boolean {
+  return !view.state.readOnly && view.state.facet(registry).some(({ provider }) => !!provider.prepareRename);
+}
+
+const pendingRenames = new WeakSet<EditorView>();
+export function renameSymbol(view: EditorView): boolean {
+  if (!canRenameSymbol(view)) return false;
+  if (inlineRenameActive(view) || pendingRenames.has(view)) return true;
+  pendingRenames.add(view);
+  const doc = view.state.doc, registrations = view.state.facet(registry);
+  const offset = view.state.selection.main.head;
+  const current = () => view.state.doc === doc && view.dom.isConnected && !view.state.readOnly && view.state.facet(registry) === registrations;
+  void (async () => {
+    try {
+      for (const { provider } of registrations) {
+        const prepared = await provider.prepareRename?.({ view, offset, text: doc.toString() });
+        if (!current()) throw new Error(t("Source changed; repeat the rename."));
+        if (!prepared) continue;
+        openInlineRename(view, offset, prepared.placeholder, () => current() && (prepared.current?.() ?? true), async newName => {
+          if (!current()) throw new Error(t("Source changed; repeat the rename."));
+          const edits = await prepared.rename(newName);
+          if (!current()) throw new Error(t("Source changed; repeat the rename."));
+          return edits;
+        });
+        return;
+      }
+      throw new Error(t("The selected symbol cannot be renamed."));
+    } catch (error) {
+      await messageDialog({ title: t("Rename Symbol"), message: errorText(error) });
+    } finally { pendingRenames.delete(view); }
+  })();
+  return true;
+}
+
 function sharedLanguageIntelligence(): Extension {
   const hasShiftClick = (view: EditorView) => view.state.facet(registry).some((entry) => entry.shiftClick);
   const request = (view: EditorView, offset: number): LanguageRequest =>
@@ -211,6 +252,7 @@ function sharedLanguageIntelligence(): Extension {
 
   return [
     languageSymbols,
+    inlineRename,
     autocompletion({
       override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))],
       positionInfo: positionCompletionPane,
@@ -224,6 +266,8 @@ function sharedLanguageIntelligence(): Extension {
       completionStatus(view.state) === "active" && acceptCompletion(view),
     }])),
     keymap.of([
+      { key: "F2", run: renameSymbol },
+      { key: "Mod-r Mod-r", run: renameSymbol },
       { key: "F12", run: (view) => go(view, view.state.selection.main.head, true) },
       { key: "Shift-F12", run: findReferences },
     ]),

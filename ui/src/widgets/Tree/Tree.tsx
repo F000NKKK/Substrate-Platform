@@ -78,6 +78,8 @@ export interface TreeProps<T> {
   onExpandAll?: (node: TreeNode<T>) => void;
   /** The node whose label is an inline text box (Rename, a new item's name), focused with its text selected. */
   editingId?: string | null;
+  /** F2 starts editing the focused row when an owner supplies this action. */
+  onEditStart?: (node: TreeNode<T>) => boolean | void;
   /** Enter, or the box losing focus: the text typed. */
   onEditCommit?: (node: TreeNode<T>, text: string) => void;
   /** Escape. */
@@ -160,6 +162,7 @@ export function Tree<T>({
   canDrag,
   canDropInto = defaultCanDropInto,
   editingId,
+  onEditStart,
   onEditCommit,
   onEditCancel,
   editSelection,
@@ -169,6 +172,7 @@ export function Tree<T>({
 }: TreeProps<T>) {
   const tree = useTree({ nodes, getMenuItems, ...rest });
   const rootRef = useRef<HTMLDivElement>(null);
+  const lastLabelClick = useRef<{ id: string; time: number } | null>(null);
   const rowElement = (id: string) =>
     [...(rootRef.current?.querySelectorAll<HTMLElement>(".sp-tree-row[data-node-id]") ?? [])].find((row) => row.dataset.nodeId === id);
 
@@ -276,7 +280,11 @@ export function Tree<T>({
             style={{ height: ROW_HEIGHT, paddingLeft: depth * INDENT + 4 }}
             onFocus={() => tree.setActiveId(node.id)}
             onKeyDown={(e) => {
-              if (e.target === e.currentTarget) tree.handleKeyDown(e, entry);
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "F2" && onEditStart && editingId !== node.id && onEditStart(node) !== false) {
+                e.preventDefault(); e.stopPropagation(); return;
+              }
+              tree.handleKeyDown(e, entry);
             }}
             onPointerDown={(e) => handleRowPointerDown(node, e)}
             onClick={(e) => {
@@ -316,7 +324,21 @@ export function Tree<T>({
                 onCancel={() => onEditCancel?.(node)}
               />
             ) : (
-              <span className="sp-tree-label">{node.label}</span>
+              <span className="sp-tree-label" onClick={onEditStart ? (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+                  lastLabelClick.current = null; return;
+                }
+                const now = event.timeStamp;
+                const previous = lastLabelClick.current;
+                lastLabelClick.current = { id: node.id, time: now };
+                // A separated second label click initiates rename; a normal
+                // fast double-click still opens a file or expands its row.
+                if (selected && tree.activeSelected.size === 1 && previous?.id === node.id
+                    && now - previous.time >= 500 && now - previous.time <= 1500
+                    && event.detail <= 1 && onEditStart(node) !== false) {
+                  lastLabelClick.current = null; event.stopPropagation();
+                }
+              } : undefined}>{node.label}</span>
             )}
             {node.trailing !== undefined && <span className="sp-tree-trailing">{node.trailing}</span>}
           </div>

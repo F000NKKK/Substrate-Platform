@@ -9,13 +9,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
     let mut capabilities = json!({
         "general": { "positionEncodings": ["utf-16"] },
         "window": { "workDoneProgress": true },
-        "workspace": {
-            "configuration": true,
-            "workspaceFolders": true,
-            "symbol": {},
-            "codeLens": { "refreshSupport": true },
-            "inlayHint": { "refreshSupport": true },
-        },
+        "workspace": workspace(),
         "textDocument": {
             "synchronization": { "didSave": true, "dynamicRegistration": false },
             "completion": {
@@ -57,4 +51,15 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
         capabilities["experimental"]["commands"]["commands"] = json!(client_commands);
     }
     capabilities
+}
+
+fn workspace() -> Value {
+    json!({
+        "configuration": true,
+        "workspaceFolders": true,
+        "workspaceEdit": { "documentChanges": true },
+        "symbol": {},
+        "codeLens": { "refreshSupport": true },
+        "inlayHint": { "refreshSupport": true },
+    })
 }

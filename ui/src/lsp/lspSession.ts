@@ -83,6 +83,11 @@ export class LspSession {
     await this.host.didClose(this.root, this.language, path);
   }
 
+  /** Last revision sent to this server for an open document. */
+  documentVersion(path: string): number | undefined {
+    return this.documentVersions.get(canonicalPath(path));
+  }
+
   /** Ignore versioned results for a different revision of an open document.
    * Unversioned diagnostics and diagnostics for unopened files remain valid LSP. */
   acceptsDiagnostics(path: string, version?: number): boolean {
