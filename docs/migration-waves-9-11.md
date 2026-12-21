@@ -1,5 +1,7 @@
 # Migrating from the `substrate-platform` crate (waves 9–11)
 
+English | [Русский](migration-waves-9-11.ru.md) | [简体中文](migration-waves-9-11.zh-CN.md)
+
 The root crate `substrate-platform` and its Cargo features are gone: every
 module is now a context split into domain, app and adapter crates under
 [`crates/`](../crates) (layers and allowed edges: [`CraftBook.toml`](../CraftBook.toml),
@@ -44,7 +46,7 @@ Waves 5–8 (earlier) already moved `run`, `process`, `git`, `search` and
 | `project::{SolutionFormat, ProjectFormat}` | `substrate_project_app::ports::{SolutionFormat, ProjectFormat}` |
 | `project::Formats` | `substrate_project_app::Formats` |
 | `ProjectStandard` from a file | `substrate_project_toml::parse_standards` (`[[standard]]` tables with `id` and `detect_files`, in detection order); a bad file is `ProjectError::InvalidStandards` |
-| `project::messages`, `state::messages` | `substrate_project_domain::messages`, `substrate_state_json::messages`. New template: `project.INVALID_STANDARDS` (the UI's generated copy and the Russian catalog gained it) |
+| `project::messages`, `state::messages` | `substrate_project_domain::messages`, `substrate_state_json::messages`. New template: `project.INVALID_STANDARDS` (the UI's generated copy and the locale catalogs gained it) |
 | `state::{read_json, write_json, private_dir, StateError, APP_STATE_FILE, WORKSPACE_FILE}` | `substrate_state_json::…` |
 | `run::lock` helper inside `substrate-run-app` | `substrate_lock` |
 
@@ -67,7 +69,7 @@ implemented by `substrate_run_process::SystemLauncher`.
 - `substrate_project_domain::Solution::mapping(project, configuration)` moved
   to `ProjectEntry::mapping(&self, configuration)`.
 - `substrate_lsp_app::Client` builds its JSON-RPC messages with the params
-  moved in rather than copied; its public signatures are unchanged.
+  moved in rather than copied; its public signatures were unchanged in that wave. Later 0.4.x–0.5 changes added initialization capabilities; see [0.5.0 release notes](releases/0.5.0.md).
 - `substrate_dap_domain::adapters` is flat: `Adapter`, `AdapterDefinition`,
   `AdapterId` and `Adapters` are still exported from the crate root.
 - `substrate_run_domain::workflow::substitute` is generic over the map's

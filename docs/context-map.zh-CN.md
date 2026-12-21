@@ -2,7 +2,7 @@
 
 [English](context-map.md) | [Русский](context-map.ru.md) | 简体中文
 
-Substrate Platform 的限界上下文与关系（[Craftbook §7.2](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#72-bounded-contexts-and-the-context-map)）。术语参见[词汇表](glossary.md)。
+Substrate Platform 的限界上下文与关系（[Craftbook §7.2](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#72-bounded-contexts-and-the-context-map)）。术语参见[词汇表](glossary.zh-CN.md)。
 
 ## 当前架构
 

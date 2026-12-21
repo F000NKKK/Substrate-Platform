@@ -78,7 +78,7 @@ Rust-часть — набор крейтов в [`crates/`](crates), по гр�
 | search | `substrate-search-domain`, `-app`, `-ignore` | Поиск и замена в файлах с обходом, учитывающим `.gitignore`. |
 | host-ui-contract | [`substrate-host-contract`](crates/substrate-host-contract), [`tauri-plugin/`](tauri-plugin) | Каталог команд и событий, из которого генерируется UI (`cargo run -p substrate-host-contract --all-features --bin substrate-messages`), и Tauri-плагин. |
 
-Переход со старого крейта `substrate-platform`: [docs/migration-waves-9-11.md](docs/migration-waves-9-11.md).
+Переход со старого крейта `substrate-platform`: [docs/migration-waves-9-11.md](docs/migration-waves-9-11.ru.md).
 
 Универсальный `DataInspector` в `ui/src/inspector` отображает значение в JSON-представлении Substrate Data и его описание `ShapeDoc` (`{ root, defs }`) как дерево свойств: структуры, списки, карты, опциональные значения, перечисления и скаляры с типами. Свойства: `shape` (JSON с типизированными ошибками `InspectorError` или `ShapeDescription`), `value`, `readOnly` (по умолчанию true), `onEdit(path, value)` (при разрешённом редактировании, с проверкой по схеме), `diagnostics` (`{ path, message }`, на строках и родительских узлах), `rootName`. Чистая модель `parseShapeDescription` и `buildRows` также экспортируется; действие после изменения определяет хост.
 

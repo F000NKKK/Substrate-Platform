@@ -70,7 +70,7 @@ Rust 部分位于 [`crates/`](crates)，按上下文与层（domain、app、adap
 | search | `substrate-search-domain`、`-app`、`-ignore` | 遵循 `.gitignore` 的文件查找及替换。 |
 | host-ui-contract | [`substrate-host-contract`](crates/substrate-host-contract)、[`tauri-plugin/`](tauri-plugin) | 生成 UI 的命令和事件目录（`cargo run -p substrate-host-contract --all-features --bin substrate-messages`）以及 Tauri 插件。 |
 
-旧 `substrate-platform` crate 的迁移说明见 [迁移指南](docs/migration-waves-9-11.md)。
+旧 `substrate-platform` crate 的迁移说明见 [迁移指南](docs/migration-waves-9-11.zh-CN.md)。
 
 `ui/src/inspector` 中的 `DataInspector` 将 Substrate Data 的 JSON 值及其 `ShapeDoc`（`{ root, defs }`）呈现为属性树，支持结构体、列表、映射、可选值、枚举及带类型的标量。属性包括 `shape`（JSON，解析错误为 `InspectorError`，或 `ShapeDescription`）、`value`、`readOnly`（默认 true）、`onEdit(path, value)`（可编辑时调用，依据形状验证值）、`diagnostics`（`{ path, message }`，显示在行及祖先节点）和 `rootName`。同时导出纯模型 `parseShapeDescription` 和 `buildRows`。宿主决定如何处理编辑，以及允许访问哪些路径。
 

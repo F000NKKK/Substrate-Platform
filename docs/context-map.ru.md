@@ -2,7 +2,7 @@
 
 [English](context-map.md) | Русский | [简体中文](context-map.zh-CN.md)
 
-Ограниченные контексты Substrate Platform и их связи ([Craftbook §7.2](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#72-bounded-contexts-and-the-context-map)). Терминология описана в [глоссарии](glossary.md).
+Ограниченные контексты Substrate Platform и их связи ([Craftbook §7.2](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#72-bounded-contexts-and-the-context-map)). Терминология описана в [глоссарии](glossary.ru.md).
 
 ## Текущее состояние
 

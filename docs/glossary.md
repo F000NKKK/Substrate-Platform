@@ -1,5 +1,7 @@
 # Glossary
 
+English | [Русский](glossary.ru.md) | [简体中文](glossary.zh-CN.md)
+
 The ubiquitous language of Substrate-Platform, per bounded context (Craftbook
 [§7.1](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#71-ubiquitous-language)).
 The code uses these words and the glossary uses the code's; renaming one
@@ -10,7 +12,7 @@ renames the other in the same change. Contexts are listed in
 
 | Term | Meaning | In code |
 |---|---|---|
-| Message | Text for the user: an English template with `{name}` placeholders, and their values. The template is the key the UI's translation catalogs use. | `message::Message` |
+| Message | Text for the user: an English template with `{name}` placeholders, and their values. The template is the key the UI's translation catalogs use. | `substrate_message::Message` |
 | Template | One message's English text, declared once in its module's `messages!` block. | `messages!`, `*::messages::*` |
 | Verbatim | Text that is not ours to translate: a tool's own output. | `Message::verbatim` |
 | Error | Why an operation failed, as a typed enum per family; the interface turns it into a `Message` once, on the way out. | `substrate_git_domain::GitError`, `substrate_search_domain::SearchError`, `substrate_lsp_domain::LspError`, `substrate_dap_domain::DapError`, `substrate_workspace_fs::FsError`, `substrate_state_json::StateError`, `substrate_process::ProcessError`, `substrate_project_domain::ProjectError`, `substrate_workspace_domain::WorkspaceError`, `substrate_terminal_domain::TerminalError`, `substrate_run_toml::FileError` |
@@ -122,7 +124,7 @@ renames the other in the same change. Contexts are listed in
 | Project | A project's contents as its project file describes them. | `substrate_project_domain::Project` |
 | Project entry | A project as its solution lists it. | `substrate_project_domain::ProjectEntry` |
 | Solution folder | A folder of the solution's tree that is not one on disk. | `substrate_project_domain::SolutionFolder` |
-| Configuration | A build configuration on a platform: `Debug|Any CPU`. | `substrate_project_domain::Configuration` |
+| Configuration | A build configuration on a platform: `Debug\|Any CPU`. | `substrate_project_domain::Configuration` |
 | Section | Settings a format keeps beyond the model, in order. | `substrate_project_domain::Section` |
 | Format | How a solution or project file is read and written; the product's. | `substrate_project_app::ports::SolutionFormat`, `substrate_project_app::ports::ProjectFormat` |
 | Project standard | A kind of project, told by marker files. | `substrate_project_domain::ProjectStandard` |
@@ -198,3 +200,7 @@ renames the other in the same change. Contexts are listed in
 | Semantic snapshot | Analyzer-supplied roles and ranges for one exact document revision. The editor owns styling and discards results for different text. | `TextEditorProps.semanticSnapshot`, `SymbolRange` |
 | XML vocabulary | Describes allowable child elements, attributes, and values, with optional documentation. Plain XML still supports closing tags and standard attributes. | `XmlSchema`, `xmlSchemaLanguage` |
 | JSON schema association | An application can supply schemas to the JSON editor; documents cannot cause network requests for unrecognized schema URLs. | `JsonEditorProps.schemas` |
+| CodeLens | A reference count or action rendered above its declaration with local line spacing. | `LspCodeLens`, `codeLensRows` |
+| Document highlights | Ranges the language server reports for occurrences in the current document. | `LspDocumentHighlight`, `documentHighlights` |
+| Find references | Requests the references of a symbol and presents the server results. | `findReferences`, `textDocument/references` |
+| Client command | A configured alias for a supported generic editor action, not an arbitrary command. | `substrate_lsp_domain::{ClientCommand, ClientAction}` |
