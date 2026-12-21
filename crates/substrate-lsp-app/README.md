@@ -4,7 +4,10 @@ A running language server spoken to over the Language Server Protocol
 (`Client`): requests matched to their responses by id, notifications both ways,
 the server's own requests answered (semantic-token and `CodeLens` refresh reach
 the notification listener), the document lifecycle
-(`didOpen`/`didChange`/`didClose`) and the `initialize`…`exit` handshake.
+(`didOpen`/`didChange`/`didClose`) and the `initialize`…`exit` handshake. The
+caller supplies any explicitly supported client-command IDs during
+initialization; the language server can announce them through the shared
+experimental commands capability.
 
 **Layer and context:** app · language-server
 

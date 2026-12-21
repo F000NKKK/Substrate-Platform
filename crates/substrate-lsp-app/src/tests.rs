@@ -162,6 +162,7 @@ fn initialize_names_the_workspace_then_says_initialized() {
                     "requests": {"full": true}, "tokenTypes": ["customType", "function"],
                     "tokenModifiers": [], "formats": ["relative"]
                 })),
+                &["example.showReferences".to_string()],
             )
         })
     };
@@ -258,6 +259,10 @@ fn a_request_without_an_answer_times_out_and_is_cancelled() {
 }
 
 fn assert_code_lens_capabilities(capabilities: &Value) {
+    assert_eq!(
+        capabilities["experimental"]["commands"]["commands"],
+        json!(["example.showReferences"])
+    );
     assert_eq!(
         capabilities["workspace"]["codeLens"]["refreshSupport"],
         true

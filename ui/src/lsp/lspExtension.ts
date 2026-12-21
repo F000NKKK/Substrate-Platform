@@ -255,9 +255,9 @@ class DocumentSync {
             for (let j = 0; j < batch.length; j++) lenses[lenses.indexOf(batch[j])] = resolved[j];
           }
         }
-        if (current()) showCodeLenses(this.view, lenses, this.lensCommands, this.executeLens);
+        if (current()) showCodeLenses(this.view, lenses, this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
       } catch {
-        if (current()) showCodeLenses(this.view, [], this.lensCommands, this.executeLens);
+        if (current()) showCodeLenses(this.view, [], this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
       }
     }, delay);
   }

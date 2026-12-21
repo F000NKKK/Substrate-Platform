@@ -27,6 +27,24 @@ assert!(languages.find("rust").is_some());
 # Ok::<(), substrate_lsp_domain::LspError>(())
 ```
 
+## Editor actions
+
+The product may opt into server-specific client-command names without
+adding language-specific code to the editor. The action value is a
+language-neutral, validated member of `ClientAction`:
+
+```toml
+[language.example]
+extensions = ["ex"]
+[language.example.server]
+command = "example-lsp"
+client_commands = [{ name = "example.showReferences", action = "show_references" }]
+```
+
+The client advertises the name during initialization; the renderer accepts
+only the mapped reference action with a valid document target and locations.
+Unknown action values are rejected when the catalog is parsed.
+
 ## Depends on / used by
 
 Depends on [`substrate-lsp-domain`](../substrate-lsp-domain/README.md). Used by

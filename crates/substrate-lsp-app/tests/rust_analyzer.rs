@@ -42,6 +42,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
                 "tokenModifiers": ["declaration", "definition", "readonly"],
                 "formats": ["relative"]
             })),
+            &[],
         )
         .unwrap();
     assert!(capabilities.get("hoverProvider").is_some());
@@ -175,4 +176,70 @@ fn eventually(
     Err(format!(
         "{method} did not return the expected result: {preview}"
     ))
+}
+
+#[test]
+#[ignore = "needs rust-analyzer"]
+fn rust_analyzer_resolves_advertised_reference_commands() {
+    let dir = std::env::temp_dir().join(format!("substrate-lens-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        "[package]\nname = \"lens_probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    let main = dir.join("src/lib.rs");
+    let text = concat!(
+        "pub struct Reader;\n",
+        "impl Reader { pub fn read(&self) -> u32 { 42 } }\n",
+        "pub fn demo() -> u32 { let r = Reader; r.read() }\n"
+    );
+    std::fs::write(&main, text).unwrap();
+    let server = ServerDefinition::new("rust-analyzer");
+    let client = Client::start(&SystemLauncher, &server, &dir, LogSink::new(), |_| {}).unwrap();
+    let capabilities = client
+        .initialize(
+            &dir,
+            Some(json!({
+                "checkOnSave": false,
+                "lens": {
+                    "references": { "adt": { "enable": true }, "method": { "enable": true } },
+                    "run": { "enable": false }, "debug": { "enable": false }
+                }
+            })),
+            None,
+            &["rust-analyzer.showReferences".to_string()],
+        )
+        .unwrap();
+    assert_eq!(capabilities["codeLensProvider"]["resolveProvider"], true);
+    client.did_open(&main, "rust", 1, text).unwrap();
+    assert_reference_lens(&client, &uri::from_path(&main));
+    client.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+fn assert_reference_lens(client: &Client, uri: &str) {
+    eventually(
+        client,
+        "textDocument/codeLens",
+        &json!({ "textDocument": {"uri": uri} }),
+        |result| {
+            result.as_array().is_some_and(|items| {
+                items.iter().any(|lens| {
+                    let Ok(resolved) = client.request("codeLens/resolve", lens.clone()) else {
+                        return false;
+                    };
+                    let command = &resolved["command"];
+                    command["command"] == "rust-analyzer.showReferences"
+                        && command["arguments"][0] == uri
+                        && command["arguments"][2].as_array().is_some_and(|locations| {
+                            locations
+                                .iter()
+                                .any(|location| location["range"]["start"]["line"] == 2)
+                        })
+                })
+            })
+        },
+    )
+    .expect("actual rust-analyzer reference lens with a source location");
 }

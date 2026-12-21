@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 /// What every Substrate editor can show: the common language features, as
 /// plain text or Markdown.
-pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
+pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String]) -> Value {
     let markup = json!(["markdown", "plaintext"]);
     let mut capabilities = json!({
         "general": { "positionEncodings": ["utf-16"] },
@@ -50,6 +50,9 @@ pub(crate) fn client(semantic_tokens: Option<Value>) -> Value {
     if let Some(semantic_tokens) = semantic_tokens {
         capabilities["textDocument"]["semanticTokens"] = semantic_tokens;
         capabilities["workspace"]["semanticTokens"] = json!({ "refreshSupport": true });
+    }
+    if !client_commands.is_empty() {
+        capabilities["experimental"]["commands"]["commands"] = json!(client_commands);
     }
     capabilities
 }

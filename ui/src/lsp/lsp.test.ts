@@ -825,3 +825,44 @@ it("discards a CodeLens reply superseded by a server refresh on the same documen
     expect(view.dom.querySelector(".cm-lsp-code-lens-link")?.textContent).toBe("References: 7");
   } finally { view.destroy(); }
 });
+
+it("maps only declared client commands to reference searches and validates the target document", async () => {
+  const { host } = fakeHost();
+  host.languages = async () => [{ id: "rust", extensions: ["rs"], fileNames: [], hasServer: true, clientCommands: { "example.references": "showReferences" } }];
+  vi.mocked(host.start).mockResolvedValue({
+    referencesProvider: true, codeLensProvider: {},
+    executeCommandProvider: { commands: ["example.references"] },
+  });
+  const docUri = "file:///w/src/main.rs";
+  const position = {line: 0, character: 3};
+  const location = {uri: docUri, range: {start: {line:1,character:0}, end: {line:1,character:1}}};
+  const lens = (command: string, uri = docUri, pos = position) => ({
+    range: { start: position, end: {line:0,character:4} },
+    command: { title: "References", command, arguments: [uri, pos, [location]] },
+  });
+  let received: unknown;
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method === "textDocument/codeLens") return [
+      lens("example.references"),
+      lens("unknown.references"),
+      lens("example.references", "file:///other.rs"),
+      lens("example.references", docUri, {line:0,character:999}),
+      { ...lens("example.references"), command: { title: "Bad reference list", command: "example.references", arguments: [docUri, position, [123]] } },
+    ] as T;
+    if (method === "textDocument/references") {
+      received = params;
+      return [location] as T;
+    }
+    return null as T;
+  };
+  const { getFindResults, clearFindResults } = await import("../search/findStore");
+  const view = editor(host, "fn A() {}\nA()");
+  try {
+    await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-code-lens-link")).toHaveLength(1));
+    const link = view.dom.querySelector<HTMLButtonElement>(".cm-lsp-code-lens-link");
+    expect(link?.textContent).toBe("References: 1");
+    link?.click();
+    await vi.waitFor(() => expect(getFindResults().references?.count).toBe(1));
+    expect(received).toEqual({ textDocument: {uri:docUri}, position, context:{includeDeclaration:false} });
+  } finally { clearFindResults(); view.destroy(); }
+});

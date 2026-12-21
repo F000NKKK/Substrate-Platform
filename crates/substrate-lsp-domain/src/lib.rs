@@ -20,4 +20,4 @@ pub use language::Language;
 pub use languages::Languages;
 pub use lsp_error::LspError;
 pub use notification::Notification;
-pub use server_definition::ServerDefinition;
+pub use server_definition::{ClientAction, ClientCommand, ServerDefinition};

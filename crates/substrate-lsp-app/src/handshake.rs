@@ -19,6 +19,7 @@ impl Client {
         root: &Path,
         initialization_options: Option<Value>,
         semantic_tokens: Option<Value>,
+        client_commands: &[String],
     ) -> Result<Value, LspError> {
         let root_uri = uri::from_path(root);
         let folder_name = root
@@ -29,7 +30,7 @@ impl Client {
             "clientInfo": { "name": "substrate-platform", "version": env!("CARGO_PKG_VERSION") },
             "rootUri": root_uri,
             "workspaceFolders": [{ "uri": root_uri, "name": folder_name }],
-            "capabilities": capabilities::client(semantic_tokens),
+            "capabilities": capabilities::client(semantic_tokens, client_commands),
         });
         if let Some(options) = initialization_options {
             params["initializationOptions"] = options;

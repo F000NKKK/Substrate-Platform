@@ -3877,7 +3877,7 @@ dependencies = [
 
 [[package]]
 name = "substrate-host-contract"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "substrate-dap-domain",
  "substrate-git-domain",
@@ -3979,7 +3979,7 @@ version = "0.1.1"
 
 [[package]]
 name = "substrate-lsp-app"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "substrate-framing",
@@ -3993,7 +3993,7 @@ dependencies = [
 
 [[package]]
 name = "substrate-lsp-domain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "substrate-message",
@@ -4002,7 +4002,7 @@ dependencies = [
 
 [[package]]
 name = "substrate-lsp-toml"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4473,7 +4473,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-substrate"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",

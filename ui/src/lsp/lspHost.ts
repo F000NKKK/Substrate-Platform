@@ -3,6 +3,9 @@ import { events, substrate } from "../infra/host/host.generated";
 import { invokeCommand, type HostCommand } from "../infra/host/invokeCommand";
 import { semanticTokenClientCapability } from "./semanticTokens";
 
+/** The renderer's supported, language-neutral client actions. */
+export type ClientAction = "showReferences";
+
 /** A language as the host knows it: its files and whether a server serves it. */
 export interface LanguageInfo {
   id: string;
@@ -11,6 +14,8 @@ export interface LanguageInfo {
   /** Whole file names (`Cargo.lock`), compared exactly. */
   fileNames: string[];
   hasServer: boolean;
+  /** Explicit mapping declared by the product, not an arbitrary command. */
+  clientCommands?: Readonly<Record<string, ClientAction>>;
 }
 
 /** What a server said unasked (`textDocument/publishDiagnostics`, `window/logMessage`…). */

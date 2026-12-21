@@ -5,6 +5,32 @@ use std::path::Path;
 
 use serde_json::Value;
 
+/// Editor-owned actions that a product may explicitly map a server command to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientAction {
+    /// Display references to a declaration.
+    ShowReferences,
+}
+
+impl ClientAction {
+    /// The stable action identifier passed to the renderer.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::ShowReferences => "showReferences",
+        }
+    }
+}
+
+/// One explicitly configured command name and its editor-owned action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClientCommand {
+    /// The command identifier understood by the language server.
+    pub name: String,
+    /// The supported action performed by the editor.
+    pub action: ClientAction,
+}
+
 /// How a language server is started.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerDefinition {
@@ -16,6 +42,8 @@ pub struct ServerDefinition {
     pub env: BTreeMap<String, String>,
     /// What `initialize` passes on to it as `initializationOptions`.
     pub initialization_options: Option<Value>,
+    /// Client command names expressly assigned to editor-owned actions.
+    pub client_commands: Vec<ClientCommand>,
 }
 
 impl ServerDefinition {
@@ -27,6 +55,7 @@ impl ServerDefinition {
             args: Vec::new(),
             env: BTreeMap::new(),
             initialization_options: None,
+            client_commands: Vec::new(),
         }
     }
 

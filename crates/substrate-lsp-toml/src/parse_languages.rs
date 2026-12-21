@@ -1,6 +1,8 @@
 //! Parsing the list of languages.
 
-use substrate_lsp_domain::{Languages, LspError};
+use std::collections::BTreeSet;
+
+use substrate_lsp_domain::{Language, Languages, LspError};
 
 use crate::language_file_dto::LanguageFileDto;
 
@@ -13,12 +15,24 @@ pub fn parse_languages(text: &str) -> Result<Languages, LspError> {
     let file: LanguageFileDto = toml::from_str(text).map_err(|error| LspError::InvalidList {
         reason: error.message().to_string(),
     })?;
-    Ok(Languages::new(
-        file.language
-            .into_iter()
-            .map(|(id, language)| language.into_language(id))
-            .collect(),
-    ))
+    let languages: Vec<Language> = file
+        .language
+        .into_iter()
+        .map(|(id, language)| language.into_language(id))
+        .collect();
+    for language in &languages {
+        if let Some(server) = &language.server {
+            let mut names = BTreeSet::new();
+            for command in &server.client_commands {
+                if command.name.trim().is_empty() || !names.insert(&command.name) {
+                    return Err(LspError::InvalidList {
+                        reason: format!("invalid or duplicate client command in {}", language.id),
+                    });
+                }
+            }
+        }
+    }
+    Ok(Languages::new(languages))
 }
 
 #[cfg(test)]
@@ -34,7 +48,7 @@ mod tests {
     const LIST: &str = r#"
         [language.rust]
         extensions = ["rs"]
-        server = { command = "/opt/bin/rust-analyzer" }
+        server = { command = "/opt/bin/rust-analyzer", client_commands = [{ name = "example.showReferences", action = "show_references" }] }
 
         [language.toml]
         extensions = [".toml"]
@@ -56,10 +70,37 @@ mod tests {
 
         let rust = languages.find("rust").unwrap().server.as_ref().unwrap();
         assert_eq!(rust.name(), "rust-analyzer");
+        assert_eq!(rust.client_commands[0].name, "example.showReferences");
+        assert_eq!(rust.client_commands[0].action.name(), "showReferences");
         let python = languages.find("python").unwrap().server.as_ref().unwrap();
         assert_eq!(python.args, ["--stdio"]);
         assert_eq!(python.initialization_options, Some(json!({ "a": 1 })));
         assert!(languages.find("toml").unwrap().server.is_none());
+    }
+
+    #[test]
+    fn unknown_client_actions_are_rejected() {
+        let list = r#"
+          [language.example]
+          extensions = ["ex"]
+          server = { command = "example", client_commands = [{ name = "example.unknown", action = "arbitrary_shell" }] }
+        "#;
+        assert!(parse_languages(list).is_err());
+    }
+
+    #[test]
+    fn duplicate_client_command_names_are_rejected() {
+        let list = r#"
+          [language.example]
+          extensions = ["ex"]
+          [language.example.server]
+          command = "example"
+          client_commands = [
+            { name = "example.refs", action = "show_references" },
+            { name = "example.refs", action = "show_references" }
+          ]
+        "#;
+        assert!(parse_languages(list).is_err());
     }
 
     #[test]

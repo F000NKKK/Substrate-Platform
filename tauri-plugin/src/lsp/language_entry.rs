@@ -1,5 +1,7 @@
 //! A language, for the UI.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 /// A language as the UI picks a file's by: its id, its files, whether a
@@ -15,4 +17,6 @@ pub(crate) struct LanguageEntry {
     pub(super) file_names: Vec<String>,
     /// Whether a server serves it.
     pub(super) has_server: bool,
+    /// Explicit command-to-action mappings for this language server.
+    pub(super) client_commands: BTreeMap<String, &'static str>,
 }

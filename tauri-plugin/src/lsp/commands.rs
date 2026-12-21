@@ -8,6 +8,7 @@
     reason = "Tauri hands a command its arguments by value: `State` and deserialized parameters cannot be borrowed"
 )]
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -38,6 +39,13 @@ pub(crate) fn lsp_languages(languages: State<'_, Languages>) -> Vec<LanguageEntr
             extensions: l.extensions.clone(),
             file_names: l.file_names.clone(),
             has_server: l.server.is_some(),
+            client_commands: l.server.as_ref().map_or_else(BTreeMap::new, |server| {
+                server
+                    .client_commands
+                    .iter()
+                    .map(|command| (command.name.clone(), command.action.name()))
+                    .collect()
+            }),
         })
         .collect()
 }
@@ -125,6 +133,11 @@ fn launch<R: Runtime>(
         &dir,
         definition.initialization_options.clone(),
         semantic_tokens,
+        &definition
+            .client_commands
+            .iter()
+            .map(|command| command.name.clone())
+            .collect::<Vec<_>>(),
     ) {
         Ok(capabilities) => Ok(Server {
             client,

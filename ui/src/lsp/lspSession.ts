@@ -3,7 +3,7 @@ import { clearDiagnostics, setDiagnostics, type Diagnostic } from "../infra/diag
 import { errorText } from "../infra/i18n";
 import { reportError } from "../output/reportError";
 import { toDiagnostics, type LspDiagnostic } from "./convert";
-import type { LspHost } from "./lspHost";
+import type { ClientAction, LspHost } from "./lspHost";
 import { pathFromUri, uriFromPath } from "./uri";
 
 /** The Error List's set for a server's diagnostics of one file. */
@@ -25,6 +25,7 @@ export class LspSession {
   private closing?: Promise<void>;
   private readonly semanticRefresh = new Set<() => void>();
   private readonly codeLensRefresh = new Set<() => void>();
+  clientCommands: Readonly<Record<string, ClientAction>> = {};
   private readonly documentVersions = new Map<string, number>();
 
   constructor(
@@ -40,6 +41,9 @@ export class LspSession {
       const key = sessionKey(this.host, this.root, this.language);
       this.started = Promise.resolve(closingSessions.get(key)).catch(() => {}).then(async () => {
         await watchNotifications(this.host).catch(() => {});
+        if (this.closing) return;
+        const languages = await this.host.languages().catch(() => []);
+        this.clientCommands = languages.find(language => language.id === this.language)?.clientCommands ?? {};
         if (this.closing) return;
         return this.host.start(this.root, this.language);
       }).catch((err) => {

@@ -1,7 +1,9 @@
 import { StateEffect, StateField, type Text } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
-import { validUtf16Boundary, type LspRange } from "./convert";
+import { validUtf16Boundary, type LspPosition, type LspRange } from "./convert";
+import type { ClientAction } from "./lspHost";
+import { pathFromUri, uriFromPath } from "./uri";
 import { findReferences } from "./languageIntelligence";
 
 export interface LspCodeLens {
@@ -70,11 +72,48 @@ function validOffset(doc: Text, range: LspRange | undefined): number | undefined
   return validUtf16Boundary(line.text, pos.character) ? line.from + pos.character : undefined;
 }
 
+function isReferenceClientCommand(name: string, commands: Readonly<Record<string, ClientAction>>): boolean {
+  return name === "substrate.findReferences" || name === "editor.action.showReferences"
+    || (Object.hasOwn(commands, name) && commands[name] === "showReferences");
+}
+
+function isLocation(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const location = value as { uri?: unknown; range?: Partial<LspRange> };
+  const position = (pos: LspPosition | undefined) => !!pos
+    && Number.isSafeInteger(pos.line) && pos.line >= 0
+    && Number.isSafeInteger(pos.character) && pos.character >= 0;
+  return typeof location.uri === "string" && location.uri.length > 0
+    && position(location.range?.start) && position(location.range?.end);
+}
+
+/** Resolve only a recognized editor action; server-supplied command names
+ * and arguments never become arbitrary JavaScript. */
+function referenceTarget(
+  doc: Text, offset: number, command: NonNullable<LspCodeLens["command"]>,
+  clientCommands: Readonly<Record<string, ClientAction>>, documentUri: string,
+): { offset: number; count: number } | undefined {
+  if (command.command === "substrate.findReferences") {
+    const count = command.arguments?.[0];
+    return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? { offset, count } : undefined;
+  }
+  if (!isReferenceClientCommand(command.command, clientCommands)) return undefined;
+  const [uri, position, locations] = command.arguments ?? [];
+  if (typeof uri !== "string" || !Array.isArray(locations) || !locations.every(isLocation)
+      || !position || typeof position !== "object") return undefined;
+  const path = pathFromUri(uri);
+  if (path === undefined || uriFromPath(path) !== documentUri) return undefined;
+  const at = position as LspPosition;
+  const target = validOffset(doc, { start: at, end: at });
+  return target === undefined ? undefined : { offset: target, count: locations.length };
+}
+
 /** Standard LSP CodeLens results; arbitrary client-side commands are never
  * executed. Reference counts use a documented, language-neutral editor command. */
 export function showCodeLenses(
   view: EditorView, items: readonly LspCodeLens[],
-  serverCommands: readonly string[], execute: (command: NonNullable<LspCodeLens["command"]>) => void,
+  serverCommands: readonly string[], clientCommands: Readonly<Record<string, ClientAction>>, documentUri: string,
+  execute: (command: NonNullable<LspCodeLens["command"]>) => void,
 ) {
   const doc = view.state.doc;
   const rows = new Map<number, Lens[]>();
@@ -82,14 +121,12 @@ export function showCodeLenses(
     const offset = validOffset(doc, item?.range);
     const command = item.command;
     if (offset === undefined || !command || typeof command.title !== "string") continue;
-    const count = command.command === "substrate.findReferences" ? command.arguments?.[0]
-      : command.command === "editor.action.showReferences" && Array.isArray(command.arguments?.[2]) ? command.arguments[2].length
-      : undefined;
-    const reference = typeof count === "number" && Number.isSafeInteger(count) && count >= 0;
-    if (!reference && !serverCommands.includes(command.command)) continue;
+    const reference = referenceTarget(doc, offset, command, clientCommands, documentUri);
+    if (!reference && (isReferenceClientCommand(command.command, clientCommands)
+        || !serverCommands.includes(command.command))) continue;
     const line = doc.lineAt(offset);
     const lenses = rows.get(line.from) ?? [];
-    lenses.push({ offset, title: command.title, count: reference ? count : undefined, command: reference ? undefined : command });
+    lenses.push({ offset: reference?.offset ?? offset, title: command.title, count: reference?.count, command: reference ? undefined : command });
     rows.set(line.from, lenses);
   }
   const ranges = [...rows].map(([from, lenses]) => {
@@ -106,4 +143,5 @@ export function showCodeLenses(
 // with the LSP CodeLens.range.start identifying the declaration. count excludes
 // the declaration. The click re-queries textDocument/references to use the
 // current project snapshot; other servers can use editor.action.showReferences
-// with its standard location array, or their advertised executeCommand IDs.
+// with its standard location array, a configured alias for showReferences,
+// or their advertised executeCommand IDs.

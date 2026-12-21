@@ -4,7 +4,9 @@ Language servers' vocabulary: the languages a product knows and the server each
 is served by (`Languages`, `Language`, `ServerDefinition`), what a server says
 unasked (`Notification`), the `file://` URIs it names documents by (`uri`) and
 why talking to a server fails (`LspError`). Params and results stay JSON
-values. No I/O, no serde derives.
+values. No I/O, no serde derives. A server may declare an explicit mapping
+from its client-command names to supported editor actions (`ClientAction`);
+no arbitrary command is executed by the editor.
 
 **Layer and context:** domain · language-server
 
