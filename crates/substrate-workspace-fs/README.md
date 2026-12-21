@@ -1,5 +1,7 @@
 # substrate-workspace-fs
 
+For a reviewed bulk text change, `replace_text_batch` compares exact preview snapshots, stages sibling replacement and recovery files, and uses an atomic rename for each individual file. Ordinary failures roll back prior replacements without overwriting concurrent edits; failed rollback returns preserved recovery paths. It is not a crash-atomic multi-file filesystem transaction. The caller must authorize every path first.
+
 **English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
 
 [![crates.io](https://img.shields.io/crates/v/substrate-workspace-fs.svg)](https://crates.io/crates/substrate-workspace-fs) [![docs.rs](https://docs.rs/substrate-workspace-fs/badge.svg)](https://docs.rs/substrate-workspace-fs)

@@ -15,9 +15,11 @@ mod fs_error;
 mod fs_error_message;
 pub mod messages;
 mod read_text;
+mod text_batch;
 
 pub use copy::copy_new;
 pub use directory_watcher::{DEFAULT_QUIET, DirectoryWatcher};
 pub use disk_paths::DiskPaths;
 pub use fs_error::FsError;
 pub use read_text::read_text;
+pub use text_batch::{TextBatchError, TextReplacement, replace_text_batch};
