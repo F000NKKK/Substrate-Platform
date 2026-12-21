@@ -715,7 +715,7 @@ it("renders CodeLens as local block widgets and searches the declaration without
     command: { title: `References: ${count}`, command: "substrate.findReferences", arguments: [count] },
   });
   host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
-    if (method === "textDocument/codeLens") return [lens(0, 3, 1), lens(2, 3, 0), lens(99, 0, 99)] as T;
+    if (method === "textDocument/codeLens") return [lens(0, 3, 1), lens(2, 3, 100), lens(99, 0, 99)] as T;
     if (method !== "textDocument/references") return null as T;
     received = params;
     return [{ uri: "file:///w/src/main.rs", range: { start: {line: 1, character: 0}, end: {line: 1, character: 1} } }] as T;
@@ -726,7 +726,7 @@ it("renders CodeLens as local block widgets and searches the declaration without
   try {
     await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-code-lens")).toHaveLength(2));
     const links = [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-lsp-code-lens-link")];
-    expect(links.map(link => link.textContent)).toEqual(["References: 1", "References: 0"]);
+    expect(links.map(link => link.textContent)).toEqual(["References: 1", "References: 99+"]);
     const positions: number[] = [];
     view.state.field(codeLensRows).between(0, view.state.doc.length, (from) => { positions.push(from); });
     expect(positions).toEqual([0, view.state.doc.line(3).from]);

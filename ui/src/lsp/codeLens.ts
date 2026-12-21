@@ -33,7 +33,7 @@ class LensRow extends WidgetType {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "cm-lsp-code-lens-link";
-      button.textContent = lens.count !== undefined ? t("References: {count}", { count: lens.count }) : lens.title;
+      button.textContent = lens.count !== undefined ? t("References: {count}", { count: lens.count > 99 ? "99+" : lens.count }) : lens.title;
       button.title = button.textContent;
       button.addEventListener("mousedown", event => event.preventDefault());
       button.addEventListener("click", event => {
