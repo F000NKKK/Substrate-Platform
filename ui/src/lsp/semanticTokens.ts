@@ -1,4 +1,5 @@
 import type { Text } from "@codemirror/state";
+import { validUtf16Boundary } from "./convert";
 import type { SymbolRange, SymbolRole } from "./languageSymbols";
 
 const tokenRoles = new Map<string, SymbolRole>([
@@ -24,32 +25,39 @@ export function semanticTokenClientCapability() {
 
 interface SemanticCapability {
   full?: boolean | { delta?: boolean };
-  legend?: { tokenTypes?: string[] };
+  legend?: { tokenTypes?: string[]; tokenModifiers?: string[] };
 }
 
-export function semanticLegend(capabilities: unknown): readonly string[] | undefined {
+interface SemanticLegend {
+  tokenTypes: readonly string[];
+  tokenModifiers: readonly string[];
+}
+
+export function semanticLegend(capabilities: unknown): SemanticLegend | undefined {
   const provider = (capabilities as { semanticTokensProvider?: SemanticCapability } | null)?.semanticTokensProvider;
-  return provider?.full && Array.isArray(provider.legend?.tokenTypes) ? provider.legend.tokenTypes : undefined;
+  if (!provider?.full || !Array.isArray(provider.legend?.tokenTypes)) return;
+  return { tokenTypes: provider.legend.tokenTypes, tokenModifiers: Array.isArray(provider.legend.tokenModifiers) ? provider.legend.tokenModifiers : [] };
 }
-
 /** Decode the server's UTF-16 LSP relative semantic tokens; never infer a role from spelling. */
-export function lspSemanticRanges(doc: Text, legend: readonly string[], data: readonly number[]) {
+export function lspSemanticRanges(doc: Text, legend: SemanticLegend, data: readonly number[]) {
   const ranges: SymbolRange[] = [];
   if (data.length % 5 !== 0) return ranges;
+  const deprecatedBit = legend.tokenModifiers.indexOf("deprecated");
+  const deprecatedMask = deprecatedBit >= 0 && deprecatedBit < 31 ? 2 ** deprecatedBit : 0;
   let line = 0;
   let column = 0;
   for (let index = 0; index < data.length; index += 5) {
-    const [deltaLine, deltaColumn, length, tokenType] = data.slice(index, index + 4);
-    if (![deltaLine, deltaColumn, length, tokenType].every((n) => Number.isSafeInteger(n) && n >= 0)) return [];
+    const [deltaLine, deltaColumn, length, tokenType, modifiers] = data.slice(index, index + 5);
+    if (![deltaLine, deltaColumn, length, tokenType, modifiers].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 0x7fffffff)) return [];
     line += deltaLine;
     column = deltaLine === 0 ? column + deltaColumn : deltaColumn;
-    const kind = tokenRoles.get(legend[tokenType]);
+    const kind = tokenRoles.get(legend.tokenTypes[tokenType]);
     if (line >= doc.lines) return [];
     const row = doc.line(line + 1);
-    if (length <= 0 || column + length > row.length) return [];
+    if (length <= 0 || !validUtf16Boundary(row.text, column) || !validUtf16Boundary(row.text, column + length)) return [];
     if (!kind) continue;
     const from = row.from + column;
-    ranges.push({ from, to: from + length, kind });
+    ranges.push({ from, to: from + length, kind, ...((modifiers & deprecatedMask) !== 0 ? { deprecated: true } : {}) });
   }
   return ranges;
 }

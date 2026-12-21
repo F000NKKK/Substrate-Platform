@@ -270,6 +270,10 @@ fn a_request_without_an_answer_times_out_and_is_cancelled() {
 
 fn assert_editor_capabilities(capabilities: &Value) {
     assert_eq!(
+        capabilities["textDocument"]["completion"]["completionItem"]["tagSupport"]["valueSet"],
+        json!([1])
+    );
+    assert_eq!(
         capabilities["textDocument"]["completion"]["completionList"]["itemDefaults"],
         json!(["editRange", "data"])
     );

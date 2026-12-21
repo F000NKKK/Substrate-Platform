@@ -15,6 +15,7 @@ export interface SymbolRange {
   from: number;
   to: number;
   kind: SymbolRole;
+  deprecated?: boolean;
   definition?: { from: number; to: number };
   projectDefinition?: { path: string; line: number; column: number; line_text?: string };
   documentation?: string;
@@ -39,15 +40,15 @@ export const languageSymbols = StateField.define<Symbols>({
 });
 
 /** The single symbol the current analyzer actually resolved at a source position. */
-export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole; from: number } | undefined {
+export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole; from: number; deprecated?: boolean } | undefined {
   const ranges = state.field(languageSymbols, false)?.ranges;
   const hit = ranges?.find(({ from, to }) => from <= position && position < to);
   if (!hit) return undefined;
-  return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind, from: hit.from };
+  return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind, from: hit.from, ...(hit.deprecated ? { deprecated: true } : {}) };
 }
 
-export function kindClass(role: SymbolRole): string {
-  return "cm-language-symbol-" + role;
+export function kindClass(role: SymbolRole, deprecated = false): string {
+  return "cm-language-symbol-" + role + (deprecated ? " cm-language-deprecated" : "");
 }
 
 export function completionKindClass(role: SymbolRole): string {
@@ -64,8 +65,8 @@ export function showLanguageSymbols(view: EditorView, text: string, ranges: read
   if (text !== doc.toString()) return;
   const valid = ranges.filter(({ from, to }) =>
     Number.isSafeInteger(from) && Number.isSafeInteger(to) && 0 <= from && from < to && to <= doc.length);
-  const marks = valid.map(({ from, to, kind, definition, projectDefinition }) =>
-    Decoration.mark({ class: kindClass(kind) + (definition || projectDefinition ? " cm-language-definition" : "") }).range(from, to));
+  const marks = valid.map(({ from, to, kind, deprecated, definition, projectDefinition }) =>
+    Decoration.mark({ class: kindClass(kind, deprecated) + (definition || projectDefinition ? " cm-language-definition" : "") }).range(from, to));
   view.dispatch({ effects: setMarks.of({ marks: Decoration.set(marks, true), ranges: valid }) });
 }
 

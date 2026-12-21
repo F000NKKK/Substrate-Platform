@@ -9,6 +9,7 @@ export interface DeclarationSource {
 export interface DocumentationSymbol {
   spelling: string;
   kind: SymbolRole;
+  deprecated?: boolean;
   /** A definition response from the language server, if supplied. */
   source?: DeclarationSource;
   /** Actual LSP label detail following the name, not a parsed signature. */
@@ -57,8 +58,8 @@ function relativeRoles(state: EditorState, start: number, declaration: string): 
   const result: SymbolRange[] = [];
   const end = start + declaration.length;
   for (let i = lowerBound(ranges, start); i < ranges.length && ranges[i].from < end; i++) {
-    const { from, to, kind } = ranges[i];
-    if (to <= end) result.push({ from: from - start, to: to - start, kind });
+    const { from, to, kind, deprecated } = ranges[i];
+    if (to <= end) result.push({ from: from - start, to: to - start, kind, ...(deprecated ? { deprecated: true } : {}) });
   }
   return result;
 }
@@ -75,7 +76,7 @@ export function documentationRoles(
   const escaped = symbol.spelling.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const matches = [...declaration.matchAll(new RegExp(
     String.raw`(?<![\p{ID_Continue}])${escaped}(?![\p{ID_Continue}])`, "gu",
-  ))].map((match) => ({ from: match.index, to: match.index + match[0].length, kind: symbol.kind }));
+  ))].map((match) => ({ from: match.index, to: match.index + match[0].length, kind: symbol.kind, ...(symbol.deprecated ? { deprecated: true } : {}) }));
   // The protocol supplies label + suffix as separate fields. If their
   // concatenation is the end of the header, its offset is unambiguous.
   const label = symbol.labelSuffix === undefined ? undefined : symbol.spelling + symbol.labelSuffix.trimEnd();
@@ -103,8 +104,10 @@ export function documentationRoles(
   if (candidates.length && candidates.every((candidate) =>
     candidate.length === candidates[0].length && candidate.every((range, index) => {
       const first = candidates[0][index];
-      return range.from === first.from && range.to === first.to && range.kind === first.kind;
-    }))) return candidates[0];
+      return range.from === first.from && range.to === first.to && range.kind === first.kind && !!range.deprecated === !!first.deprecated;
+    }))) return candidates[0].map(range => symbol.deprecated && anchors.some(anchor =>
+      anchor.from === range.from && anchor.to === range.to && anchor.kind === range.kind)
+      ? { ...range, deprecated: true } : range);
   return anchors.length === 1 ? anchors : [];
 }
 
@@ -126,14 +129,14 @@ export function colorDocumentationRanges(code: HTMLElement, ranges: readonly Sym
     let rest = node;
     let at = offset;
     while (index < ranges.length && ranges[index].from < end) {
-      const { from, to, kind } = ranges[index];
+      const { from, to, kind, deprecated } = ranges[index];
       const left = Math.max(at, from);
       const right = Math.min(end, to);
       if (left < right) {
         const covered = rest.splitText(left - at);
         rest = covered.splitText(right - left);
         const mark = code.ownerDocument.createElement("span");
-        mark.className = kindClass(kind);
+        mark.className = kindClass(kind, deprecated);
         covered.replaceWith(mark);
         mark.append(covered);
         at = right;

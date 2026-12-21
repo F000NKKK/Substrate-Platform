@@ -1,6 +1,9 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { lspSemanticRanges, semanticLegend, semanticTokenClientCapability } from "./semanticTokens";
+import { lspSemanticRanges as decode, semanticLegend, semanticTokenClientCapability } from "./semanticTokens";
+
+const lspSemanticRanges = (doc: Text, types: readonly string[], data: readonly number[]) =>
+  decode(doc, { tokenTypes: types, tokenModifiers: [] }, data);
 
 describe("LSP semantic tokens", () => {
   it("uses explicit server roles and UTF-16 offsets on each relative row", () => {
@@ -16,7 +19,7 @@ describe("LSP semantic tokens", () => {
 
   it("ignores unsupported servers and malformed ranges", () => {
     expect(semanticLegend({})).toBeUndefined();
-    expect(semanticLegend({semanticTokensProvider: {full: true, legend: {tokenTypes: ["enumMember"]}}})).toEqual(["enumMember"]);
+    expect(semanticLegend({semanticTokensProvider: {full: true, legend: {tokenTypes: ["enumMember"]}}})).toEqual({ tokenTypes: ["enumMember"], tokenModifiers: [] });
     const doc = Text.of(["Reader"]);
     expect(lspSemanticRanges(doc, ["class"], [0,1,8,0,0])).toEqual([]);
     expect(lspSemanticRanges(doc, ["class"], [0,1,2,0])).toEqual([]);
@@ -42,8 +45,8 @@ it("advertises renderer support but decodes a server's independent legend orderi
   const legend = semanticLegend({ semanticTokensProvider: {
     full: true, legend: { tokenTypes: ["parameter", "newServerToken", "method"] },
   } })!;
-  expect(legend).toEqual(["parameter", "newServerToken", "method"]);
-  expect(lspSemanticRanges(Text.of(["a X f"]), legend, [0,0,1,0,0, 0,2,1,1,0, 0,2,1,2,0])).toEqual([
+  expect(legend.tokenTypes).toEqual(["parameter", "newServerToken", "method"]);
+  expect(decode(Text.of(["a X f"]), legend, [0,0,1,0,0, 0,2,1,1,0, 0,2,1,2,0])).toEqual([
     { from: 0, to: 1, kind: "parameter" },
     { from: 4, to: 5, kind: "method" },
   ]);
@@ -69,4 +72,21 @@ it("keeps macros separate from functions and types using only the advertised leg
     {from: 8, to: 14, kind: "method"},
     {from: 15, to: 20, kind: "type"},
   ]);
+});
+
+
+it("reads deprecation from the server modifier order and rejects split Unicode ranges", () => {
+  const legend = semanticLegend({ semanticTokensProvider: {
+    full: true, legend: {
+      tokenTypes: ["method", "variable"],
+      tokenModifiers: ["readonly", "custom", "deprecated"],
+    },
+  } })!;
+  const doc = Text.of(["💡Old Fresh"]);
+  expect(decode(doc, legend, [0,2,3,0,4, 0,4,5,1,1])).toEqual([
+    { from: 2, to: 5, kind: "method", deprecated: true },
+    { from: 6, to: 11, kind: "variable" },
+  ]);
+  expect(decode(doc, legend, [0,1,1,0,4])).toEqual([]);
+  expect(decode(doc, legend, [0,2,3,0,-1])).toEqual([]);
 });

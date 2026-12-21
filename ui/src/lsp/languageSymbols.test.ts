@@ -97,3 +97,20 @@ it("opens a sibling at its declared position and avoids a stale jump in an edite
     initial.destroy();
   }
 });
+
+
+it("renders deprecation independently of symbol colors and removes it on refresh", () => {
+  const text = "Old Fresh";
+  const editor = new EditorView({
+    state: EditorState.create({ doc: text, extensions: [languageSymbols] }),
+    parent: document.body,
+  });
+  const marks = [{ from: 0, to: 3, kind: "method" as const }, { from: 4, to: 9, kind: "method" as const }];
+  try {
+    showLanguageSymbols(editor, text, [{ ...marks[0], deprecated: true }, marks[1]]);
+    expect(editor.contentDOM.querySelector(".cm-language-symbol-method.cm-language-deprecated")?.textContent).toBe("Old");
+    expect(editor.contentDOM.querySelectorAll(".cm-language-symbol-method")).toHaveLength(2);
+    showLanguageSymbols(editor, text, marks);
+    expect(editor.contentDOM.querySelector(".cm-language-deprecated")).toBeNull();
+  } finally { editor.destroy(); }
+});

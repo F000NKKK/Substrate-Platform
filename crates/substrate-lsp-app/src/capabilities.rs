@@ -18,6 +18,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
                     "snippetSupport": false,
                     "documentationFormat": markup,
                     "labelDetailsSupport": true,
+                    "tagSupport": { "valueSet": [1] },
                     "resolveSupport": { "properties": ["documentation", "detail"] },
                 },
             },

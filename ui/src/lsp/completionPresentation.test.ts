@@ -54,3 +54,23 @@ it("colors only the detail's parameters and types using the actual declaration",
     expect((completionOptionDetail(options[0], state) as HTMLElement).querySelector(".cm-language-symbol-parameter")).toBeNull();
   } finally { source.destroy(); }
 });
+
+
+it("marks only server-deprecated completion rows and their information", () => {
+  const state = EditorState.create({ doc: "" });
+  const { options } = toCompletions(state.doc, [
+    { label: "Old", kind: 2, tags: [1], detail: "fn Old()" },
+    { label: "Old", kind: 2, tags: [99], detail: "fn Old(i32)" },
+    { label: "Legacy", deprecated: true, detail: "Legacy API" },
+  ], 0, 0);
+  expect(options.map(completionOptionClass)).toEqual([
+    "sp-completion-kind-method sp-completion-deprecated",
+    "sp-completion-kind-method", "sp-completion-deprecated",
+  ]);
+  const [deprecated, normal, legacy] = options;
+  for (const [option, expected] of [[deprecated, true], [normal, false], [legacy, true]] as const) {
+    if (typeof option.info !== "function") throw new Error("Missing documentation");
+    const panel = option.info(option) as HTMLElement;
+    expect(!!panel.querySelector(".sp-completion-heading.cm-language-deprecated")).toBe(expected);
+  }
+});

@@ -23,6 +23,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     let text = concat!(
         "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n",
         "fn scale(value: i32, factor: i32) -> i32 { value * factor }\n",
+        "#[deprecated]\nfn legacy_api() {}\nfn legacy_use() { legacy_api(); }\n",
     );
     std::fs::write(&main, text).unwrap();
 
@@ -39,7 +40,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
             Some(json!({
                 "requests": {"full": true},
                 "tokenTypes": ["function", "type", "variable", "parameter"],
-                "tokenModifiers": ["declaration", "definition", "readonly"],
+                "tokenModifiers": ["declaration", "definition", "readonly", "deprecated"],
                 "formats": ["relative"]
             })),
             &[],
@@ -56,6 +57,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
 
     verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
+    verify_deprecation(&client, &capabilities, &uri::from_path(&main), &at(6, 21));
     verify_completion(&client, &main, text, &at(2, 15));
     verify_signature(&client, &main, text);
     verify_inlay_hints(&client, &main, text);
@@ -145,6 +147,38 @@ fn verify_semantic_tokens(client: &Client, capabilities: &Value, uri: &str) {
         },
     )
     .expect("rust-analyzer should classify the answer function");
+}
+
+fn verify_deprecation(client: &Client, capabilities: &Value, uri: &str, at: &Value) {
+    let legend = &capabilities["semanticTokensProvider"]["legend"];
+    let bit = legend["tokenModifiers"]
+        .as_array()
+        .and_then(|items| items.iter().position(|item| item == "deprecated"))
+        .expect("server reports deprecated modifier");
+    eventually(
+        client,
+        "textDocument/semanticTokens/full",
+        &json!({ "textDocument": { "uri": uri } }),
+        |result| {
+            result["data"].as_array().is_some_and(|tokens| {
+                tokens.as_chunks::<5>().0.iter().any(|token| {
+                    token[2] == 10 && token[4].as_u64().is_some_and(|mask| mask & (1 << bit) != 0)
+                })
+            })
+        },
+    )
+    .expect("rust-analyzer marks the deprecated API");
+    eventually(client, "textDocument/completion", at, |result| {
+        completion_items(result).is_some_and(|items| {
+            items.iter().any(|item| {
+                item["label"] == "legacy_api"
+                    && item["tags"]
+                        .as_array()
+                        .is_some_and(|tags| tags.contains(&json!(1)))
+            })
+        })
+    })
+    .expect("rust-analyzer declares the deprecated completion tag");
 }
 
 fn verify_completion(client: &Client, main: &std::path::Path, text: &str, params: &Value) {

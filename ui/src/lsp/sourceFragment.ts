@@ -20,7 +20,7 @@ export function sourceFragment(state: EditorState, from: number, to: number, sou
   },from,to);
   const semantic = (source?.semantic ?? state.field(languageSymbols,false)?.ranges ?? [])
     .filter(r=>r.from<to && r.to>from)
-    .map(r=>({from:Math.max(from,r.from),to:Math.min(to,r.to),classes:kindClass(r.kind)}));
+    .map(r=>({from:Math.max(from,r.from),to:Math.min(to,r.to),classes:kindClass(r.kind, r.deprecated)}));
   const points = [...new Set([from,to,...[...lexical,...semantic].flatMap(range=>[range.from,range.to])])].sort((a,b)=>a-b);
   for(let i=1;i<points.length;i++){
     const left=points[i-1],right=points[i],text=(source?.doc??state.doc).sliceString(left,right);
@@ -36,5 +36,5 @@ export function sourceFragment(state: EditorState, from: number, to: number, sou
  * earns that same role, not a local guess based on its spelling. */
 export function renamedSymbolClass(state: EditorState, from: number, to: number, source?:PreviewSource): string | undefined {
   const symbol=(source?.semantic ?? state.field(languageSymbols,false)?.ranges)?.find(range=>range.from===from&&range.to===to);
-  return symbol&&kindClass(symbol.kind);
+  return symbol&&kindClass(symbol.kind, symbol.deprecated);
 }

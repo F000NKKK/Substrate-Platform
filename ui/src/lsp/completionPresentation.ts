@@ -5,7 +5,8 @@ import { colorDocumentationRanges, documentationRoles, type DocumentationSymbol 
 import { completionKindClass, type SymbolRole } from "./languageSymbols";
 
 interface Presentation {
-  symbol: DocumentationSymbol;
+  symbol?: DocumentationSymbol;
+  deprecated?: boolean;
   header?: string;
   sources?: () => readonly EditorState[];
 }
@@ -28,14 +29,15 @@ const explicitRoles = new Map<string, SymbolRole>([
   ["parameter", "parameter"], ["lifetime", "lifetime"], ["decorator", "decorator"], ["macro", "macro"],
 ]);
 export function completionOptionClass(completion: Completion): string {
-  const role = presentations.get(completion)?.symbol.kind ?? explicitRoles.get(completion.type ?? "");
-  return role ? completionKindClass(role) : "";
+  const data = presentations.get(completion);
+  const role = data?.symbol?.kind ?? explicitRoles.get(completion.type ?? "");
+  return [role && completionKindClass(role), data?.deprecated && "sp-completion-deprecated"].filter(Boolean).join(" ");
 }
 
 export function completionOptionDetail(completion: Completion, state: EditorState): Node | null {
   const data = presentations.get(completion);
   const detail = completion.detail;
-  if (!data || !detail?.trim() || detail.length > 512) return null;
+  if (!data?.symbol || !detail?.trim() || detail.length > 512) return null;
   const header = data.header;
   // Syntax coloring is for code fragments, not arbitrary detail prose.
   const offset = header === detail ? 0
@@ -46,7 +48,7 @@ export function completionOptionDetail(completion: Completion, state: EditorStat
   const ranges = documentationRoles(header, data.symbol, data.sources?.() ?? [state]);
   colorDocumentationRanges(code, ranges
     .filter(({ from, to }) => from >= offset && to <= offset + detail.length)
-    .map(({ from, to, kind }) => ({ from: from - offset, to: to - offset, kind })));
+    .map(({ from, to, kind, deprecated }) => ({ from: from - offset, to: to - offset, kind, ...(deprecated ? { deprecated: true } : {}) })));
   const span = document.createElement("span");
   span.className = "cm-completionDetail sp-completion-semantic-detail";
   span.append(code);

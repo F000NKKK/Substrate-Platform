@@ -55,6 +55,8 @@ export interface LspCompletionItem {
   labelDetails?: { detail?: string; description?: string };
   data?: unknown;
   kind?: number;
+  tags?: number[];
+  deprecated?: boolean;
   detail?: string;
   documentation?: LspMarkup;
   filterText?: string;
@@ -211,11 +213,15 @@ const COMPLETION_SYMBOL_ROLES: Readonly<Partial<Record<number, SymbolRole>>> = {
 type ResolveCompletion = (item: LspCompletionItem) => Promise<LspCompletionItem | null>;
 
 /** A resolve reply may enrich the information pane, never modify the original edit. */
+function isDeprecated(item: LspCompletionItem): boolean {
+  return item.deprecated === true || (Array.isArray(item.tags) && item.tags.includes(1));
+}
+
 function completionInfo(item: LspCompletionItem, symbol: DocumentationSymbol | undefined, declaration: string | undefined, resolve?: ResolveCompletion, editor?: () => EditorState, sources?: () => readonly EditorState[]): Completion["info"] {
   const documentation = markupText(item.documentation).trim() ? item.documentation : undefined;
   const render = (header: string | undefined, docs: LspMarkup | undefined) => {
     const state = editor?.();
-    return completionDocumentation(item.label, header, docs, state, symbol, sources?.() ?? (state ? [state] : []));
+    return completionDocumentation(item.label, header, docs, state, symbol, sources?.() ?? (state ? [state] : []), isDeprecated(item));
   };
   if (documentation || !resolve) {
     return declaration || documentation ? () => render(declaration, documentation) : undefined;
@@ -250,7 +256,8 @@ export function toCompletions(
     start = Math.min(start, left);
     const label = item.filterText ?? item.label;
     const kind = item.kind === undefined ? undefined : COMPLETION_SYMBOL_ROLES[item.kind];
-    const symbol = kind ? { spelling: item.label, kind, labelSuffix: item.labelDetails?.detail } : undefined;
+    const deprecated = isDeprecated(item);
+    const symbol = kind ? { spelling: item.label, kind, labelSuffix: item.labelDetails?.detail, ...(deprecated ? { deprecated: true } : {}) } : undefined;
     const declaration = item.detail?.trim() || item.labelDetails?.description?.trim();
     const option: Completion = {
       label,
@@ -274,7 +281,7 @@ export function toCompletions(
         });
       },
     };
-    options.push(symbol ? presentCompletion(option, { symbol, header: declaration, sources }) : option);
+    options.push(symbol || deprecated ? presentCompletion(option, { symbol, header: declaration, sources, deprecated }) : option);
   }
   // A filter key may differ from the displayed label; only reuse match
   // positions when a matching prefix represents the same text.

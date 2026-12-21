@@ -475,3 +475,8 @@
 .sp-rename-file-move > span:first-child, .sp-rename-file-move > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-rename-file-move > span:nth-child(2) { flex-shrink: 0; color: var(--sp-text-muted); }
 .sp-rename-file-move > strong { font-weight: 500; }
+
+/* Deprecation is orthogonal to the server-provided symbol color. */
+.cm-language-deprecated, .sp-completion-deprecated > .cm-completionLabel {
+  text-decoration: line-through;
+}
