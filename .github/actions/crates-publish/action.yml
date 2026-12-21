@@ -1,0 +1,30 @@
+name: Publish Cargo crates with registry backoff
+description: Verify or publish explicit versions using short-lived crates.io Trusted Publishing tokens.
+inputs:
+  workspace:
+    description: Workspace directory
+    required: true
+  selection:
+    description: Path to a newline-separated list of crate names
+    required: true
+  dry-run:
+    description: Verify packages without uploading or authenticating
+    required: false
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WORKSPACE_PATH: ${{ inputs.workspace }}
+        SELECTION_PATH: ${{ inputs.selection }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=(--workspace "$WORKSPACE_PATH" --selection "$SELECTION_PATH")
+        case "$DRY_RUN" in
+          true) args+=(--dry-run) ;;
+          false) ;;
+          *) echo "Invalid dry-run input" >&2; exit 1 ;;
+        esac
+        python3 "$GITHUB_ACTION_PATH/publish.py" "${args[@]}"
