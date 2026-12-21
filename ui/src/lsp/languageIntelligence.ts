@@ -20,6 +20,7 @@ export interface LanguageRequest {
 }
 
 export interface ReferenceRequest extends LanguageRequest {
+  readonly includeDeclaration: boolean;
   readonly signal: AbortSignal;
 }
 
@@ -125,15 +126,14 @@ export function canFindReferences(view: EditorView): boolean {
   return view.state.facet(registry).some(({ provider }) => !!provider.references);
 }
 
-export function findReferences(view: EditorView): boolean {
+export function findReferences(view: EditorView, offset = view.state.selection.main.head, includeDeclaration = true): boolean {
   const registrations = view.state.facet(registry);
   if (!canFindReferences(view)) return false;
   const doc = view.state.doc;
-  const offset = view.state.selection.main.head;
   const word = view.state.wordAt(offset);
   const caption = word ? t("References to {symbol}", { symbol: doc.sliceString(word.from, word.to) }) : t("Find All References");
   const { id, signal } = beginReferenceSearch(caption);
-  const input = { view, offset, text: doc.toString(), signal };
+  const input = { view, offset, text: doc.toString(), signal, includeDeclaration };
   const stale = () => view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations;
   void (async () => {
     for (const { provider } of registrations) {

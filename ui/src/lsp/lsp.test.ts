@@ -705,3 +705,55 @@ it("never restores cancelled or stale semantic reference results", async () => {
     expect(getFindResults().files).toEqual([]);
   } finally { clearFindResults(); view.destroy(); }
 });
+
+it("renders CodeLens as local block widgets and searches the declaration without moving the caret", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ referencesProvider: true, codeLensProvider: { resolveProvider: false } });
+  let received: unknown;
+  const lens = (line: number, character: number, count: number) => ({
+    range: { start: {line, character}, end: {line, character: character + 1} },
+    command: { title: `References: ${count}`, command: "substrate.findReferences", arguments: [count] },
+  });
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method === "textDocument/codeLens") return [lens(0, 3, 1), lens(2, 3, 0), lens(99, 0, 99)] as T;
+    if (method !== "textDocument/references") return null as T;
+    received = params;
+    return [{ uri: "file:///w/src/main.rs", range: { start: {line: 1, character: 0}, end: {line: 1, character: 1} } }] as T;
+  };
+  const { getFindResults, clearFindResults } = await import("../search/findStore");
+  const { codeLensRows } = await import("./codeLens");
+  const view = editor(host, "fn A() {}\nA();\nfn B() {}");
+  try {
+    await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-code-lens")).toHaveLength(2));
+    const links = [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-lsp-code-lens-link")];
+    expect(links.map(link => link.textContent)).toEqual(["References: 1", "References: 0"]);
+    const positions: number[] = [];
+    view.state.field(codeLensRows).between(0, view.state.doc.length, (from) => { positions.push(from); });
+    expect(positions).toEqual([0, view.state.doc.line(3).from]);
+    view.dispatch({ selection: {anchor: view.state.doc.length} });
+    links[0].click();
+    await vi.waitFor(() => expect(getFindResults().references?.count).toBe(1));
+    expect(received).toEqual({ textDocument: {uri:"file:///w/src/main.rs"}, position:{line:0,character:3}, context:{includeDeclaration:false} });
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    view.dispatch({ changes: {from: 0, insert: "// changed\n"} });
+    expect(view.state.field(codeLensRows).size).toBe(0);
+  } finally { clearFindResults(); view.destroy(); }
+});
+
+it("discards a delayed CodeLens response from an earlier document revision", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ codeLensProvider: {} });
+  let finish!: (value: unknown) => void;
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/codeLens") return null as T;
+    return new Promise<T>(resolve => { finish = value => resolve(value as T); });
+  };
+  const view = editor(host, "fn A() {}");
+  try {
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    view.dispatch({ changes: { from: 0, insert: "// edit\n" } });
+    finish([{ range: { start: {line:0,character:3}, end:{line:0,character:4} }, command: { title:"References: 99", command:"substrate.findReferences", arguments:[99] } }]);
+    await settle();
+    expect(view.dom.querySelectorAll(".cm-lsp-code-lens")).toHaveLength(0);
+  } finally { view.destroy(); }
+});

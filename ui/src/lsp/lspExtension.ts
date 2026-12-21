@@ -24,6 +24,7 @@ import type { LspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
 import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
+import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
 import "./lsp.css";
 
 /** How long typing pauses before the server hears the new text. */
@@ -62,6 +63,15 @@ class DocumentSync {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private semanticEpoch = 0;
   private semanticSupported = false;
+  private lensSupported = false;
+  private lensResolve = false;
+  private lensCommands: readonly string[] = [];
+  private lensEpoch = 0;
+  private lensCache?: { doc: Text; items: LspCodeLens[] };
+  private lensTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly executeLens = (command: NonNullable<LspCodeLens["command"]>) => {
+    if (this.lensCommands.includes(command.command)) void this.session.request("workspace/executeCommand", { command: command.command, arguments: command.arguments }).catch(() => {});
+  };
   private highlightSupported = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   private highlightEpoch = 0;
@@ -95,6 +105,11 @@ class DocumentSync {
       const capabilities = await session.start();
       this.onCapabilities(capabilities);
       this.semanticSupported = !!semanticLegend(capabilities);
+      const lensCaps = capabilities as { codeLensProvider?: { resolveProvider?: boolean }; executeCommandProvider?: { commands?: unknown } } | null;
+      this.lensSupported = !!lensCaps?.codeLensProvider;
+      this.lensResolve = lensCaps?.codeLensProvider?.resolveProvider === true;
+      this.lensCommands = stringList(lensCaps?.executeCommandProvider?.commands);
+      this.scheduleLenses(80);
       this.highlightSupported = !!(capabilities as { documentHighlightProvider?: unknown } | null)?.documentHighlightProvider;
       this.scheduleHighlights(120);
       this.invalidateSiblings();
@@ -106,7 +121,10 @@ class DocumentSync {
     if (update.selectionSet || update.docChanged) {
       this.scheduleHighlights(update.docChanged ? CHANGE_DEBOUNCE_MS : 120);
     }
+    if (update.viewportChanged && this.lensResolve && this.lensCache && this.lensTimer === undefined && !update.docChanged) this.scheduleLenses(160, true);
     if (!update.docChanged) return;
+    this.lensCache = undefined;
+    this.scheduleLenses(CHANGE_DEBOUNCE_MS + 80);
     this.semanticEpoch++;
     this.sessionView.semanticDoc = undefined;
     clearTimeout(this.refreshTimer);
@@ -150,6 +168,7 @@ class DocumentSync {
       showDocumentHighlights(this.view, []);
       this.scheduleHighlights(120);
     }
+    if (this.lensSupported) { this.lensCache = undefined; this.scheduleLenses(160); }
     if (!this.semanticSupported) return;
     this.semanticEpoch++;
     if (this.sessionView.semanticDoc) {
@@ -192,6 +211,49 @@ class DocumentSync {
     }, delay);
   }
 
+  private scheduleLenses(delay: number, viewportOnly = false) {
+    const epoch = ++this.lensEpoch;
+    clearTimeout(this.lensTimer);
+    this.lensTimer = undefined;
+    if (this.stopped || !this.lensSupported) return;
+    const doc = this.view.state.doc;
+    const current = () => !this.stopped && this.lensEpoch === epoch && this.view.state.doc === doc;
+    this.lensTimer = setTimeout(async () => {
+      this.lensTimer = undefined;
+      try {
+        if (!await this.flush() || !current()) return;
+        let lenses = viewportOnly && this.lensCache?.doc === doc ? this.lensCache.items : undefined;
+        if (!lenses) {
+          const result = await this.session.request<LspCodeLens[] | null>("textDocument/codeLens", { textDocument: { uri: uriFromPath(this.path) } });
+          if (!current()) return;
+          lenses = Array.isArray(result) ? result : [];
+          this.lensCache = { doc, items: lenses };
+        }
+        if (this.lensResolve) {
+          // Resolve only the visible declaration lenses, in bounded batches.
+          // An analyzer may leave expensive reference counts unresolved.
+          const visible = this.view.visibleRanges;
+          const unresolved = lenses.filter(lens => {
+            if (lens.command || !lens.range?.start) return false;
+            const line = lens.range.start.line + 1;
+            return Number.isSafeInteger(line) && line >= 1 && line <= doc.lines
+              && visible.some(range => doc.line(line).from >= range.from && doc.line(line).from <= range.to);
+          }).slice(0, 32);
+          if (viewportOnly && !unresolved.length) return;
+          for (let i = 0; i < unresolved.length && current(); i += 4) {
+            const batch = unresolved.slice(i, i + 4);
+            const resolved = await Promise.all(batch.map(lens => this.session.request<LspCodeLens>("codeLens/resolve", lens).catch(() => lens)));
+            if (!current()) return;
+            for (let j = 0; j < batch.length; j++) lenses[lenses.indexOf(batch[j])] = resolved[j];
+          }
+        }
+        if (current()) showCodeLenses(this.view, lenses, this.lensCommands, this.executeLens);
+      } catch {
+        if (current()) showCodeLenses(this.view, [], this.lensCommands, this.executeLens);
+      }
+    }, delay);
+  }
+
   private async refreshSymbols(doc: Text) {
     if (this.stopped || this.view.state.doc !== doc) return;
     const epoch = ++this.semanticEpoch;
@@ -214,6 +276,8 @@ class DocumentSync {
   destroy() {
     this.stopped = true;
     this.highlightEpoch++;
+    this.lensEpoch++;
+    clearTimeout(this.lensTimer);
     clearTimeout(this.highlightTimer);
     clearTimeout(this.refreshTimer);
     this.stopDiagnostics();
@@ -278,7 +342,7 @@ export function lspExtension(
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
-  return [sync, documentHighlights, Prec.high(languageIntelligence({
+  return [sync, documentHighlights, codeLensRows, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;
@@ -329,7 +393,7 @@ export function lspExtension(
     },
     get references() {
       if (!capabilities.references) return undefined;
-      return async ({ view, offset, signal }: import("./languageIntelligence").ReferenceRequest) => {
+      return async ({ view, offset, signal, includeDeclaration }: import("./languageIntelligence").ReferenceRequest) => {
         const doc = view.state.doc;
         if (!await ready(view) || view.state.doc !== doc) return undefined;
         const buffers = new Map([...sessionViews.get(session) ?? []].map(([editor, entry]) => [
@@ -337,7 +401,7 @@ export function lspExtension(
         ]));
         const current = () => !signal.aborted && view.state.doc === doc && [...buffers.values()].every(item => item.editor.state.doc === item.doc);
         const result = await session.request<LspLocation[] | null>("textDocument/references", {
-          ...at(view, path, offset), context: { includeDeclaration: true },
+          ...at(view, path, offset), context: { includeDeclaration },
         });
         if (!current()) return undefined;
         const root = session.root.replace(/\\/g, "/").replace(/\/$/, "");

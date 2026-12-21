@@ -14,6 +14,7 @@ registerTranslations(RU, {
   // Find and Replace window, Find Results
   "Find and Replace": "Найти и заменить",
   "Find in Files": "Найти в файлах",
+  "References: {count}": "Ссылки: {count}",
   "Find All References": "Найти все ссылки",
   "References to {symbol}": "Ссылки на {symbol}",
   "References: {count}  Matching files: {files}": "Ссылок: {count}  Файлов: {files}",
