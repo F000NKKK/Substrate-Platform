@@ -24,6 +24,8 @@ it("keeps the native completion label and classifies only explicit LSP roles", (
   expect(completionOptionDetail(options[7], state)).toBeNull();
   expect(completionOptionClass({ label: "element", type: "type" })).toBe("sp-completion-kind-type");
   expect(completionOptionClass({ label: "attribute", type: "property" })).toBe("sp-completion-kind-property");
+  expect(completionOptionClass({ label: "attribute", type: "decorator" })).toBe("sp-completion-kind-decorator");
+  expect(completionOptionClass({ label: "render", type: "macro" })).toBe("sp-completion-kind-macro");
   expect(completionOptionClass({ label: "value", type: "constant" })).toBe("sp-completion-kind-constant");
 });
 

@@ -48,3 +48,25 @@ it("advertises renderer support but decodes a server's independent legend orderi
     { from: 4, to: 5, kind: "method" },
   ]);
 });
+
+
+it("maps server-provided decorator and attribute roles without inspecting spelling", () => {
+  const doc = Text.of(["[Service] [Provide] [Mystery]"]);
+  expect(semanticTokenClientCapability().tokenTypes).toContain("decorator");
+  expect(lspSemanticRanges(doc, ["attribute", "variable", "decorator"], [0,1,7,2,0, 0,10,7,0,0, 0,10,7,1,0])).toEqual([
+    {from: 1, to: 8, kind: "decorator"},
+    {from: 11, to: 18, kind: "decorator"},
+    {from: 21, to: 28, kind: "variable"},
+  ]);
+});
+
+
+it("keeps macros separate from functions and types using only the advertised legend", () => {
+  const doc = Text.of(["render! render Shape"]);
+  expect(semanticTokenClientCapability().tokenTypes).toContain("macro");
+  expect(lspSemanticRanges(doc, ["macro", "function", "type"], [0,0,6,0,0, 0,8,6,1,0, 0,7,5,2,0])).toEqual([
+    {from: 0, to: 6, kind: "macro"},
+    {from: 8, to: 14, kind: "method"},
+    {from: 15, to: 20, kind: "type"},
+  ]);
+});

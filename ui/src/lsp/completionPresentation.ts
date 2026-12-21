@@ -25,7 +25,7 @@ const explicitRoles = new Map<string, SymbolRole>([
   ["class", "type"], ["interface", "type"], ["type", "type"], ["function", "method"],
   ["method", "method"], ["property", "property"], ["variable", "variable"],
   ["constant", "constant"], ["enum", "enum"], ["enum_variant", "enum_variant"],
-  ["parameter", "parameter"], ["lifetime", "lifetime"],
+  ["parameter", "parameter"], ["lifetime", "lifetime"], ["decorator", "decorator"], ["macro", "macro"],
 ]);
 export function completionOptionClass(completion: Completion): string {
   const role = presentations.get(completion)?.symbol.kind ?? explicitRoles.get(completion.type ?? "");

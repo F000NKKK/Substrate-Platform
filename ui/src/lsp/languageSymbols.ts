@@ -9,7 +9,7 @@ import type { LanguageDefinition, LanguageHover } from "./languageIntelligence";
 /** Roles are supplied by an analyzer; the editor only chooses their presentation. */
 export type SymbolRole =
   | "type" | "enum" | "enum_variant" | "method" | "property"
-  | "parameter" | "variable" | "constant" | "lifetime";
+  | "parameter" | "variable" | "constant" | "lifetime" | "decorator" | "macro";
 
 export interface SymbolRange {
   from: number;
@@ -55,7 +55,7 @@ export function completionKindClass(role: SymbolRole): string {
 }
 
 export function completionSymbolIcon(role: SymbolRole): string {
-  return role === "parameter" ? "variable" : role === "enum_variant" ? "enum" : role;
+  return role === "parameter" ? "variable" : role === "enum_variant" ? "enum" : role === "decorator" ? "class" : role === "macro" ? "function" : role;
 }
 
 /** Never paint ranges from a stale document or a previous tab. */
@@ -81,7 +81,7 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
     enum: dark ? (warm ? "#f0a7d8" : "#cfa8f0") : (warm ? "#892861" : "#753697"),
     enum_variant: dark ? (warm ? "#8ddbc4" : "#eebd78") : (warm ? "#156654" : "#8b4800"),
     method: callable, property: dark ? "#ffffff" : "#24292f",
-    parameter: variable, variable, constant: number, lifetime: callable, ...overrides,
+    parameter: variable, variable, constant: number, lifetime: callable, decorator: type, macro: dark ? "#c586c0" : "#7928a1", ...overrides,
   };
   return EditorView.theme(Object.fromEntries(
     Object.entries(colors).map(([role, color]) => [`.${kindClass(role as SymbolRole)}, .${completionKindClass(role as SymbolRole)} > .cm-completionLabel`, { color }]),
