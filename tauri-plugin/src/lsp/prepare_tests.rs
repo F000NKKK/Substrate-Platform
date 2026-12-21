@@ -131,8 +131,8 @@ fn rejects_failed_and_timed_out_processes() {
     launch.runs_forever = true;
     let mut definition = definition();
     definition.preparation.as_mut().unwrap().timeout_ms = 25;
-    let err = initialization_options(&launch, &definition, root.path()).unwrap_err();
-    assert!(err.to_string().contains("timed out"));
+    let timeout_error = initialization_options(&launch, &definition, root.path()).unwrap_err();
+    assert!(timeout_error.to_string().contains("timed out"));
 }
 
 #[test]
@@ -170,12 +170,12 @@ fn duplicate_starts_prepare_only_once() {
     let launch = launcher(serde_json::to_vec(&json!({"manifestPath": path})).unwrap());
     let definition = definition();
     let slot = ServerSlot::default();
-    let (input, _writer) = std::io::pipe().unwrap();
+    let (input, _writer) = io::pipe().unwrap();
     let first = slot
         .start("fixture", || {
             let options = initialization_options(&launch, &definition, root.path())?.unwrap();
             Ok(Server {
-                client: Client::connect("fixture", input, std::io::sink(), |_| {}),
+                client: Client::connect("fixture", input, io::sink(), |_| {}),
                 capabilities: options,
                 generation: Generation::default(),
             })
