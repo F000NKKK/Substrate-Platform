@@ -1,5 +1,11 @@
 # substrate-project-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-project-domain.svg)](https://crates.io/crates/substrate-project-domain) [![docs.rs](https://docs.rs/substrate-project-domain/badge.svg)](https://docs.rs/substrate-project-domain)
+
+```sh
+cargo add substrate-project-domain@0.1.0
+```
+
 The project model: solutions and projects as an IDE models them, whatever builds
 them (`Solution`, `Project`, `ProjectEntry`, `Configuration`, `Section`…), the
 kinds of project a folder holds (`ProjectStandard`) and why opening or ordering

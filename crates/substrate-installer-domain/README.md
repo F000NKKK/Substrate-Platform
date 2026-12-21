@@ -1,5 +1,11 @@
 # substrate-installer-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-domain.svg)](https://crates.io/crates/substrate-installer-domain) [![docs.rs](https://docs.rs/substrate-installer-domain/badge.svg)](https://docs.rs/substrate-installer-domain)
+
+```sh
+cargo add substrate-installer-domain@0.1.2
+```
+
 An installer's vocabulary, the reusable core of an installer like Visual
 Studio Installer: the `Catalog` of products, workloads and components (with
 the installer's own entry), the closed `Source` enum saying where each is

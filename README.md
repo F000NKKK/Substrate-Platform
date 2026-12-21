@@ -12,7 +12,7 @@
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![CodeMirror 6](https://img.shields.io/badge/CodeMirror-6-D30707.svg)](https://codemirror.net/)
 
-🇺🇸 **English** | 🇷🇺 [Русский](README.ru.md)
+🇺🇸 **English** | 🇷🇺 [Русский](README.ru.md) | 🇨🇳 [简体中文](README.zh-CN.md)
 
 [Overview](#-overview) • [Rust Crate](#-rust-crate) • [UI Package](#-ui-package) • [Getting Started](#-getting-started) • [Development](#-development) • [License](#-license)
 
@@ -41,7 +41,7 @@ parts every IDE needs anyway.
 [Yog-IDLE](https://github.com/F000NKKK/Yog-IDLE) is the first product built
 on it (a Tauri app using both halves).
 
-<p align="center"><img src="docs/images/shell.png" alt="The docking shell: menu bar, tabbed center dock with an editor, pinned Project Explorer and Properties, the Output dock, a floating Find and Replace window and the status bar" width="900"></p>
+<p align="center"><img src="docs/images/shell.png" alt="Yog IDLE: split visual designer and XML editor, Project Explorer, docked tool windows and status bar" width="900"></p>
 
 ```mermaid
 flowchart LR
@@ -67,7 +67,7 @@ The Rust side is a set of crates under [`crates/`](crates), one group per contex
 | shared kernel | [`substrate-message`](crates/substrate-message), [`substrate-lock`](crates/substrate-lock), [`substrate-framing`](crates/substrate-framing) | `Message` (user-facing text as templates the UI translates) and the `messages!` macro; `Locked`/`ReadWrite` (locks that outlive a panic); Content-Length framing. |
 | workspace | `substrate-workspace-domain`, `-app`, `-fs` | The folders the user opened (paths outside them are refused), listing, changing and watching them, and a product's binary formats read as text (`TextViews`). `PathResolver` is the port. |
 | run | `substrate-run-domain`, `-app`, `-process`, `-toml` | Tasks streamed line by line into a `LogSink`, workflows of them (steps in order, nested workflows, `${var}`), `ProcessLauncher` and `ServiceLauncher` ports, `SystemLauncher` (kills whole process trees; the only `unsafe`). |
-| installer | `substrate-installer-domain`, `-app`, `-http`, `-data`, `-process`, `-archive`, `-fs` | The engine of an installer like Visual Studio Installer: the catalog of products, workloads and components, typed sources and releases, selections and plans, compatibility, listing, planning and applying through ports (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, …). Adapters come next. See [`docs/installer.md`](docs/installer.md). |
+| installer | `substrate-installer-domain`, `-app`, `-http`, `-data`, `-process`, `-archive`, `-fs` | The engine of an installer like Visual Studio Installer: the catalog of products, workloads and components, typed sources and releases, selections and plans, compatibility, listing, planning and applying through ports (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, …). HTTP, archive, file-system, process and Substrate Data adapters are implemented. See [`docs/installer.md`](docs/installer.md). |
 | process | [`substrate-process`](crates/substrate-process) | Starting programs with the system's own environment, opening links and files. |
 | terminal | `substrate-terminal-domain`, `-app`, `-pty` | A real pseudo-terminal behind the `PtyOpener` port, `Utf8Chunker`, the installed shells. |
 | language-server | `substrate-lsp-domain`, `-app`, `-toml` | The product's languages and their servers over the Language Server Protocol (`Client`, started through `ServiceLauncher`). |
@@ -166,6 +166,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 - `resolveEditor(filename)` picks an editor by extension: CodeMirror 6 text
   and code editors (breakpoint gutter, per-language highlighting), Markdown
   with preview (GFM, KaTeX, Mermaid), a `.properties` grid and an image viewer
+- Shared language intelligence over LSP: semantic tokens, completion, hover documentation, signature help, definition and references, document highlights, diagnostics and CodeLens. Products declare their own language servers and supported client commands.
 - `DiffEditor` for side-by-side diffs
 - Source Control windows (`GitHost`) and Find and Replace in Files (`FindHost`,
   `FindInFilesWindow`, `FindResultsPanel`) over the plugin's `git` and `search`
@@ -187,7 +188,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 - `StateStore` for UI state that survives restarts, selection and keyboard
   shortcut helpers, drag-and-drop helpers, an outline model
 - Diagnostics (problems placed in a document), file types, undo history
-- i18n with English and Russian built in
+- i18n with English, Russian and Simplified Chinese built in
 - `SettingsWindow` and `ColorPickerWindow`, with ready Appearance, Editor and
   International settings pages
 
@@ -197,14 +198,20 @@ its own.
 
 ## 🚀 Getting Started
 
-The crate and the UI package aren't published yet; use path dependencies:
+Rust crates are distributed through [crates.io](https://crates.io/); select only the crates you need. The UI package is private source code, not an npm registry dependency.
 
 ```toml
 # Cargo.toml
 [dependencies]
-# the crates you use, e.g.
-substrate-run-app = { path = "../Substrate-Platform/crates/substrate-run-app" }
-substrate-workspace-fs = { path = "../Substrate-Platform/crates/substrate-workspace-fs" }
+substrate-run-app = "0.1.0"
+substrate-workspace-fs = "0.1.0"
+```
+
+Clone Substrate beside your application and install its UI dependencies:
+
+```sh
+git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+npm ci --prefix Substrate-Platform/ui
 ```
 
 ```jsonc
@@ -214,15 +221,19 @@ substrate-workspace-fs = { path = "../Substrate-Platform/crates/substrate-worksp
 }
 ```
 
-Run `npm install` in `Substrate-Platform/ui` once so its own dependencies
-(CodeMirror, xterm.js...) are in place.
+For a runnable Rust example and UI setup, see [Quick Start](docs/quick-start.md).
+Read the [0.5.0 release notes](docs/releases/0.5.0.md) for the language-intelligence and publication changes.
 
 ## 🛠️ Development
 
 ```sh
+cargo fmt --all --check
 cargo build --workspace --all-features
 cargo test --workspace --all-features
 cargo clippy --workspace --all-targets --all-features -- -D warnings
+npm --prefix ui ci
+npm --prefix ui run typecheck
+npm --prefix ui test
 ```
 
 The toolchain is pinned to Rust 1.100 in `rust-toolchain.toml`.

@@ -2,15 +2,15 @@
 
 The root crate `substrate-platform` and its Cargo features are gone: every
 module is now a context split into domain, app and adapter crates under
-[`crates/`](../crates) (layers and allowed edges: [`craftbook.toml`](../craftbook.toml),
+[`crates/`](../crates) (layers and allowed edges: [`CraftBook.toml`](../CraftBook.toml),
 vocabulary: [context-map.md](context-map.md)). There is no re-export facade.
-A product depends on the crates it uses, by path:
+A product depends on the crates it uses, from crates.io:
 
 ```toml
-substrate-workspace-fs = { path = "../Substrate-Platform/crates/substrate-workspace-fs" }
+substrate-workspace-fs = "0.1.0"
 ```
 
-The crates start at `0.1.0`. `substrate-host-contract` and
+At the time of this migration, the split crates started at `0.1.0`. For current versions see the individual crate READMEs. `substrate-host-contract` and
 `tauri-plugin-substrate` keep their names; their Cargo features changed target
 (see the end of this page).
 

@@ -1,5 +1,11 @@
 # substrate-git-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-git-app.svg)](https://crates.io/crates/substrate-git-app) [![docs.rs](https://docs.rs/substrate-git-app/badge.svg)](https://docs.rs/substrate-git-app)
+
+```sh
+cargo add substrate-git-app@0.1.0
+```
+
 Source control's use cases: the ports a git adapter implements, and the write
 operations that never run at the same time.
 

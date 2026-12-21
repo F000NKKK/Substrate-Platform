@@ -1,5 +1,11 @@
 # substrate-search-ignore
 
+[![crates.io](https://img.shields.io/crates/v/substrate-search-ignore.svg)](https://crates.io/crates/substrate-search-ignore) [![docs.rs](https://docs.rs/substrate-search-ignore/badge.svg)](https://docs.rs/substrate-search-ignore)
+
+```sh
+cargo add substrate-search-ignore@0.1.1
+```
+
 Find and Replace in Files over the file system: a `.gitignore`-aware walk of a
 project, and text read and written through the product's text views.
 

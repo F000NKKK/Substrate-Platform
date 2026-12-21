@@ -1,5 +1,11 @@
 # substrate-dap-toml
 
+[![crates.io](https://img.shields.io/crates/v/substrate-dap-toml.svg)](https://crates.io/crates/substrate-dap-toml) [![docs.rs](https://docs.rs/substrate-dap-toml/badge.svg)](https://docs.rs/substrate-dap-toml)
+
+```sh
+cargo add substrate-dap-toml@0.1.0
+```
+
 Reads a product's list of debug adapters from TOML (`parse_adapters`) into
 `substrate-dap-domain`'s `Adapters`. The TOML shape (`[adapter.<id>]` with
 `languages`, `command`, `args`, `env` and `launch_defaults`) lives here and

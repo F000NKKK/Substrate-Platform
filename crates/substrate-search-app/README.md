@@ -1,5 +1,11 @@
 # substrate-search-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-search-app.svg)](https://crates.io/crates/substrate-search-app) [![docs.rs](https://docs.rs/substrate-search-app/badge.svg)](https://docs.rs/substrate-search-app)
+
+```sh
+cargo add substrate-search-app@0.1.0
+```
+
 Find and Replace in Files' use cases: search and replace over a project or
 open documents, and the ports for walking and reading files.
 

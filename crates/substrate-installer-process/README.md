@@ -1,5 +1,11 @@
 # substrate-installer-process
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-process.svg)](https://crates.io/crates/substrate-installer-process) [![docs.rs](https://docs.rs/substrate-installer-process/badge.svg)](https://docs.rs/substrate-installer-process)
+
+```sh
+cargo add substrate-installer-process@0.1.4
+```
+
 The installer context's process adapter: it implements `ToolRunner` and
 `SystemDetector` of `substrate-installer-app` over real `rustup` and `cargo`
 processes.

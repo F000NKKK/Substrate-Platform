@@ -1,5 +1,11 @@
 # substrate-installer-data
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-data.svg)](https://crates.io/crates/substrate-installer-data) [![docs.rs](https://docs.rs/substrate-installer-data/badge.svg)](https://docs.rs/substrate-installer-data)
+
+```sh
+cargo add substrate-installer-data@0.1.2
+```
+
 The installer's own files as [Substrate Data](https://crates.io/crates/substrate-data):
 no TOML and no JSON.
 
@@ -44,7 +50,7 @@ let catalog = parse_catalog(
             name: "Rust toolchain",
             description: "rustc and cargo.",
             group: "build",
-            source: { kind: "rustup", toolchain: "1.99" },
+            source: { kind: "rustup", toolchain: "1.100" },
         }],
     }"#,
 )?;

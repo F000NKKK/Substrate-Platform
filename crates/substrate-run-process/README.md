@@ -1,5 +1,11 @@
 # substrate-run-process
 
+[![crates.io](https://img.shields.io/crates/v/substrate-run-process.svg)](https://crates.io/crates/substrate-run-process) [![docs.rs](https://docs.rs/substrate-run-process/badge.svg)](https://docs.rs/substrate-run-process)
+
+```sh
+cargo add substrate-run-process@0.1.0
+```
+
 Starting real processes for `substrate-run-app`: `SystemLauncher` implements
 its `ProcessLauncher` port with the system's own environment, a process group
 of its own per task and piped output, and `kill_tree` takes a process down with

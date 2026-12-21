@@ -1,5 +1,11 @@
 # substrate-workspace-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-workspace-app.svg)](https://crates.io/crates/substrate-workspace-app) [![docs.rs](https://docs.rs/substrate-workspace-app/badge.svg)](https://docs.rs/substrate-workspace-app)
+
+```sh
+cargo add substrate-workspace-app@0.1.0
+```
+
 The workspace's use cases: the folders the user opened and the project shown
 now (`Workspace`), checking that a path is inside them (`Workspace::check`,
 `Boundary`), and the port the paths are resolved through (`PathResolver`).

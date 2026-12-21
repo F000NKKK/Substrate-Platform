@@ -1,5 +1,11 @@
 # substrate-framing
 
+[![crates.io](https://img.shields.io/crates/v/substrate-framing.svg)](https://crates.io/crates/substrate-framing) [![docs.rs](https://docs.rs/substrate-framing/badge.svg)](https://docs.rs/substrate-framing)
+
+```sh
+cargo add substrate-framing@0.1.0
+```
+
 The framing the Language Server and Debug Adapter protocols share: a
 `Content-Length` header, a blank line, then that many bytes of JSON.
 

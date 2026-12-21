@@ -1,5 +1,11 @@
 # substrate-dap-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-dap-app.svg)](https://crates.io/crates/substrate-dap-app) [![docs.rs](https://docs.rs/substrate-dap-app/badge.svg)](https://docs.rs/substrate-dap-app)
+
+```sh
+cargo add substrate-dap-app@0.1.0
+```
+
 A running debug adapter spoken to over the Debug Adapter Protocol (`Client`):
 requests matched to their responses by sequence number, the adapter's events
 decoded and passed on, its own requests refused, the `disconnect` farewell. The

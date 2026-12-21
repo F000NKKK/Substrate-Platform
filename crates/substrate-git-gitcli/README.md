@@ -1,5 +1,11 @@
 # substrate-git-gitcli
 
+[![crates.io](https://img.shields.io/crates/v/substrate-git-gitcli.svg)](https://crates.io/crates/substrate-git-gitcli) [![docs.rs](https://docs.rs/substrate-git-gitcli/badge.svg)](https://docs.rs/substrate-git-gitcli)
+
+```sh
+cargo add substrate-git-gitcli@0.1.0
+```
+
 Source control through the `git` executable: the adapter of
 `substrate-git-app`'s ports, and the anticorruption layer for git's porcelain
 output.

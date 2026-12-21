@@ -1,5 +1,11 @@
 # substrate-terminal-pty
 
+[![crates.io](https://img.shields.io/crates/v/substrate-terminal-pty.svg)](https://crates.io/crates/substrate-terminal-pty) [![docs.rs](https://docs.rs/substrate-terminal-pty/badge.svg)](https://docs.rs/substrate-terminal-pty)
+
+```sh
+cargo add substrate-terminal-pty@0.1.1
+```
+
 A terminal on a real, cross-platform pty (Windows, Linux, macOS) through
 `portable-pty`: `PortablePty` starts the shell, `SystemShells` finds the
 installed ones on the `PATH`, `default_shell` names the user's own.

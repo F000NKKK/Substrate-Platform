@@ -1,5 +1,11 @@
 # substrate-lock
 
+[![crates.io](https://img.shields.io/crates/v/substrate-lock.svg)](https://crates.io/crates/substrate-lock) [![docs.rs](https://docs.rs/substrate-lock/badge.svg)](https://docs.rs/substrate-lock)
+
+```sh
+cargo add substrate-lock@0.1.1
+```
+
 Locks that outlive a panic: `Locked` and `ReadWrite` give a `Mutex`'s or
 `RwLock`'s guard whether or not a thread panicked while holding it.
 

@@ -1,5 +1,11 @@
 # substrate-installer-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-app.svg)](https://crates.io/crates/substrate-installer-app) [![docs.rs](https://docs.rs/substrate-installer-app/badge.svg)](https://docs.rs/substrate-installer-app)
+
+```sh
+cargo add substrate-installer-app@0.1.3
+```
+
 An installer's use cases, the reusable engine of an installer like Visual
 Studio Installer, over [`substrate-installer-domain`](../substrate-installer-domain/README.md):
 

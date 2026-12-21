@@ -1,5 +1,11 @@
 # substrate-lsp-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-lsp-domain.svg)](https://crates.io/crates/substrate-lsp-domain) [![docs.rs](https://docs.rs/substrate-lsp-domain/badge.svg)](https://docs.rs/substrate-lsp-domain)
+
+```sh
+cargo add substrate-lsp-domain@0.2.0
+```
+
 Language servers' vocabulary: the languages a product knows and the server each
 is served by (`Languages`, `Language`, `ServerDefinition`), what a server says
 unasked (`Notification`), the `file://` URIs it names documents by (`uri`) and

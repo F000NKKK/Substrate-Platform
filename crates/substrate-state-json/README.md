@@ -1,5 +1,11 @@
 # substrate-state-json
 
+[![crates.io](https://img.shields.io/crates/v/substrate-state-json.svg)](https://crates.io/crates/substrate-state-json) [![docs.rs](https://docs.rs/substrate-state-json/badge.svg)](https://docs.rs/substrate-state-json)
+
+```sh
+cargo add substrate-state-json@0.1.0
+```
+
 What an IDE remembers between runs, as JSON files: `read_json` (never fails: a
 missing or corrupt file is an empty object), `write_json` (atomic: a sibling file
 renamed over the real one), `private_dir` (a product's machine-local folder in a

@@ -1,5 +1,11 @@
 # substrate-run-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-run-app.svg)](https://crates.io/crates/substrate-run-app) [![docs.rs](https://docs.rs/substrate-run-app/badge.svg)](https://docs.rs/substrate-run-app)
+
+```sh
+cargo add substrate-run-app@0.1.0
+```
+
 Running tools' use cases: `spawn` a task with its output streamed line by line
 into a `LogSink`, `workflow::run` a named flow step by step (stopping at the
 first failure, cancellable), and the port that starts processes

@@ -1,5 +1,11 @@
 # substrate-installer-fs
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-fs.svg)](https://crates.io/crates/substrate-installer-fs) [![docs.rs](https://docs.rs/substrate-installer-fs/badge.svg)](https://docs.rs/substrate-installer-fs)
+
+```sh
+cargo add substrate-installer-fs@0.1.4
+```
+
 An installer on the real file system: where things go under a home folder, moving a staging folder into place, and installing a platform's programs with their launcher.
 
 **Layer and context:** infra · installer

@@ -1,10 +1,16 @@
 # Substrate native UI
 
+[![crates.io](https://img.shields.io/crates/v/substrate-ui-native.svg)](https://crates.io/crates/substrate-ui-native) [![docs.rs](https://docs.rs/substrate-ui-native/badge.svg)](https://docs.rs/substrate-ui-native)
+
+```sh
+cargo add substrate-ui-native@0.1.0
+```
+
 An egui adapter for the Substrate design system. The native and React renderers
 read the same CSS design tokens; native hosts do not load a WebView. The crate
 supplies widgets, not an event loop or a product-specific workflow.
 
-A native host adds `substrate-ui-native` by path and uses egui 0.37. Install the
+A native host adds `substrate-ui-native` from crates.io and uses egui 0.37. Install the
 theme once before drawing the first frame. The adapter adds local OS fonts as
 fallbacks without replacing fonts configured by the host. It does not ship
 font files. On minimal Linux images install a system font such as

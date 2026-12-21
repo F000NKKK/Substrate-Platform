@@ -1,5 +1,11 @@
 # tauri-plugin-substrate
 
+[![crates.io](https://img.shields.io/crates/v/tauri-plugin-substrate.svg)](https://crates.io/crates/tauri-plugin-substrate) [![docs.rs](https://docs.rs/tauri-plugin-substrate/badge.svg)](https://docs.rs/tauri-plugin-substrate)
+
+```sh
+cargo add tauri-plugin-substrate@0.3.0
+```
+
 Substrate Platform's host side as a Tauri plugin: the workspace boundary,
 opening links, Source Control, terminals, language servers and debug adapters
 as the commands Substrate's UI calls, the same in every product.

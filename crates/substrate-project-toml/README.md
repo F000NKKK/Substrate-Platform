@@ -1,5 +1,11 @@
 # substrate-project-toml
 
+[![crates.io](https://img.shields.io/crates/v/substrate-project-toml.svg)](https://crates.io/crates/substrate-project-toml) [![docs.rs](https://docs.rs/substrate-project-toml/badge.svg)](https://docs.rs/substrate-project-toml)
+
+```sh
+cargo add substrate-project-toml@0.1.0
+```
+
 Reads a product's list of project standards from TOML (`parse_standards`) into
 `substrate-project-domain`'s `ProjectStandard`s, in the file's order. The TOML
 shape (`[[standard]]` with `id` and `detect_files`) lives here and nowhere else.

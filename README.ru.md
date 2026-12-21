@@ -12,7 +12,7 @@
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
 [![CodeMirror 6](https://img.shields.io/badge/CodeMirror-6-D30707.svg)](https://codemirror.net/)
 
-🇺🇸 [English](README.md) | 🇷🇺 **Русский**
+🇺🇸 [English](README.md) | 🇷🇺 **Русский** | 🇨🇳 [简体中文](README.zh-CN.md)
 
 [Обзор](#-обзор) • [Rust-крейт](#-rust-крейт) • [UI-пакет](#-ui-пакет) • [Подключение](#-подключение) • [Разработка](#-разработка) • [Лицензия](#-лицензия)
 
@@ -41,7 +41,7 @@
 [Yog-IDLE](https://github.com/F000NKKK/Yog-IDLE) (приложение на Tauri,
 использует обе половины).
 
-<p align="center"><img src="docs/images/shell.png" alt="Оболочка с докингом: меню, центральная зона с вкладками редактора, закреплённые обозреватель проекта и свойства, панель вывода, плавающее окно поиска и строка состояния" width="900"></p>
+<p align="center"><img src="docs/images/shell.ru.png" alt="Yog IDLE: визуальный конструктор и XML-редактор, обозреватель проекта, закреплённые панели и строка состояния" width="900"></p>
 
 ```mermaid
 flowchart LR
@@ -67,7 +67,7 @@ Rust-часть — набор крейтов в [`crates/`](crates), по гр�
 | общее ядро | [`substrate-message`](crates/substrate-message), [`substrate-lock`](crates/substrate-lock), [`substrate-framing`](crates/substrate-framing) | `Message` (текст для пользователя как шаблоны, которые переводит UI) и макрос `messages!`; `Locked`/`ReadWrite` (блокировки, переживающие панику); кадрирование Content-Length. |
 | workspace | `substrate-workspace-domain`, `-app`, `-fs` | Открытые пользователем папки (пути вне их отклоняются), их просмотр, изменение и наблюдение, бинарные форматы продукта как текст (`TextViews`). Порт — `PathResolver`. |
 | run | `substrate-run-domain`, `-app`, `-process`, `-toml` | Задачи с построчным выводом в `LogSink`, workflow из них (шаги по порядку, вложенные workflow, `${var}`), порты `ProcessLauncher` и `ServiceLauncher`, `SystemLauncher` (убивает деревья процессов; единственный `unsafe`). |
-| installer | `substrate-installer-domain`, `-app`, `-http`, `-data`, `-process` | Движок установщика вроде Visual Studio Installer: каталог продуктов, рабочих нагрузок и компонентов, типизированные источники и релизы, выбор и план, совместимость, получение списка, планирование и применение через порты (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, …). Адаптеры будут следом. См. [`docs/installer.md`](docs/installer.md). |
+| installer | `substrate-installer-domain`, `-app`, `-http`, `-data`, `-process`, `-archive`, `-fs` | Движок установщика вроде Visual Studio Installer: каталог продуктов, рабочих нагрузок и компонентов, типизированные источники и релизы, выбор и план, совместимость, получение списка, планирование и применение через порты (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, …). Адаптеры HTTP, архивов, файловой системы, процессов и Substrate Data реализованы. См. [`docs/installer.md`](docs/installer.md). |
 | process | [`substrate-process`](crates/substrate-process) | Запуск программ с окружением системы, открытие ссылок и файлов. |
 | terminal | `substrate-terminal-domain`, `-app`, `-pty` | Настоящий псевдотерминал за портом `PtyOpener`, `Utf8Chunker`, установленные оболочки. |
 | language-server | `substrate-lsp-domain`, `-app`, `-toml` | Языки продукта и их серверы по Language Server Protocol (`Client`, запуск через `ServiceLauncher`). |
@@ -79,6 +79,8 @@ Rust-часть — набор крейтов в [`crates/`](crates), по гр�
 | host-ui-contract | [`substrate-host-contract`](crates/substrate-host-contract), [`tauri-plugin/`](tauri-plugin) | Каталог команд и событий, из которого генерируется UI (`cargo run -p substrate-host-contract --all-features --bin substrate-messages`), и Tauri-плагин. |
 
 Переход со старого крейта `substrate-platform`: [docs/migration-waves-9-11.md](docs/migration-waves-9-11.md).
+
+Универсальный `DataInspector` в `ui/src/inspector` отображает значение в JSON-представлении Substrate Data и его описание `ShapeDoc` (`{ root, defs }`) как дерево свойств: структуры, списки, карты, опциональные значения, перечисления и скаляры с типами. Свойства: `shape` (JSON с типизированными ошибками `InspectorError` или `ShapeDescription`), `value`, `readOnly` (по умолчанию true), `onEdit(path, value)` (при разрешённом редактировании, с проверкой по схеме), `diagnostics` (`{ path, message }`, на строках и родительских узлах), `rootName`. Чистая модель `parseShapeDescription` и `buildRows` также экспортируется; действие после изменения определяет хост.
 
 Какие пути хосту можно трогать, решает сам хост, уровнем выше.
 
@@ -166,6 +168,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
   кодовый на CodeMirror 6 (поле для точек останова, подсветка языков),
   Markdown с предпросмотром (GFM, KaTeX, Mermaid), таблица для
   `.properties` и просмотр изображений
+- Общий механизм языковой поддержки через LSP: семантическая подсветка, автодополнение, документация при наведении, подсказки сигнатур, переход к определению и ссылкам, подсветка вхождений, диагностика и CodeLens. Продукт объявляет свои языковые серверы и поддерживаемые клиентские команды.
 - `DiffEditor` для сравнения двух версий
 - Окна системы управления версиями (`GitHost`) и поиска с заменой в файлах
   (`FindHost`, `FindInFilesWindow`, `FindResultsPanel`) поверх `git` и `search` плагина
@@ -188,7 +191,7 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
   помощники для drag-and-drop, модель структуры документа (outline)
 - Диагностика (проблемы, привязанные к месту в документе), типы файлов,
   история отмены
-- Локализация: английский и русский из коробки
+- Локализация: английский, русский и упрощённый китайский из коробки
 - `SettingsWindow` и `ColorPickerWindow` с готовыми страницами настроек
   «Внешний вид», «Редактор» и «Язык и регион»
 
@@ -198,14 +201,20 @@ import { PlatformShell, ThemeProvider, StatusBar } from "substrate-platform-ui";
 
 ## 🚀 Подключение
 
-Крейт и UI-пакет пока не опубликованы, подключайте их по пути:
+Rust-крейты распространяются через [crates.io](https://crates.io/): подключайте только нужные. UI-пакет поставляется исходным кодом, не через реестр npm.
 
 ```toml
 # Cargo.toml
 [dependencies]
-# the crates you use, e.g.
-substrate-run-app = { path = "../Substrate-Platform/crates/substrate-run-app" }
-substrate-workspace-fs = { path = "../Substrate-Platform/crates/substrate-workspace-fs" }
+substrate-run-app = "0.1.0"
+substrate-workspace-fs = "0.1.0"
+```
+
+Клонируйте Substrate рядом с приложением и установите зависимости UI:
+
+```sh
+git clone --branch v0.5.0 https://github.com/F000NKKK/Substrate-Platform.git
+npm ci --prefix Substrate-Platform/ui
 ```
 
 ```jsonc
@@ -215,18 +224,22 @@ substrate-workspace-fs = { path = "../Substrate-Platform/crates/substrate-worksp
 }
 ```
 
-Один раз выполните `npm install` в `Substrate-Platform/ui`, чтобы
-подтянулись его зависимости (CodeMirror, xterm.js и другие).
+Рабочий пример Rust и подключение UI: [Быстрый старт](docs/quick-start.ru.md).
+Изменения языковой поддержки и публикации: [заметки о выпуске 0.5.0](docs/releases/0.5.0.ru.md).
 
 ## 🛠️ Разработка
 
 ```sh
+cargo fmt --all --check
 cargo build --workspace --all-features
 cargo test --workspace --all-features
 cargo clippy --workspace --all-targets --all-features -- -D warnings
+npm --prefix ui ci
+npm --prefix ui run typecheck
+npm --prefix ui test
 ```
 
-Версия Rust (1.99) закреплена в `rust-toolchain.toml`.
+Версия Rust (1.100) закреплена в `rust-toolchain.toml`.
 
 Главное правило: всё здесь остаётся универсальным. Возможность, которая
 нужна только одному продукту, живёт в этом продукте.

@@ -1,5 +1,11 @@
 # substrate-lsp-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
+
+```sh
+cargo add substrate-lsp-app@0.3.0
+```
+
 A running language server spoken to over the Language Server Protocol
 (`Client`): requests matched to their responses by id, notifications both ways,
 the server's own requests answered (semantic-token and `CodeLens` refresh reach

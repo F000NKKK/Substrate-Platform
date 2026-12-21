@@ -1,5 +1,11 @@
 # substrate-process
 
+[![crates.io](https://img.shields.io/crates/v/substrate-process.svg)](https://crates.io/crates/substrate-process) [![docs.rs](https://docs.rs/substrate-process/badge.svg)](https://docs.rs/substrate-process)
+
+```sh
+cargo add substrate-process@0.1.0
+```
+
 Starting other programs with the system's own environment, and opening links
 and files with the user's default app.
 

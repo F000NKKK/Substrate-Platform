@@ -1,5 +1,11 @@
 # substrate-git-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-git-domain.svg)](https://crates.io/crates/substrate-git-domain) [![docs.rs](https://docs.rs/substrate-git-domain/badge.svg)](https://docs.rs/substrate-git-domain)
+
+```sh
+cargo add substrate-git-domain@0.1.0
+```
+
 Source control's vocabulary: repository status, changes, branches, commits,
 stashes, diffs, and why a git operation fails.
 

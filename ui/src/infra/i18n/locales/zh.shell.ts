@@ -1,0 +1,31 @@
+import { registerTranslations } from "../i18n";
+import { ZH } from "./zh";
+
+registerTranslations(ZH, {
+  "This panel failed: {error}": "此面板发生错误：{error}",
+  "Try Again": "重试",
+  "Copy Error": "复制错误",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore": "还原",
+  "Pin": "固定",
+  "Auto Hide": "自动隐藏",
+  "Float": "浮动",
+  "Show All Tabs": "显示所有选项卡",
+  "Multiple Rows of Tabs": "多行显示选项卡",
+  "Unpin": "取消固定",
+  "Unpin tab": "取消固定选项卡",
+  "Close tab": "关闭选项卡",
+  "Space": "空格",
+  "Controls": "控件",
+  "Enter": "回车",
+  "Backspace": "退格",
+  "Num": "数字键盘",
+  "LMB": "鼠标左键",
+  "MMB": "鼠标中键",
+  "RMB": "鼠标右键",
+  "Wheel": "鼠标滚轮",
+  "Run: {target}": "运行：{target}",
+  "Select a target first": "请先选择目标",
+  "No targets": "无目标",
+});

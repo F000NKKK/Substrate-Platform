@@ -1,5 +1,11 @@
 # substrate-workspace-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-workspace-domain.svg)](https://crates.io/crates/substrate-workspace-domain) [![docs.rs](https://docs.rs/substrate-workspace-domain/badge.svg)](https://docs.rs/substrate-workspace-domain)
+
+```sh
+cargo add substrate-workspace-domain@0.1.0
+```
+
 The workspace's vocabulary: the folders the user opened (`Roots`), why a path
 is not in them (`WorkspaceError`), a folder's entries (`DirectoryEntry`,
 `EntryKind`) and how a product's own file kinds are read as text (`TextView`,

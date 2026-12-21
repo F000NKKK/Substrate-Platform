@@ -1,0 +1,33 @@
+import { registerTranslations } from "../i18n";
+import { ZH } from "./zh";
+
+registerTranslations(ZH, {
+  "Error List": "错误列表",
+  "Entire Solution": "整个解决方案",
+  "Open Documents": "打开的文档",
+  "Current Document": "当前文档",
+  "Build + Live Analysis": "生成和实时分析",
+  "Build Only": "仅生成",
+  "Live Analysis Only": "仅实时分析",
+  "Search Error List": "搜索错误列表",
+  "{count} Error": {other: "{count} 个错误"},
+  "{count} Warning": {other: "{count} 个警告"},
+  "{count} Message": {other: "{count} 条消息"},
+  "Error": "错误",
+  "Warning": "警告",
+  "Message": "消息",
+  "Severity": "严重性",
+  "Description": "说明",
+  "Project": "项目",
+  "File": "文件",
+  "Line": "行",
+  "Column": "列",
+  "Tool": "工具",
+  "Scope": "范围",
+  "Show items from": "显示下列来源的项目",
+  "Copy Description": "复制说明",
+  "Go To Location": "转到位置",
+  "Show Error Help": "查看错误帮助",
+  "No problems found.": "未发现问题。",
+  "No items match the current filters.": "没有符合当前筛选条件的项目。",
+});

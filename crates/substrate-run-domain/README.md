@@ -1,5 +1,11 @@
 # substrate-run-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-run-domain.svg)](https://crates.io/crates/substrate-run-domain) [![docs.rs](https://docs.rs/substrate-run-domain/badge.svg)](https://docs.rs/substrate-run-domain)
+
+```sh
+cargo add substrate-run-domain@0.1.0
+```
+
 Running tools' vocabulary: the `Task` to run, how it ended (`TaskExit`), the
 log's `Level` and `LogLine`, and named multi-step `workflow`s (`File`,
 `Definition`, `Step`, `Outcome`) with their `${VAR}` substitution. Pure data and

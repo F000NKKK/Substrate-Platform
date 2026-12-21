@@ -1,5 +1,11 @@
 # substrate-dap-domain
 
+[![crates.io](https://img.shields.io/crates/v/substrate-dap-domain.svg)](https://crates.io/crates/substrate-dap-domain) [![docs.rs](https://docs.rs/substrate-dap-domain/badge.svg)](https://docs.rs/substrate-dap-domain)
+
+```sh
+cargo add substrate-dap-domain@0.1.0
+```
+
 Debug adapters' vocabulary: the adapters a product knows (`Adapters`,
 `Adapter`, `AdapterDefinition`), the ids the protocol numbers things by
 (`ThreadId`, `FrameId`, `VariablesReference`, `Seq`), the requests (`Command`,

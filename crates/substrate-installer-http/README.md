@@ -1,5 +1,11 @@
 # substrate-installer-http
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-http.svg)](https://crates.io/crates/substrate-installer-http) [![docs.rs](https://docs.rs/substrate-installer-http/badge.svg)](https://docs.rs/substrate-installer-http)
+
+```sh
+cargo add substrate-installer-http@0.1.3
+```
+
 HTTP adapters of the installer ports (`substrate-installer-app`), over `ureq`
 with rustls:
 

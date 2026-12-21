@@ -1,5 +1,11 @@
 # substrate-terminal-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-terminal-app.svg)](https://crates.io/crates/substrate-terminal-app) [![docs.rs](https://docs.rs/substrate-terminal-app/badge.svg)](https://docs.rs/substrate-terminal-app)
+
+```sh
+cargo add substrate-terminal-app@0.1.0
+```
+
 A terminal's use cases: `spawn_utf8` starts a shell session whose output
 arrives as text, `detect_shells` lists the shells a machine has. The ports
 (`PtyOpener`, `Session`, `ShellProbe`) are what a pty adapter implements.

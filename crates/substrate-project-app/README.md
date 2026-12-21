@@ -1,5 +1,11 @@
 # substrate-project-app
 
+[![crates.io](https://img.shields.io/crates/v/substrate-project-app.svg)](https://crates.io/crates/substrate-project-app) [![docs.rs](https://docs.rs/substrate-project-app/badge.svg)](https://docs.rs/substrate-project-app)
+
+```sh
+cargo add substrate-project-app@0.1.0
+```
+
 Opening and saving solutions and projects through the formats a product
 registers. The ports are `SolutionFormat` and `ProjectFormat` (the product
 implements them for `.sln`, `.slnx`, `.csproj`…); `Formats` holds them and opens

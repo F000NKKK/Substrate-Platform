@@ -1,5 +1,11 @@
 # substrate-host-contract
 
+[![crates.io](https://img.shields.io/crates/v/substrate-host-contract.svg)](https://crates.io/crates/substrate-host-contract) [![docs.rs](https://docs.rs/substrate-host-contract/badge.svg)](https://docs.rs/substrate-host-contract)
+
+```sh
+cargo add substrate-host-contract@0.1.1
+```
+
 The contract between Substrate's host and its UI: command lists, event names,
 the message catalog, and the TypeScript module the UI imports, generated from
 them.

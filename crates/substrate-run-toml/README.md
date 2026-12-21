@@ -1,5 +1,11 @@
 # substrate-run-toml
 
+[![crates.io](https://img.shields.io/crates/v/substrate-run-toml.svg)](https://crates.io/crates/substrate-run-toml) [![docs.rs](https://docs.rs/substrate-run-toml/badge.svg)](https://docs.rs/substrate-run-toml)
+
+```sh
+cargo add substrate-run-toml@0.1.0
+```
+
 Reading a workflow file (TOML) into `substrate-run-domain`'s workflows. The
 file format lives here, in private serde mirrors of the domain types; the
 domain carries no serde.

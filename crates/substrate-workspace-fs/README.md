@@ -1,5 +1,11 @@
 # substrate-workspace-fs
 
+[![crates.io](https://img.shields.io/crates/v/substrate-workspace-fs.svg)](https://crates.io/crates/substrate-workspace-fs) [![docs.rs](https://docs.rs/substrate-workspace-fs/badge.svg)](https://docs.rs/substrate-workspace-fs)
+
+```sh
+cargo add substrate-workspace-fs@0.1.0
+```
+
 The workspace on the real file system: listing and changing folders and files
 (`dir`), `copy_new`, `read_text`, `DirectoryWatcher` for changes made outside
 the IDE, and `DiskPaths`, the resolver the workspace checks paths with.

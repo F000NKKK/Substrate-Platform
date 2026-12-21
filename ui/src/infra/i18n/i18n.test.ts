@@ -3,6 +3,8 @@ import { contextKey, formatShortcut, pt, registerTranslations, resolvedLocale, s
 import "./locales/ru";
 import "./locales/ru.editor";
 import "./locales/ru.shell";
+import "./locales/zh";
+import "./locales/zh.editor";
 
 registerTranslations({ id: "xx", name: "Test" }, {
   Save: "Sauv",
@@ -25,6 +27,15 @@ describe("i18n", () => {
     setLocale("zz");
     expect(resolvedLocale()).toBe("en");
     expect(t("Save")).toBe("Save");
+  });
+
+  it("uses the built-in Simplified Chinese catalog", () => {
+    setLocale("zh-CN");
+    expect(resolvedLocale()).toBe("zh-CN");
+    expect(t("Open")).toBe("打开");
+    expect(t("Copy Full Path")).toBe("复制完整路径");
+    expect(t("Retry")).toBe("重试");
+    expect(t("Line number (1 - {lines}):", { lines: 12 })).toContain("12");
   });
 
   it("tells contexts apart", () => {

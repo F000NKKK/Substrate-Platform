@@ -21,4 +21,8 @@ registerTranslations(RU, {
   Dismiss: "Скрыть",
   Add: "Добавить",
   Remove: "Удалить",
+  "Retry": "Повторить попытку",
+  "Open": "Открыть",
+  "Loading…": "Загрузка…",
+  "Copy Full Path": "Копировать полный путь",
 });

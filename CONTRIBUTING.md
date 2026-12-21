@@ -39,7 +39,7 @@ code, so we can agree on the approach first.
    cargo test --workspace --all-features
    cargo llvm-cov --workspace --all-features --json --summary-only --output-path coverage.json
    python3 .github/scripts/coverage_floors.py coverage.json
-   (cd ui && npm install && npm test)
+   (cd ui && npm ci && npm test)
    ```
 
    Tests run with `--all-features`: the plugin's contexts are features, and plain

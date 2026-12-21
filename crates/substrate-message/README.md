@@ -1,5 +1,11 @@
 # substrate-message
 
+[![crates.io](https://img.shields.io/crates/v/substrate-message.svg)](https://crates.io/crates/substrate-message) [![docs.rs](https://docs.rs/substrate-message/badge.svg)](https://docs.rs/substrate-message)
+
+```sh
+cargo add substrate-message@0.1.0
+```
+
 Substrate's shared kernel: the user-facing `Message`, an English template with
 `{name}` placeholders, and the `messages!` macro that declares a module's
 templates.

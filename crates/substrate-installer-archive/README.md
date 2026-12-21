@@ -1,5 +1,11 @@
 # substrate-installer-archive
 
+[![crates.io](https://img.shields.io/crates/v/substrate-installer-archive.svg)](https://crates.io/crates/substrate-installer-archive) [![docs.rs](https://docs.rs/substrate-installer-archive/badge.svg)](https://docs.rs/substrate-installer-archive)
+
+```sh
+cargo add substrate-installer-archive@0.1.2
+```
+
 Unpacks an installer's downloads: zip, tar.gz, tar.xz and a Debian package's files, from a file or from a stream, never outside the folder.
 
 **Layer and context:** infra · installer
