@@ -255,3 +255,12 @@
   overscroll-behavior: contain;
   white-space: normal;
 }
+
+/* The server owns occurrence identity; preserve semantic foreground colors. */
+.cm-editor .cm-lsp-highlight {
+  background: var(--sp-accent-soft);
+  border-radius: 2px;
+}
+.cm-editor .cm-lsp-highlight-write {
+  box-shadow: inset 0 -1px 0 var(--sp-accent);
+}

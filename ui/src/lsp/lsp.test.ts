@@ -573,3 +573,82 @@ it("never restores stale semantic roles after a server refresh supersedes an in-
     expect(view.dom.querySelector(".cm-language-symbol-enum")?.textContent).toBe("Reader");
   } finally { view.destroy(); }
 });
+
+it("highlights only occurrences returned by the language server, not equal text", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ documentHighlightProvider: true });
+  const position = (character: number) => ({ line: 0, character });
+  host.request = async <T,>(_root: string, _language: string, method: string) =>
+    (method === "textDocument/documentHighlight" ? [
+      { range: { start: position(0), end: position(6) }, kind: 3 },
+      { range: { start: position(7), end: position(13) }, kind: 2 },
+      { range: { start: position(90), end: position(100) } }, // invalid range
+    ] : null) as T;
+  const view = editor(host, "Reader Reader Reader");
+  try {
+    view.dispatch({ selection: { anchor: 2 } });
+    await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(2));
+    expect(view.dom.querySelector(".cm-lsp-highlight-write")?.textContent).toBe("Reader");
+    expect(view.dom.querySelectorAll(".cm-lsp-highlight").item(1)?.textContent).toBe("Reader");
+    view.dispatch({ selection: { anchor: 0, head: 6 } });
+    expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(0);
+  } finally { view.destroy(); }
+});
+
+it("drops delayed occurrence results after the cursor moves", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ documentHighlightProvider: true });
+  let first: ((v: unknown) => void) | undefined;
+  const range = (from: number, to: number) => ({ range: { start: {line: 0, character: from}, end: {line: 0, character: to} } });
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method !== "textDocument/documentHighlight") return null as T;
+    const pos = (params as {position: {character: number}}).position.character;
+    if (pos === 2) return new Promise<T>(resolve => { first = value => resolve(value as T); });
+    return [range(7, 13)] as T;
+  };
+  const view = editor(host, "Reader OtherX");
+  try {
+    view.dispatch({ selection: { anchor: 2 } });
+    await vi.waitFor(() => expect(first).toBeTypeOf("function"));
+    view.dispatch({ selection: { anchor: 9 } });
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-lsp-highlight")?.textContent).toBe("OtherX"));
+    first!([range(0, 6)]);
+    await settle();
+    expect(view.dom.querySelector(".cm-lsp-highlight")?.textContent).toBe("OtherX");
+  } finally { view.destroy(); }
+});
+
+it("does not navigate on a definition reply from an edited buffer", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ definitionProvider: true });
+  let finish!: (value: unknown) => void;
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/definition") return null as T;
+    return new Promise<T>(resolve => { finish = value => resolve(value as T); });
+  };
+  const view = editor(host, "Reader");
+  const opened: FileOpenRequest[] = [];
+  const stop = onOpenFileRequest(request => opened.push(request));
+  try {
+    view.dispatch({ selection: { anchor: 2 } });
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", bubbles: true }));
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    view.dispatch({ changes: { from: 0, to: 6, insert: "OtherX" } });
+    finish({ uri: "file:///w/old.rs", range: { start: {line: 0, character: 0}, end: {line: 0, character: 6} } });
+    await settle();
+    expect(opened).toEqual([]);
+  } finally { stop(); view.destroy(); }
+});
+
+it("rejects a document highlight that splits a surrogate pair", async () => {
+  const { host } = fakeHost({ "textDocument/documentHighlight": [
+    { range: { start: {line: 0, character: 1}, end: {line: 0, character: 2} } },
+    { range: { start: {line: 0, character: 2}, end: {line: 0, character: 8} } },
+  ] });
+  vi.mocked(host.start).mockResolvedValue({ documentHighlightProvider: true });
+  const view = editor(host, "💡Reader");
+  try {
+    await vi.waitFor(() => expect(view.dom.querySelector(".cm-lsp-highlight")?.textContent).toBe("Reader"));
+    expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(1);
+  } finally { view.destroy(); }
+});

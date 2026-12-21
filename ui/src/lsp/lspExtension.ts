@@ -12,6 +12,7 @@ import {
   type LspHover,
   type LspDefinition,
 } from "./convert";
+import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
 import type { DeclarationSource } from "./documentationSymbol";
@@ -58,6 +59,9 @@ class DocumentSync {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private semanticEpoch = 0;
   private semanticSupported = false;
+  private highlightSupported = false;
+  private highlightTimer: ReturnType<typeof setTimeout> | undefined;
+  private highlightEpoch = 0;
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
@@ -88,12 +92,17 @@ class DocumentSync {
       const capabilities = await session.start();
       this.onCapabilities(capabilities);
       this.semanticSupported = !!semanticLegend(capabilities);
+      this.highlightSupported = !!(capabilities as { documentHighlightProvider?: unknown } | null)?.documentHighlightProvider;
+      this.scheduleHighlights(120);
       this.invalidateSiblings();
       await this.refreshSymbols(doc);
     }).catch(() => {});
   }
 
   update(update: ViewUpdate) {
+    if (update.selectionSet || update.docChanged) {
+      this.scheduleHighlights(update.docChanged ? CHANGE_DEBOUNCE_MS : 120);
+    }
     if (!update.docChanged) return;
     this.semanticEpoch++;
     this.sessionView.semanticDoc = undefined;
@@ -133,7 +142,12 @@ class DocumentSync {
   }
 
   private invalidateSibling() {
-    if (this.stopped || !this.semanticSupported) return;
+    if (this.stopped) return;
+    if (this.highlightSupported) {
+      showDocumentHighlights(this.view, []);
+      this.scheduleHighlights(120);
+    }
+    if (!this.semanticSupported) return;
     this.semanticEpoch++;
     if (this.sessionView.semanticDoc) {
       this.sessionView.semanticDoc = undefined;
@@ -149,6 +163,30 @@ class DocumentSync {
         if (!this.stopped && this.timer === undefined) return this.refreshSymbols(this.view.state.doc);
       });
     }, 40);
+  }
+
+  private scheduleHighlights(delay: number) {
+    const epoch = ++this.highlightEpoch;
+    clearTimeout(this.highlightTimer);
+    this.highlightTimer = undefined;
+    if (this.stopped || !this.highlightSupported) return;
+    const { doc, selection } = this.view.state;
+    if (selection.ranges.length !== 1 || !selection.main.empty) return;
+    const offset = selection.main.head;
+    const current = () => !this.stopped && this.highlightEpoch === epoch
+      && this.view.state.doc === doc && this.view.state.selection.eq(selection);
+    this.highlightTimer = setTimeout(async () => {
+      this.highlightTimer = undefined;
+      try {
+        if (!await this.flush() || !current()) return;
+        const result = await this.session.request<LspDocumentHighlight[] | null>(
+          "textDocument/documentHighlight", at(this.view, this.path, offset),
+        );
+        if (current()) showDocumentHighlights(this.view, Array.isArray(result) ? result : []);
+      } catch {
+        if (current()) showDocumentHighlights(this.view, []);
+      }
+    }, delay);
   }
 
   private async refreshSymbols(doc: Text) {
@@ -172,6 +210,8 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
+    this.highlightEpoch++;
+    clearTimeout(this.highlightTimer);
     clearTimeout(this.refreshTimer);
     this.stopDiagnostics();
     this.stopRefresh();
@@ -233,7 +273,7 @@ export function lspExtension(
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
-  return [sync, Prec.high(languageIntelligence({
+  return [sync, documentHighlights, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
     async complete({ view, offset, wordStart, explicit, trigger, signal }) {
       const doc = view.state.doc;
@@ -288,6 +328,7 @@ export function lspExtension(
       const result = await session.request<LspDefinition>(
         "textDocument/definition", at(view, path, offset),
       );
+      if (view.state.doc !== doc) return undefined;
       const open = toOpenRequest(result);
       return open ? { open } : undefined;
     },
