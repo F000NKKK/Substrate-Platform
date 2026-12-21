@@ -1,5 +1,7 @@
 # substrate-run-toml
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-run-toml.svg)](https://crates.io/crates/substrate-run-toml) [![docs.rs](https://docs.rs/substrate-run-toml/badge.svg)](https://docs.rs/substrate-run-toml)
 
 ```sh

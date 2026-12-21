@@ -1,5 +1,7 @@
 # substrate-git-domain
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-git-domain.svg)](https://crates.io/crates/substrate-git-domain) [![docs.rs](https://docs.rs/substrate-git-domain/badge.svg)](https://docs.rs/substrate-git-domain)
 
 ```sh

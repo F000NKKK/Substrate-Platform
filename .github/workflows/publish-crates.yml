@@ -19,6 +19,10 @@ on:
         required: true
         default: false
         type: boolean
+      platform_version:
+        description: Optional platform release after all selected crates are published
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -33,6 +37,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: crates-io
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+      platform_version: ${{ steps.release.outputs.platform_version }}
+      target_sha: ${{ steps.release.outputs.target_sha }}
     permissions:
       contents: read
       id-token: write
@@ -51,6 +59,7 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           REQUESTED_PACKAGES: ${{ inputs.packages }}
           REQUESTED_PUBLISH: ${{ inputs.publish }}
+          REQUESTED_PLATFORM_VERSION: ${{ inputs.platform_version }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -60,7 +69,10 @@ jobs:
               return subprocess.check_output(["git", *args], text=True).strip()
           if os.environ["GITHUB_EVENT_NAME"] == "push":
               request = json.loads(Path(".github/crates-release-request.json").read_text())
-              assert set(request) == {"expected_sha", "packages", "publish"}
+              required = {"expected_sha", "packages", "publish"}
+              assert required <= set(request) <= required | {"platform_version"}
+              target_sha = request["expected_sha"]
+              platform_version = request.get("platform_version", "")
               assert git("diff", "--name-only", "HEAD^", "HEAD").splitlines() == [".github/crates-release-request.json"], "Only the request may change"
               assert request["expected_sha"] == git("rev-parse", "HEAD^"), "Release commit mismatch"
               assert request["publish"] is True, "Request must explicitly authorize publication"
@@ -72,12 +84,22 @@ jobs:
               assert re.fullmatch(r"[0-9a-f]{40}", sha) and sha == git("rev-parse", "HEAD"), "Release commit mismatch"
               packages = os.environ["REQUESTED_PACKAGES"].split()
               publish = os.environ["REQUESTED_PUBLISH"] == "true"
+              target_sha = sha
+              platform_version = os.environ["REQUESTED_PLATFORM_VERSION"]
+          assert isinstance(platform_version, str)
+          if platform_version:
+              assert publish and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", platform_version), "Invalid platform release version"
+              for suffix in ("", ".ru", ".zh-CN"):
+                  notes = Path(f"docs/releases/{platform_version}{suffix}.md")
+                  assert notes.is_file() and notes.read_text().strip(), f"Missing release notes: {notes}"
           assert packages and len(packages) == len(set(packages))
           assert all(re.fullmatch(r"[A-Za-z0-9_-]+", x) for x in packages)
           root = Path(os.environ["RUNNER_TEMP"])
           (root / "crates-request.txt").write_text("\n".join(packages) + "\n")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"publish={str(publish).lower()}", file=out)
+              print(f"platform_version={platform_version}", file=out)
+              print(f"target_sha={target_sha}", file=out)
           PY
       - name: Select pinned Rust toolchain
         run: |
@@ -124,3 +146,53 @@ jobs:
           workspace: ${{ github.workspace }}
           selection: ${{ runner.temp }}/crates-selection.txt
           dry-run: 'false'
+
+  release-platform:
+    needs: publish
+    if: needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' && needs.publish.outputs.platform_version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.publish.outputs.target_sha }}
+          persist-credentials: false
+      - name: Publish the reviewed platform tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.platform_version }}
+          TARGET_SHA: ${{ needs.publish.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          tag="v$VERSION"
+          ref="refs/tags/$tag"
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          target() {
+            local refs
+            refs="$(git ls-remote "$remote" "$ref" "$ref^{}")" || return 1
+            printf '%s\n' "$refs" | awk -v ref="$ref" '
+              $2 == ref { direct = $1 }
+              $2 == ref "^{}" { peeled = $1 }
+              END { print (peeled != "" ? peeled : direct) }
+            '
+          }
+          existing="$(target)"
+          if [[ -z "$existing" ]]; then
+            # A concurrent creator may win. Regardless, verify the resulting tag.
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="$ref" -f sha="$TARGET_SHA" >/dev/null || true
+          fi
+          [[ "$(target)" == "$TARGET_SHA" ]] || { echo "Tag does not point to the reviewed commit" >&2; exit 1; }
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Platform release already exists at the reviewed tag."
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Substrate Platform $VERSION" --notes-file "docs/releases/$VERSION.md"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,url,isDraft > "$RUNNER_TEMP/platform-release.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["tagName"] == sys.argv[2] and not r["isDraft"]; print(r["url"])' "$RUNNER_TEMP/platform-release.json" "$tag"

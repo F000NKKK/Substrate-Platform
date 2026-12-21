@@ -1,5 +1,7 @@
 # substrate-framing
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-framing.svg)](https://crates.io/crates/substrate-framing) [![docs.rs](https://docs.rs/substrate-framing/badge.svg)](https://docs.rs/substrate-framing)
 
 ```sh

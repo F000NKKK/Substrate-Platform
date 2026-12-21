@@ -58,6 +58,6 @@ UI 以源代码形式提供，产品的构建工具必须编译 TypeScript/TSX�
 
 如果使用 Tauri，请选择 [tauri-plugin-substrate](../tauri-plugin/README.md) 所需的 Cargo features。本机和 UI 共享命令与事件契约。产品声明自己的语言服务器和调试器配置，而不是为编辑器编写语言专有规则。
 
-- [上下文图](context-map.md)
-- [安装器](installer.md)
+- [上下文图](context-map.zh-CN.md)
+- [安装器](installer.zh-CN.md)
 - [发布说明](releases/0.5.0.zh-CN.md)

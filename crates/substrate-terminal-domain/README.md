@@ -1,5 +1,7 @@
 # substrate-terminal-domain
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-terminal-domain.svg)](https://crates.io/crates/substrate-terminal-domain) [![docs.rs](https://docs.rs/substrate-terminal-domain/badge.svg)](https://docs.rs/substrate-terminal-domain)
 
 ```sh

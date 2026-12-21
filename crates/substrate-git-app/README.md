@@ -1,5 +1,7 @@
 # substrate-git-app
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-git-app.svg)](https://crates.io/crates/substrate-git-app) [![docs.rs](https://docs.rs/substrate-git-app/badge.svg)](https://docs.rs/substrate-git-app)
 
 ```sh

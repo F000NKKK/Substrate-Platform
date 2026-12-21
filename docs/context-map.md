@@ -1,5 +1,7 @@
 # Context map
 
+English | [Русский](context-map.ru.md) | [简体中文](context-map.zh-CN.md)
+
 Substrate-Platform's bounded contexts and how they relate (Craftbook
 [§7.2](https://github.com/F000NKKK/craftbook/blob/main/rust/07-architecture-ddd.md#72-bounded-contexts-and-the-context-map)).
 The measured gap and the migration plan are in Craftbook's
@@ -7,15 +9,15 @@ The measured gap and the migration plan are in Craftbook's
 
 ## Today
 
-`substrate-message` (shared kernel) and `substrate-host-contract` (the
-command and event catalog, the generator of the UI's copy) are split out
-(wave 5), and source-control is split into `substrate-git-domain`, `substrate-git-app` and `substrate-git-gitcli` (wave 6) and search into `substrate-search-domain`, `-app` and `-ignore` (wave 7), run and process (wave 8), workspace, terminal, language-server and debug-adapter (wave 9). `substrate-installer-domain` and `substrate-installer-app` (the installer context: the engine of an installer like Visual Studio Installer, phase 1, no adapters yet; see [installer.md](installer.md)) are new. `substrate-platform` still holds project and state, each behind a
-Cargo feature of its name; `tauri-plugin-substrate` is the interface layer
-(Tauri commands, the composition root). The split goes on context by context.
+The former `substrate-platform` facade has been split into context-specific
+domain, app and adapter crates. Project-model and IDE state are now independent
+crates too. The installer includes HTTP, Substrate Data, process, archive and
+file-system adapters. `tauri-plugin-substrate` is the Tauri composition root,
+and the React and egui renderers are separate presentation adapters.
 
 ## Contexts
 
-| Context | Today (module, feature) | What it owns | Target crates (layer) |
+| Context | Implementation | What it owns | Boundary |
 |---|---|---|---|
 | message (shared kernel) | `substrate-message`, every `*/messages.rs` | user-facing text as templates the UI translates | `substrate-message` (shared kernel) |
 | workspace | `substrate-workspace-domain`, `substrate-workspace-app`, `substrate-workspace-fs` (wave 9; feature `fs` of the plugin) | the folders the user opened; listing, changing and watching them; product formats read as text | as split: `PathResolver` is the port, `substrate-workspace-fs` the adapter |
@@ -25,11 +27,11 @@ Cargo feature of its name; `tauri-plugin-substrate` is the interface layer
 | terminal | `substrate-terminal-domain`, `substrate-terminal-app`, `substrate-terminal-pty` (wave 9) | pty sessions, the installed shells | as split: `PtyOpener` is the port, `substrate-terminal-pty` the adapter |
 | language-server | `substrate-lsp-domain`, `substrate-lsp-app`, `substrate-lsp-toml` (wave 9) | the product's languages and their servers, spoken to over LSP | as split: the toml crate is the file-format anticorruption layer, servers and adapters start through `ServiceLauncher` |
 | graphics primitives | `ui/src/infra/graphics.ts` | size a canvas backing store and fit content rectangles | application-specific drawing, playback and timelines stay in the application |
-| editor intelligence | `ui/src/lsp` | presents completion, documentation, semantic roles and navigation uniformly | `LanguageIntelligenceProvider` adapts analyzer results to the common editor; LSP, in-process JSON, and XML vocabularies have no separate popup implementations; `TextEditor` renders push-based semantic snapshots using the same palette as LSP |
+| editor intelligence | `ui/src/lsp` | presents completion, documentation, semantic roles and navigation uniformly | `LanguageIntelligenceProvider` adapts analyzer results to the common editor; LSP and other providers have no separate popup implementations; the common editor renders semantic snapshots, documentation, references and CodeLens, using a negotiated server legend and declarative client commands |
 | debug-adapter | `substrate-dap-domain`, `substrate-dap-app`, `substrate-dap-toml` (wave 9) | the product's debug adapters, spoken to over DAP | as split: the toml crate is the file-format anticorruption layer, servers and adapters start through `ServiceLauncher` |
-| project-model | `project` | solutions and projects as an IDE models them | `substrate-project-domain`, `substrate-project-app` |
-| ide-state | `state` | what the IDE remembers between runs | `substrate-state-app`, `substrate-state-json` (infra) |
-| installer | `substrate-installer-domain`, `substrate-installer-app`, `substrate-installer-http`, `substrate-installer-data`, `substrate-installer-process`, `substrate-installer-archive`, `substrate-installer-fs` (phase 1; adapters come next, see [installer.md](installer.md)) | the catalog of products, workloads and components and where each is published; releases, selections, plans, compatibility, what is installed; listing, planning and applying through ports | as split: the ports (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, `InstallLayout`, `InstallFiles`, `ProductInstaller`, `SystemDetector`) are in the app crate; adapter crates (infra) implement them |
+| project-model | `substrate-project-domain`, `substrate-project-app`, `substrate-project-toml` | solutions and projects as an IDE models them | product-owned formats implement the app ports; TOML reads project standards |
+| ide-state | `substrate-state-json` | what the IDE remembers between runs | JSON persistence; products own the state schema |
+| installer | `substrate-installer-domain`, `substrate-installer-app`, `substrate-installer-http`, `substrate-installer-data`, `substrate-installer-process`, `substrate-installer-archive`, `substrate-installer-fs` (see [installer.md](installer.md)) | the catalog of products, workloads and components and where each is published; releases, selections, plans, compatibility, what is installed; listing, planning and applying through ports | as split: the ports (`ReleaseSource`, `Downloader`, `Unpacker`, `InstalledStore`, `ToolRunner`, `InstallLayout`, `InstallFiles`, `ProductInstaller`, `SystemDetector`) are in the app crate; adapter crates (infra) implement them |
 | process | `substrate-process` (wave 8) | starting programs with the system's own environment, opening links and files | `substrate-process` (infra) |
 | design-system presentation | `ui/src/infra/tokens`, React widgets, `substrate-ui-native` | shared tokens and renderer-specific presentation; product workflows stay in hosts | React and egui are separate adapters |
 | host-ui-contract | `substrate-host-contract`: `commands`, `events`, `bin/substrate-messages` | the command and event catalog the UI is generated from | `substrate-host-contract` (interface), `tauri-plugin-substrate` (interface) |

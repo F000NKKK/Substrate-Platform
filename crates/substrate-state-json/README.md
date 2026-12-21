@@ -1,5 +1,7 @@
 # substrate-state-json
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-state-json.svg)](https://crates.io/crates/substrate-state-json) [![docs.rs](https://docs.rs/substrate-state-json/badge.svg)](https://docs.rs/substrate-state-json)
 
 ```sh

@@ -1,5 +1,7 @@
 # substrate-project-app
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-project-app.svg)](https://crates.io/crates/substrate-project-app) [![docs.rs](https://docs.rs/substrate-project-app/badge.svg)](https://docs.rs/substrate-project-app)
 
 ```sh

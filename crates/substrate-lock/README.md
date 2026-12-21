@@ -1,5 +1,7 @@
 # substrate-lock
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-lock.svg)](https://crates.io/crates/substrate-lock) [![docs.rs](https://docs.rs/substrate-lock/badge.svg)](https://docs.rs/substrate-lock)
 
 ```sh

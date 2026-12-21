@@ -1,5 +1,7 @@
 # Installer
 
+English | [Русский](installer.ru.md) | [简体中文](installer.zh-CN.md)
+
 The `installer` context is the reusable engine of an installer like Visual
 Studio Installer: products made of workloads, workloads made of components, a
 live list of versions per component, a Modify window's checkboxes turned into
@@ -7,22 +9,20 @@ a plan, and a plan carried out with progress, pause and cancel. It is
 extracted from Yog Installer's core and rebuilt on Craftbook's rules: ids,
 platforms, versions, sources, errors and events are typed, not strings.
 
-Phase 1 is two crates and no adapters:
+The installer contains a domain, an app layer and five infrastructure adapters:
 
 | Crate | Layer | Holds |
 |---|---|---|
 | `substrate-installer-domain` | domain | the vocabulary and the rules; no I/O, no `async`, no serde |
 | `substrate-installer-app` | app | the use cases and the ports (traits); tested with in-memory fakes of every port |
 | `substrate-installer-http` | infra | `ReleaseSource` (GitHub releases and source archives, crates.io, toolchains) and `Downloader` (resumable, SHA-256 verified, cancellable, streamable) over `ureq`, with an `ETag` cache of JSON answers; the GitHub token is passed in |
-| `substrate-installer-data` | infra | the installer's own files as Substrate Data, no TOML or JSON: the catalog from text (`installer`, `groups`, `products`, `workloads`, `components`, `revision`, `manifest`, `source` values tagged by `kind`: `github`, `git`, `crate`, `rustup`, `rust-targets`) into a checked `Catalog` (`parse_catalog`, `newer_revision`); a release's `{ requires: { id: ">=x" } }` into `Needs` (`parse_needs`); every problem is a typed error with its line, column, path and `SD…` code; and `InstalledStore` as one versioned binary file (`DataInstalledStore`, atomic write; a damaged or other-format file reads as an empty set with a typed `StoreWarning`) |
+| `substrate-installer-data` | infra | the installer's own files as Substrate Data, no TOML or JSON: the catalog from text (`installer`, `groups`, `products`, `workloads`, `components`, `revision`, `manifest`, `source` values tagged by `kind`: `github`, `git`, `crate`, `rustup`, `rust-targets`) into a checked `Catalog` (`parse_catalog`, `newer_revision`); a release's `{ requires: { id: ">=x" } }` into `Needs` (`parse_needs`); every problem is a typed error with its line, column, path and `SD…` code; and `InstalledStore` as one versioned binary file (`BinaryInstalledStore`, atomic write; a damaged or other-format file reads as an empty set with a typed `StoreWarning`) |
 | `substrate-installer-process` | infra | `ToolRunner` over rustup and cargo (output streamed, paused with `SIGSTOP` to the process group, cancelled by killing the tree, rustup fetched by a documented bootstrap step) and `SystemDetector` (rustup toolchains and targets, `cargo install`ed crates the catalog's sources imply) |
 | `substrate-installer-archive` | infra | `Unpacker` for zip, tar.gz, tar.xz (pure Rust) and a Debian package's files, from a file or a stream: drops the top folder, keeps Unix modes (without setuid/setgid) and links, checks the cancel token between entries and chunks, refuses `..`, absolute entries, links that point outside and writes through links (`EntryEscapes`); a zip stream is spooled to an unnamed file first, because a zip keeps modes and links at its end |
 | `substrate-installer-fs` | infra | `InstallLayout` under one home folder (`products/<id>/<version>`, `components/<id>/<version>`, `cache/`, `staging/`), `InstallFiles` (the old folder is kept until the new one is in place, copy across disks, `Contents/Home` of a macOS bundle recorded) and `ProductInstaller` per platform (Linux `AppImage` or `.deb` plus a `.desktop` entry, Windows silent setup, macOS `.app` linked into `~/Applications`); archives go through an injected `Unpacker`, and the launcher, setup command and link are pure plans |
 
-Adapters (GitHub and crates.io listing, an HTTP downloader, an unpacker, a
-file store for the records, rustup and cargo, the platform's program
-installer) are infrastructure crates added later. The catalog file format is an
-adapter's too.
+The composition root chooses the adapters and supplies the catalog, token, host
+and installation directory. The catalog file format belongs to its adapter.
 
 ## Domain
 
@@ -83,28 +83,22 @@ All ports are blocking traits (`Send + Sync`), never `async`: the work runs on a
 background thread. Each has an error enum of its own that keeps the adapter's
 failure as its `source`.
 
-```rust
-trait ReleaseSource   { fn releases(&self, &Source) -> Result<Vec<Release>, ListingError>; }   // newest first
-trait Downloader      {
-    fn download(&self, &DownloadRequest, &TransferControl) -> Result<(), DownloadError>;
-    fn stream(&self, &DownloadRequest, &TransferControl, tee: &mut dyn Write) -> Result<(), DownloadError>;
-}                                                      // resume, sha256, cancel/pause between chunks
-trait Unpacker        {
-    fn unpack_file(&self, &Path, &UnpackRequest, &CancelToken) -> Result<(), UnpackError>;
-    fn unpack_stream(&self, &mut dyn Read, &UnpackRequest, &CancelToken) -> Result<(), UnpackError>;
-}                                                      // zip, tar.gz, tar.xz, deb; strip the top folder; never outside
-trait InstalledStore  { fn read(&self) -> Result<InstalledSet, StoreError>; fn write(&self, &InstalledSet) -> Result<(), StoreError>; }
-trait ToolRunner      { fn run(&self, &ToolCommand, &ToolControl) -> Result<PathBuf, ToolError>; }   // rustup, cargo
-trait InstallLayout   {                                // pure: where things go
-    fn destination(&self, Item, &Version) -> Option<PathBuf>;
-    fn cache_file(&self, &ItemId, &Version, &AssetName) -> PathBuf;
-    fn staging(&self, &Path) -> PathBuf;
-}
-trait InstallFiles    { fn promote(&self, staging: &Path, destination: &Path) -> Result<PathBuf, FilesError>; fn remove(&self, &Path) -> Result<(), FilesError>; }
-trait ProductInstaller { fn install(..) / remove(..) / forget_other_versions(..) }   // setup, AppImage, deb, .app, launcher
-trait SystemDetector  { fn detect(&self, &Catalog) -> Vec<Found>; }
-trait EventSink       { fn emit(&self, Event); }       // also any Fn(Event)
-```
+| Port | Methods | Responsibility |
+|---|---|---|
+| `ReleaseSource` | `releases` | Available versions, newest first. |
+| `Downloader` | `download`, `stream` | Resume, integrity, cancellation and progress. |
+| `Unpacker` | `unpack_file`, `unpack_stream` | Safe extraction into staging. |
+| `InstalledStore` | `read`, `write` | Installed inventory. |
+| `ToolRunner` | `run` | Execute a typed tool command with control. |
+| `InstallLayout` | `destination`, `cache_file`, `staging` | Pure placement decisions. |
+| `InstallFiles` | `promote`, `remove` | Filesystem placement and removal. |
+| `ProductInstaller` | `install`, `remove`, `forget_other_versions` | Platform-specific program installation. |
+| `SystemDetector` | `detect` | Discover installed tools and components. |
+| `EventSink` | `emit` | Record progress events. |
+
+See the actual [ports API](https://docs.rs/substrate-installer-app/latest/substrate_installer_app/ports/)
+for parameter and error types. The table is a responsibility map, not a second API definition.
+
 
 `CancelToken` pauses and cancels: every step and every adapter calls
 `check()` between chunks of work; it waits while paused and fails once
@@ -113,12 +107,12 @@ cancelled. `ToolCommand` is typed (`InstallToolchain`, `AddTargets`,
 fetches rustup first when a rustup command finds none. `ToolRunner` pauses and
 kills the tool's whole process group.
 
-## Yog Installer
+## Product integration
 
-Yog Installer is unchanged and keeps its own copy of this logic. This context
-is the generic engine extracted from it; adopting it in Yog Installer (and
-the catalog file reader, `components.ydata` store and the rest of the
-adapters it needs) is later work.
+This engine was extracted from Yog Installer. The platform supplies the generic
+catalog, plans and ports; the application owns product catalogs, news and UI.
+Check a consumer's actual dependencies before assuming an adapter or feature is
+already integrated there.
 
 ## Open questions
 
@@ -137,4 +131,4 @@ adapters it needs) is later work.
 Linux private Debian installs resolve launcher icons from the extracted package’s
 `usr/share/icons/hicolor/<size>/apps/<program>.png` when no explicit root `icon.png`
 is supplied. The launcher uses an absolute path because private icons are not in
-the system icon theme. Version 0.1.4 of `substrate-installer-fs` includes this fix.
+the system icon theme. This behavior is present in `substrate-installer-fs` 0.1.4.

@@ -1,5 +1,7 @@
 # substrate-installer-archive
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-installer-archive.svg)](https://crates.io/crates/substrate-installer-archive) [![docs.rs](https://docs.rs/substrate-installer-archive/badge.svg)](https://docs.rs/substrate-installer-archive)
 
 ```sh

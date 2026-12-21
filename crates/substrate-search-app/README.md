@@ -1,5 +1,7 @@
 # substrate-search-app
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-search-app.svg)](https://crates.io/crates/substrate-search-app) [![docs.rs](https://docs.rs/substrate-search-app/badge.svg)](https://docs.rs/substrate-search-app)
 
 ```sh

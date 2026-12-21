@@ -1,5 +1,7 @@
 # substrate-installer-app
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-installer-app.svg)](https://crates.io/crates/substrate-installer-app) [![docs.rs](https://docs.rs/substrate-installer-app/badge.svg)](https://docs.rs/substrate-installer-app)
 
 ```sh

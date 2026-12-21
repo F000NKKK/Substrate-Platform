@@ -1,5 +1,7 @@
 # substrate-project-toml
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-project-toml.svg)](https://crates.io/crates/substrate-project-toml) [![docs.rs](https://docs.rs/substrate-project-toml/badge.svg)](https://docs.rs/substrate-project-toml)
 
 ```sh

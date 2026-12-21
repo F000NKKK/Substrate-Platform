@@ -1,5 +1,7 @@
 # substrate-installer-fs
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-installer-fs.svg)](https://crates.io/crates/substrate-installer-fs) [![docs.rs](https://docs.rs/substrate-installer-fs/badge.svg)](https://docs.rs/substrate-installer-fs)
 
 ```sh

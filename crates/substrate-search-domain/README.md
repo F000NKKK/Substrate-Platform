@@ -1,5 +1,7 @@
 # substrate-search-domain
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-search-domain.svg)](https://crates.io/crates/substrate-search-domain) [![docs.rs](https://docs.rs/substrate-search-domain/badge.svg)](https://docs.rs/substrate-search-domain)
 
 ```sh

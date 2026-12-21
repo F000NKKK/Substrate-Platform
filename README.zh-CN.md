@@ -52,14 +52,14 @@ flowchart LR
 
 ## 🦀 Rust Crate
 
-Rust 部分位于 [`crates/`](crates)，按上下文与层（domain、app、adapter）分组。架构约束见 [`CraftBook.toml`](CraftBook.toml)，上下文术语见 [`docs/context-map.md`](docs/context-map.md)。没有统一的 facade crate，产品只依赖所需模块。Tauri 插件 [`tauri-plugin-substrate`](tauri-plugin) 通过 Cargo features（`dap`、`fs`、`git`、`lsp`、`search`、`state`、`terminal`）将它们连接到命令。语言服务器和调试适配器由产品通过 `Options::languages` 和 `Options::adapters` 声明。
+Rust 部分位于 [`crates/`](crates)，按上下文与层（domain、app、adapter）分组。架构约束见 [`CraftBook.toml`](CraftBook.toml)，上下文术语见 [`docs/context-map.md`](docs/context-map.zh-CN.md)。没有统一的 facade crate，产品只依赖所需模块。Tauri 插件 [`tauri-plugin-substrate`](tauri-plugin) 通过 Cargo features（`dap`、`fs`、`git`、`lsp`、`search`、`state`、`terminal`）将它们连接到命令。语言服务器和调试适配器由产品通过 `Options::languages` 和 `Options::adapters` 声明。
 
 | 上下文 | Crates | 功能 |
 |---|---|---|
 | shared kernel | [`substrate-message`](crates/substrate-message)、[`substrate-lock`](crates/substrate-lock)、[`substrate-framing`](crates/substrate-framing) | `Message` 可翻译模板和 `messages!` 宏；不会因 panic 中毒的 `Locked`/`ReadWrite`；Content-Length 消息分帧。 |
 | workspace | `substrate-workspace-domain`、`-app`、`-fs` | 管理、修改、监视用户打开的文件夹；拒绝访问范围外的路径；`TextViews` 将产品二进制格式读为文本。端口为 `PathResolver`。 |
 | run | `substrate-run-domain`、`-app`、`-process`、`-toml` | 将任务输出逐行送入 `LogSink`；有序、嵌套工作流和变量替换；`ProcessLauncher`、`ServiceLauncher` 端口及终止整个进程树的 `SystemLauncher`。 |
-| installer | `substrate-installer-domain`、`-app`、`-http`、`-data`、`-process`、`-archive`、`-fs` | 类似 Visual Studio Installer 的安装引擎：产品、工作负载、组件、来源、版本、选择、计划、兼容性及执行。HTTP、归档、文件系统、进程和 Substrate Data 适配器已实现。见 [安装器文档](docs/installer.md)。 |
+| installer | `substrate-installer-domain`、`-app`、`-http`、`-data`、`-process`、`-archive`、`-fs` | 类似 Visual Studio Installer 的安装引擎：产品、工作负载、组件、来源、版本、选择、计划、兼容性及执行。HTTP、归档、文件系统、进程和 Substrate Data 适配器已实现。见 [安装器文档](docs/installer.zh-CN.md)。 |
 | process | [`substrate-process`](crates/substrate-process) | 使用系统环境启动程序、打开链接和文件。 |
 | terminal | `substrate-terminal-domain`、`-app`、`-pty` | `PtyOpener` 端口、真实伪终端、`Utf8Chunker`、已安装的 shell。 |
 | language-server | `substrate-lsp-domain`、`-app`、`-toml` | 通过 LSP 与产品的语言服务器通信；`Client` 通过 `ServiceLauncher` 启动服务。 |

@@ -1,5 +1,7 @@
 # substrate-git-gitcli
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-git-gitcli.svg)](https://crates.io/crates/substrate-git-gitcli) [![docs.rs](https://docs.rs/substrate-git-gitcli/badge.svg)](https://docs.rs/substrate-git-gitcli)
 
 ```sh

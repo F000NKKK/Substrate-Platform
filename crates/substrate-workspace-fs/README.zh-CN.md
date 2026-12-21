@@ -1,0 +1,39 @@
+# substrate-workspace-fs
+
+[English](README.md) | [Русский](README.ru.md) | **简体中文**
+
+[![crates.io](https://img.shields.io/crates/v/substrate-workspace-fs.svg)](https://crates.io/crates/substrate-workspace-fs) [![docs.rs](https://docs.rs/substrate-workspace-fs/badge.svg)](https://docs.rs/substrate-workspace-fs)
+
+真实文件系统适配器：dir 列出并修改目录，copy_new 和 read_text 复制及读取，DirectoryWatcher 将外部变更合并为批次；DiskPaths 解析路径。用于文件树、打开和保存、复制粘贴。宿主必须通过 Workspace::check 验证路径权限后再调用适配器。
+
+**层与上下文:** infra · workspace
+
+## 安装
+
+```sh
+cargo add substrate-workspace-fs@0.1.0
+```
+
+## 使用示例
+
+```rust
+use substrate_workspace_fs::dir;
+
+let folder = std::env::temp_dir().join("substrate-workspace-fs-readme");
+std::fs::create_dir_all(&folder)?;
+dir::create_file(&folder.join("a.txt"))?;
+let names: Vec<_> = dir::list(&folder)?.into_iter().map(|entry| entry.name).collect();
+assert_eq!(names, ["a.txt"]);
+dir::remove(&folder)?;
+# Ok::<(), std::io::Error>(())
+```
+
+## Crate 依赖关系
+
+直接工作区依赖：[`substrate-lock`](../substrate-lock/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md).
+
+工作区内使用方：[`substrate-host-contract`](../substrate-host-contract/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+
+## 许可证
+
+AGPL-3.0-only；参见 [LICENSE](../../LICENSE).

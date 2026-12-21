@@ -1,5 +1,7 @@
 # substrate-message
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-message.svg)](https://crates.io/crates/substrate-message) [![docs.rs](https://docs.rs/substrate-message/badge.svg)](https://docs.rs/substrate-message)
 
 ```sh

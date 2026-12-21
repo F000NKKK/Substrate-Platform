@@ -1,5 +1,7 @@
 # substrate-workspace-app
 
+**English** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md)
+
 [![crates.io](https://img.shields.io/crates/v/substrate-workspace-app.svg)](https://crates.io/crates/substrate-workspace-app) [![docs.rs](https://docs.rs/substrate-workspace-app/badge.svg)](https://docs.rs/substrate-workspace-app)
 
 ```sh
