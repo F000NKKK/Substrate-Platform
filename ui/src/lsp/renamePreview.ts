@@ -50,24 +50,28 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
   }
 }
 
+/** Update all file groups in this preview, never in another dock or prompt. */
+export function setRenamePreviewExpanded(panel: ParentNode, expanded: boolean): void {
+  for (const group of panel.querySelectorAll<HTMLDetailsElement>("details.sp-rename-file-group")) group.open = expanded;
+}
+
 /** Group large changes by file, render each changed file's diff only when
  * expanded. The Apply action still commits the whole validated edit. */
-export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView, navigate?: (edit: RenameDocumentEdit, from: number) => void): HTMLElement {
+export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView, navigate?: (edit: RenameDocumentEdit, from: number) => void, showControls = true): HTMLElement {
   const panel = document.createElement("div");
   panel.className="sp-rename-preview-container";
   const items = [...edits].sort((a,b) => Number(b.view === active) - Number(a.view === active) || a.uri.localeCompare(b.uri));
   const paths = items.map(edit => (pathFromUri(edit.uri) ?? edit.uri).replace(/\\/g,"/").split("/"));
   let common = 0;
   while (paths.every(path => common < path.length - 1 && path[common] === paths[0][common])) common++;
-  const groups: HTMLDetailsElement[] = [];
-  if (items.length > 1) {
+  if (items.length > 1 && showControls) {
     const controls = panel.appendChild(document.createElement("div"));
     controls.className = "sp-rename-preview-controls";
     for (const [label,open] of [[t("Expand all"),true],[t("Collapse all"),false]] as const) {
       const button = controls.appendChild(document.createElement("button"));
       button.type = "button";
       button.textContent = label;
-      button.addEventListener("click",()=>groups.forEach(group=>group.open=open));
+      button.addEventListener("click",()=>setRenamePreviewExpanded(panel,open));
     }
   }
   const list=panel.appendChild(document.createElement("div"));
@@ -79,7 +83,6 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
   for (const [index, edit] of items.entries()) {
     const section = list.appendChild(document.createElement("details"));
     section.className = "sp-rename-file-group";
-    groups.push(section);
     const summary = section.appendChild(document.createElement("summary"));
     summary.className = "sp-rename-file";
     const name = summary.appendChild(document.createElement("span"));

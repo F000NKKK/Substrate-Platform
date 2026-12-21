@@ -6,7 +6,7 @@ import { Button } from "../widgets/Button";
 import { ToolbarLabel } from "../widgets/Toolbar";
 import { openFile } from "../documents/fileOpenBus";
 import { pathFromUri } from "./uri";
-import { renamePreview } from "./renamePreview";
+import { renamePreview,setRenamePreviewExpanded } from "./renamePreview";
 import {
   RENAME_PREVIEW_PANEL,applyDockRename,cancelDockRename,previewDockRename,
   registerRenameDock,setDockRenameName,useDockRename,
@@ -40,7 +40,7 @@ export function RenamePreviewPanel() {
       if(!path)return;
       const line=edit.doc.lineAt(from);
       openFile({path,line:line.number,column:from-line.from+1});
-    }));
+    },false));
     return()=>target.replaceChildren();
   },[edits,request,t]);
   const count=edits?.reduce((sum,edit)=>sum+edit.changes.length,0);
@@ -58,6 +58,10 @@ export function RenamePreviewPanel() {
               onChange={event=>setDockRenameName(event.target.value)} /></>}
       <div className="sp-rename-dock-actions">
         {edits&&<ToolbarLabel>{t("Edits: {count} · Files: {files}",{count:count??0,files:edits.length})}{edits.some(edit=>edit.disk)&&" · "+t("On disk: {files}",{files:edits.filter(edit=>edit.disk).length})}</ToolbarLabel>}
+        {edits && edits.length > 1 && <>
+          <Button type="button" variant="subtle" onClick={()=>body.current&&setRenamePreviewExpanded(body.current,true)}>{t("Expand all")}</Button>
+          <Button type="button" variant="subtle" onClick={()=>body.current&&setRenamePreviewExpanded(body.current,false)}>{t("Collapse all")}</Button>
+        </>}
         <Button type="submit" variant="subtle" disabled={rename.pending||!rename.name||rename.name===request.placeholder}>{edits?t("Apply"):t("Preview")}</Button>
         <Button type="button" variant="subtle" disabled={rename.pending&&!!edits} onClick={cancelDockRename}>{t("Cancel")}</Button>
       </div>
