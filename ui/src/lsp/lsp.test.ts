@@ -463,3 +463,25 @@ it("colors a completion using a sibling LSP document and navigates to its exact 
     await vi.waitFor(() => expect(opened).toEqual([{ path: "/w/src/lib.rs", line: 1, column: 4 }]));
   } finally { stop(); caller.destroy(); source.destroy(); }
 });
+
+it("refreshes unchanged sibling semantic tokens after an LSP document change or close", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["class", "enum"] } } });
+  let type = 0;
+  host.didChange = vi.fn(async () => { type = 1; });
+  host.didClose = vi.fn(async () => { type = 0; });
+  host.request = async <T,>(_root: string, _language: string, method: string) =>
+    (method === "textDocument/semanticTokens/full" ? { data: [0,0,6,type,0] } : null) as T;
+  const session = lspSession(host, "/w", "rust");
+  const source = new EditorView({ state: EditorState.create({ doc: "Reader", extensions: lspExtension(session, "/w/src/lib.rs") }), parent: document.body });
+  const caller = editor(host, "Reader");
+  try {
+    await vi.waitFor(() => expect(caller.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader"));
+    const original = caller.state.doc;
+    source.dispatch({ changes: { from: 0, to: 6, insert: "Writer" } });
+    await vi.waitFor(() => expect(caller.dom.querySelector(".cm-language-symbol-enum")?.textContent).toBe("Reader"));
+    expect(caller.state.doc).toBe(original);
+    source.destroy();
+    await vi.waitFor(() => expect(caller.dom.querySelector(".cm-language-symbol-type")?.textContent).toBe("Reader"));
+  } finally { caller.destroy(); if (source.dom.isConnected) source.destroy(); }
+});

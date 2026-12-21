@@ -31,12 +31,13 @@ interface SessionView {
   uri: string;
   /** The source revision for which this server supplied semantic tokens. */
   semanticDoc?: Text;
+  invalidate: () => void;
 }
 const sessionViews = new WeakMap<LspSession, Map<EditorView, SessionView>>();
-function registerSessionView(session: LspSession, view: EditorView, path: string) {
+function registerSessionView(session: LspSession, view: EditorView, path: string, invalidate: () => void) {
   const views = sessionViews.get(session) ?? new Map<EditorView, SessionView>();
   sessionViews.set(session, views);
-  const entry: SessionView = { uri: uriFromPath(path) };
+  const entry: SessionView = { uri: uriFromPath(path), invalidate };
   views.set(view, entry);
   return { entry, dispose: () => { if (views.get(view) === entry) views.delete(view); } };
 }
@@ -54,6 +55,9 @@ class DocumentSync {
   private version = 1;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private semanticEpoch = 0;
+  private semanticSupported = false;
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
@@ -67,7 +71,7 @@ class DocumentSync {
     private readonly view: EditorView,
     private readonly onCapabilities: (value: unknown) => void,
   ) {
-    const registration = registerSessionView(session, view, path);
+    const registration = registerSessionView(session, view, path, () => this.invalidateSibling());
     this.sessionView = registration.entry;
     this.stopView = registration.dispose;
     this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
@@ -79,13 +83,20 @@ class DocumentSync {
     this.queue = this.opened.then(() => {});
     void this.opened.then(async (opened) => {
       if (!opened || this.stopped) return;
-      this.onCapabilities(await session.start());
+      const capabilities = await session.start();
+      this.onCapabilities(capabilities);
+      this.semanticSupported = !!semanticLegend(capabilities);
+      this.invalidateSiblings();
       await this.refreshSymbols(doc);
     }).catch(() => {});
   }
 
   update(update: ViewUpdate) {
     if (!update.docChanged) return;
+    this.semanticEpoch++;
+    this.sessionView.semanticDoc = undefined;
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), CHANGE_DEBOUNCE_MS);
   }
@@ -98,7 +109,10 @@ class DocumentSync {
       const version = ++this.version;
       const doc = this.view.state.doc;
       this.queue = this.queue.then(async () => {
-        if (await this.opened) await this.session.didChange(this.path, version, doc.toString());
+        if (await this.opened) {
+          await this.session.didChange(this.path, version, doc.toString());
+          this.invalidateSiblings();
+        }
       }).catch(() => {});
       void this.queue.then(async () => {
         if (await this.opened) await this.refreshSymbols(doc);
@@ -108,15 +122,44 @@ class DocumentSync {
     return this.opened;
   }
 
+  /** A sibling was synced to this server: its declarations may influence
+   * the current file. Requery standard LSP tokens, never infer them locally. */
+  private invalidateSiblings() {
+    for (const [view, entry] of sessionViews.get(this.session) ?? []) {
+      if (view !== this.view) entry.invalidate();
+    }
+  }
+
+  private invalidateSibling() {
+    if (this.stopped || !this.semanticSupported) return;
+    this.semanticEpoch++;
+    if (this.sessionView.semanticDoc) {
+      this.sessionView.semanticDoc = undefined;
+      showLanguageSymbols(this.view, this.view.state.doc.toString(), []);
+    }
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = undefined;
+    // A pending local change will request fresh tokens after its own sync.
+    if (this.timer !== undefined) return;
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined;
+      void this.queue.then(() => {
+        if (!this.stopped && this.timer === undefined) return this.refreshSymbols(this.view.state.doc);
+      });
+    }, 40);
+  }
+
   private async refreshSymbols(doc: Text) {
     if (this.stopped || this.view.state.doc !== doc) return;
+    const epoch = ++this.semanticEpoch;
+    const current = () => !this.stopped && this.view.state.doc === doc && this.semanticEpoch === epoch;
     try {
       const legend = semanticLegend(await this.session.start());
-      if (!legend || this.stopped || this.view.state.doc !== doc) return;
+      if (!legend || !current()) return;
       const result = await this.session.request<{ data: number[] } | null>("textDocument/semanticTokens/full", {
         textDocument: { uri: uriFromPath(this.path) },
       });
-      if (!this.stopped && this.view.state.doc === doc && Array.isArray(result?.data)) {
+      if (current() && Array.isArray(result?.data)) {
         showLanguageSymbols(this.view, doc.toString(), lspSemanticRanges(doc, legend, result.data));
         this.sessionView.semanticDoc = doc;
       }
@@ -127,10 +170,11 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
+    clearTimeout(this.refreshTimer);
     this.stopDiagnostics();
     this.stopView();
     void this.flush().then((opened) => {
-      if (opened) return this.session.didClose(this.path).catch(() => {});
+      if (opened) return this.session.didClose(this.path).then(() => this.invalidateSiblings()).catch(() => {});
     });
   }
 }
