@@ -1,9 +1,10 @@
 {
-  "expected_sha": "420f1524abbab8f1f509b4329f4d1e912714466f",
+  "expected_sha": "342757fdc8211b1ecab6d700771fe132705868ce",
   "packages": [
+    "substrate-workspace-fs",
     "substrate-lsp-app",
     "tauri-plugin-substrate"
   ],
   "publish": true,
-  "platform_version": "0.5.1"
+  "platform_version": "0.5.2"
 }
