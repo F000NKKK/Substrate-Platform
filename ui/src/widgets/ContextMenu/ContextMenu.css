@@ -39,10 +39,14 @@
   background: var(--sp-border);
 }
 
-.sp-contextmenu-check {
+.sp-contextmenu-icon {
   display: inline-flex;
-  width: 1em;
-  color: var(--sp-accent);
+  width: 18px;
+  min-width: 18px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
 }
 
 .sp-contextmenu-label {
@@ -57,12 +61,8 @@
   font-size: 0.85em;
 }
 
-.sp-contextmenu-dot {
+.sp-contextmenu-chevron {
   margin-left: auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--sp-accent);
   flex: 0 0 auto;
 }
 
@@ -85,3 +85,16 @@
   border-radius: var(--sp-radius-xs);
   box-shadow: var(--sp-shadow-md);
 }
+
+.sp-contextmenu:not(.sp-contextmenu--anchor), .sp-contextmenu-submenu {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.sp-contextmenu-list .sp-tab--list { color: var(--sp-text); }
+.sp-contextmenu-list .sp-tab--list:disabled { color: var(--sp-text-faint); cursor: default; }
+.sp-contextmenu-list .sp-tab--list:disabled .sp-contextmenu-shortcut { color: var(--sp-text-faint); }
+.sp-contextmenu-list .sp-tab--list:disabled:hover { background: transparent; }
+.sp-contextmenu-list .sp-tab--list:focus-visible { background: var(--sp-surface-2); box-shadow: none; }
+.sp-contextmenu-list .sp-tab-label { display: flex; align-items: center; gap: var(--sp-space-sm); flex: 1; min-width: 0; }
+.sp-contextmenu-shortcut { margin-left: auto; padding-left: var(--sp-space-md); text-align: right; }

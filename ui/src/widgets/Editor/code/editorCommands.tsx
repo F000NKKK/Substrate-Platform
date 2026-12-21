@@ -96,7 +96,9 @@ export async function editorCopy(view: EditorView): Promise<void> {
 /** Copies the selection to the system clipboard, then deletes it — the deletion is skipped if copying failed (rejects instead), so nothing is lost. */
 export async function editorCut(view: EditorView): Promise<void> {
   if (!editorHasSelection(view) || view.state.readOnly) return;
+  const state=view.state;
   await navigator.clipboard.writeText(selectedText(view));
+  if(!view.dom.isConnected||view.state.doc!==state.doc||!view.state.selection.eq(state.selection)||view.state.readOnly)return;
   view.dispatch(view.state.replaceSelection(""), { userEvent: "delete.cut", scrollIntoView: true });
   view.focus();
 }
@@ -104,7 +106,9 @@ export async function editorCut(view: EditorView): Promise<void> {
 /** Replaces the selection with the system clipboard's text. Rejects if the clipboard is unavailable. */
 export async function editorPaste(view: EditorView): Promise<void> {
   if (view.state.readOnly) return;
+  const state=view.state;
   const text = await navigator.clipboard.readText();
+  if(!view.dom.isConnected||view.state.doc!==state.doc||!view.state.selection.eq(state.selection)||view.state.readOnly)return;
   view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
   view.focus();
 }

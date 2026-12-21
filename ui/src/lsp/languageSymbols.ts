@@ -89,7 +89,7 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
 }
 
 export function symbolDefinitionAt(view: EditorView, pos: number, keyboard = false): LanguageDefinition | undefined {
-  const ranges = view.state.field(languageSymbols).ranges.filter((range) => range.definition || range.projectDefinition);
+  const ranges = (view.state.field(languageSymbols,false)?.ranges??[]).filter((range) => range.definition || range.projectDefinition);
   const target = ranges.find(({ from, to }) => from <= pos && pos < to)
     ?? (keyboard ? ranges.find(({ to }) => to === pos) : undefined);
   if (!target?.projectDefinition) return target?.definition;

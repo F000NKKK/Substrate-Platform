@@ -1,3 +1,4 @@
+import { indentUnit } from "@codemirror/language";
 import { Prec, type Extension, type Text } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import {
@@ -325,11 +326,17 @@ function serverCapabilities(value: unknown) {
   const caps = value as {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
     definitionProvider?: unknown;
+    documentFormattingProvider?: unknown;
+    documentRangeFormattingProvider?: unknown;
     referencesProvider?: unknown;
     renameProvider?: boolean | { prepareProvider?: boolean };
     signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
   } | undefined;
   return {
+    initialized: caps!==undefined&&caps!==null,
+    completion: !!caps?.completionProvider,
+    formatting: !!caps?.documentFormattingProvider,
+    rangeFormatting: !!caps?.documentRangeFormattingProvider,
     triggers: stringList(caps?.completionProvider?.triggerCharacters),
     canResolve: caps?.completionProvider?.resolveProvider === true,
     signatures: !!caps?.signatureHelpProvider,
@@ -475,9 +482,11 @@ export function lspExtension(
 
   return [sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
-    async complete({ view, offset, wordStart, explicit, trigger, signal }) {
+    get complete() {
+      if(capabilities.initialized&&!capabilities.completion)return undefined;
+      return async ({ view, offset, wordStart, explicit, trigger, signal }: import("./languageIntelligence").CompletionRequest) => {
       const doc = view.state.doc;
-      if (!await ready(view)) return null;
+      if (!await ready(view)||!capabilities.completion) return null;
       if (signal.aborted || view.state.doc !== doc) return null;
       const context = !explicit && trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 };
       const result = await session.request<LspCompletionResult>("textDocument/completion", { ...at(view, path, offset), context });
@@ -488,9 +497,12 @@ export function lspExtension(
       const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state,
         () => semanticStates(session));
       return converted.options.length ? converted : null;
+      };
     },
     get signatureTriggers() { return capabilities.signatureTriggers; },
-    async signatures({ view, offset, trigger, explicit, retrigger, signal }) {
+    get signatures() {
+      if(!capabilities.signatures)return undefined;
+      return async ({ view, offset, trigger, explicit, retrigger, signal }: import("./signatureHelp").SignatureRequest) => {
       const doc = view.state.doc;
       if (!await ready(view) || !capabilities.signatures || signal.aborted || view.state.doc !== doc) return null;
       const context = {
@@ -502,6 +514,7 @@ export function lspExtension(
         ...at(view, path, offset), context,
       });
       return fromLspSignatureHelp(result);
+      };
     },
     async hover({ view, offset }) {
       const doc = view.state.doc;
@@ -570,15 +583,34 @@ export function lspExtension(
         } };
       };
     },
-    async definition({ view, offset }) {
+    get formatSelection(){return capabilities.rangeFormatting;},
+    get formatDocument(){return capabilities.formatting;},
+    get format(){
+      if(!capabilities.formatting&&!capabilities.rangeFormatting)return undefined;
+      return async ({view,range}:import("./languageIntelligence").LanguageRequest & {range?:{from:number;to:number}})=>{
+        if(range?!capabilities.rangeFormatting:!capabilities.formatting)return undefined;
+        const doc=view.state.doc;
+        if(!await ready(view)||view.state.doc!==doc)return undefined;
+        const uri=uriFromPath(path),options={tabSize:view.state.tabSize,insertSpaces:!view.state.facet(indentUnit).includes("\t")};
+        const params={textDocument:{uri},options,...range&&{range:{start:toPosition(doc,range.from),end:toPosition(doc,range.to)}}};
+        const result=await session.request<unknown>(range?"textDocument/rangeFormatting":"textDocument/formatting",params);
+        if(view.state.doc!==doc||!Array.isArray(result))return undefined;
+        const edits=renameWorkspaceEdit({changes:{[uri]:result}},new Map([[uri,{view,doc,version:session.documentVersion(path)}]]));
+        return edits?.[0]?.changes??[];
+      };
+    },
+    get definition() {
+      if(capabilities.initialized&&!capabilities.definitions)return undefined;
+      return async ({ view, offset }:import("./languageIntelligence").LanguageRequest) => {
       const doc = view.state.doc;
-      if (!await ready(view) || view.state.doc !== doc) return undefined;
+      if (!await ready(view) || !capabilities.definitions || view.state.doc !== doc) return undefined;
       const result = await session.request<LspDefinition>(
         "textDocument/definition", at(view, path, offset),
       );
       if (view.state.doc !== doc) return undefined;
       const open = toOpenRequest(result);
       return open ? { open } : undefined;
+      };
     },
   }, { shiftClick }))];
 }

@@ -16,6 +16,7 @@ import type { RenamePreparation } from "./rename";
 import { inlineRename, inlineRenameActive, openInlineRename } from "./renamePrompt";
 import { openDockRename } from "./renameDockStore";
 import { errorText } from "../infra/i18n";
+import { reportError } from "../output/reportError";
 import "./lsp.css";
 
 export interface LanguageRequest {
@@ -56,7 +57,12 @@ export interface LanguageIntelligenceProvider {
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
   references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
+  format?(request: LanguageRequest & { range?: { from: number; to: number } }): Promise<readonly LanguageTextEdit[] | undefined>;
+  formatSelection?: boolean;
+  formatDocument?: boolean;
 }
+
+export interface LanguageTextEdit { from: number; to: number; insert: string }
 
 const identifierBefore = /[\p{Alphabetic}\p{Mark}\p{Number}_$]+$/u;
 
@@ -166,12 +172,11 @@ export function canRenameSymbol(view: EditorView): boolean {
 }
 
 const pendingRenames = new WeakSet<EditorView>();
-export function renameSymbol(view: EditorView): boolean {
+export function renameSymbol(view: EditorView, offset = view.state.selection.main.head): boolean {
   if (!canRenameSymbol(view)) return false;
   if (inlineRenameActive(view) || pendingRenames.has(view)) return true;
   pendingRenames.add(view);
   const doc = view.state.doc, registrations = view.state.facet(registry);
-  const offset = view.state.selection.main.head;
   const current = () => view.state.doc === doc && view.dom.isConnected && !view.state.readOnly && view.state.facet(registry) === registrations;
   void (async () => {
     try {
@@ -199,32 +204,64 @@ export function renameSymbol(view: EditorView): boolean {
   return true;
 }
 
+/** Common editor actions consume the registered providers, never language IDs. */
+export function canGoToDefinition(view: EditorView, position = view.state.selection.main.head): boolean {
+  return !!symbolDefinitionAt(view, position, true) || view.state.facet(registry).some(({provider})=>!!provider.definition);
+}
+export function canComplete(view: EditorView): boolean {
+  return !view.state.readOnly && view.state.facet(registry).some(({provider})=>!!provider.complete);
+}
+export function canShowSignature(view: EditorView): boolean {
+  return view.state.facet(registry).some(({provider})=>!!provider.signatures);
+}
+export function canFormat(view: EditorView, selection=false): boolean {
+  return !view.state.readOnly && view.state.facet(registry).some(({provider})=>!!provider.format&&(selection?provider.formatSelection:provider.formatDocument!==false));
+}
+export async function formatLanguageDocument(view: EditorView, selection=false): Promise<void> {
+  const {doc,selection:before}=view.state,registrations=view.state.facet(registry);
+  if(!canFormat(view,selection)||selection&&before.main.empty)return;
+  const current=()=>view.dom.isConnected&&!view.state.readOnly&&view.state.doc===doc&&view.state.facet(registry)===registrations;
+  for(const {provider} of registrations){
+    if(!provider.format||(selection?!provider.formatSelection:provider.formatDocument===false))continue;
+    const edits=await provider.format({view,offset:before.main.head,text:doc.toString(),range:selection?{from:before.main.from,to:before.main.to}:undefined});
+    if(!current())return;
+    if(!edits)continue;
+    const ordered=[...edits].sort((a,b)=>a.from-b.from||a.to-b.to);
+    if(ordered.some((edit,i)=>!Number.isSafeInteger(edit.from)||!Number.isSafeInteger(edit.to)||edit.from<0||edit.from>edit.to||edit.to>doc.length||typeof edit.insert!=="string"||(i>0&&ordered[i-1].to>edit.from)))
+      throw new Error(t("Invalid formatting edits."));
+    view.dispatch({changes:ordered,userEvent:"input.format",scrollIntoView:true});
+    view.focus();
+    return;
+  }
+}
+
+export function goToDefinition(view: EditorView, position = view.state.selection.main.head, keyboard = true): boolean {
+  const cached = symbolDefinitionAt(view, position, keyboard);
+  if (cached) {
+    applyDefinition(view, cached);
+    return true;
+  }
+  const registrations = view.state.facet(registry);
+  if (!registrations.some(({ provider }) => provider.definition)) return false;
+  const doc = view.state.doc;
+  const input = { view, offset: position, text: doc.toString() };
+  void (async () => {
+    for (const { provider } of registrations) {
+      const result = await provider.definition?.(input).catch(() => undefined);
+      if (view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations) return;
+      if (result) {
+        applyDefinition(view, result);
+        return;
+      }
+    }
+  })();
+  return true;
+}
+
 function sharedLanguageIntelligence(): Extension {
   const hasShiftClick = (view: EditorView) => view.state.facet(registry).some((entry) => entry.shiftClick);
   const request = (view: EditorView, offset: number): LanguageRequest =>
     ({ view, offset, text: view.state.doc.toString() });
-  function go(view: EditorView, position: number, keyboard = false): boolean {
-    const cached = symbolDefinitionAt(view, position, keyboard);
-    if (cached) {
-      applyDefinition(view, cached);
-      return true;
-    }
-    const registrations = view.state.facet(registry);
-    if (!registrations.some(({ provider }) => provider.definition)) return false;
-    const doc = view.state.doc;
-    const input = request(view, position);
-    void (async () => {
-      for (const { provider } of registrations) {
-        const result = await provider.definition?.(input).catch(() => undefined);
-        if (view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations) return;
-        if (result) {
-          applyDefinition(view, result);
-          return;
-        }
-      }
-    })();
-    return true;
-  }
   const hover = hoverTooltip(async (view, pos, side) => {
     const doc = view.state.doc;
     const at = side < 0 && pos > 0 ? pos - 1 : pos;
@@ -273,8 +310,13 @@ function sharedLanguageIntelligence(): Extension {
     keymap.of([
       { key: "F2", run: renameSymbol },
       { key: "Mod-r Mod-r", run: renameSymbol },
-      { key: "F12", run: (view) => go(view, view.state.selection.main.head, true) },
+      { key: "F12", run: (view) => goToDefinition(view) },
       { key: "Shift-F12", run: findReferences },
+      { key: "Shift-Alt-f", run: view => {
+        if(!canFormat(view))return false;
+        void formatLanguageDocument(view).catch(error=>reportError(errorText(error)));
+        return true;
+      } },
     ]),
     EditorView.domEventHandlers({
       keydown: (event, view) => { if (hasShiftClick(view) && event.key === "Shift") view.plugin(linking)?.show(true); },
@@ -286,7 +328,7 @@ function sharedLanguageIntelligence(): Extension {
         const shift = hasShiftClick(view) && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
         if (!(event.ctrlKey || event.metaKey || shift) || event.button !== 0) return false;
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-        if (pos === null || (shift && view.state.facet(registry).some(({ provider }) => provider.definition) && view.state.wordAt(pos) === null) || !go(view, pos)) return false;
+        if (pos === null || (shift && view.state.facet(registry).some(({ provider }) => provider.definition) && view.state.wordAt(pos) === null) || !goToDefinition(view, pos, false)) return false;
         event.preventDefault();
         return true;
       },

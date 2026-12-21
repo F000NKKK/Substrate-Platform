@@ -1,0 +1,62 @@
+import { createElement } from "react";
+import { IconArrowRight,IconClipboard,IconComment,IconCut,IconFiles,IconFormat,IconInfo,IconLink,IconRedo,IconReplace,IconSearch,IconTrash,IconUndo } from "../../../infra/icons";
+import { startCompletion } from "@codemirror/autocomplete";
+import { forEachDiagnostic } from "@codemirror/lint";
+import { runScopeHandlers, type EditorView } from "@codemirror/view";
+import { t } from "../../../infra/i18n";
+import { reportError } from "../../../output/reportError";
+import { canComplete, canFindReferences, canFormat, canGoToDefinition, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, renameSymbol } from "../../../lsp/languageIntelligence";
+import type { ContextMenuItem } from "../../ContextMenu";
+import {
+  editorCanRedo,editorCanToggleComment,editorCanUndo,editorChangeCase,editorCommentSelection,editorCopy,
+  editorCut,editorFind,editorGoToLine,editorHasSelection,editorPaste,editorRedo,editorReplace,editorSelectAll,
+  editorUndo,editorUncommentSelection,
+} from "./editorCommands";
+
+/** Shared Visual Studio-style text editor commands. The product can add
+ * debugger or other document actions; language operations derive solely
+ * from the current registered analyzer's capabilities. */
+export function editorContextMenuItems(view:EditorView,pos:number,hostItems:ContextMenuItem[]=[]):ContextMenuItem[]{
+  const doc=view.state.doc,readOnly=view.state.readOnly,selected=editorHasSelection(view);
+  const action=(run:()=>void|Promise<void>)=>()=>{
+    if(!view.dom.isConnected||view.state.doc!==doc)return;
+    view.focus();
+    try{void Promise.resolve(run()).catch(error=>reportError(String(error)));}
+    catch(error){reportError(String(error));}
+  };
+  const fixes:ContextMenuItem[]=[];
+  if(!readOnly)forEachDiagnostic(view.state,(diagnostic,from,to)=>{
+    if(pos<from||pos>to)return;
+    for(const fix of diagnostic.actions??[])fixes.push({label:fix.name,onSelect:action(()=>fix.apply(view,from,to))});
+  });
+  const commands:ContextMenuItem[]=[
+    ...(fixes.length?[{label:t("Quick Actions and Refactorings"),submenu:fixes}]:[]),
+    {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
+    {label:t("Find All References"),icon:createElement(IconLink,{size:15}),shortcut:"Shift+F12",disabled:!canFindReferences(view),onSelect:action(()=>{findReferences(view,pos);})},
+    {label:t("Rename Symbol"),shortcut:"F2",disabled:!canRenameSymbol(view),onSelect:action(()=>{renameSymbol(view,pos);})},
+    {label:t("Complete Word"),shortcut:"Ctrl+Space",separatorBefore:true,disabled:!canComplete(view),onSelect:action(()=>{startCompletion(view);})},
+    {label:t("Parameter Info"),icon:createElement(IconInfo,{size:15}),shortcut:"Ctrl+Shift+Space",disabled:!canShowSignature(view),onSelect:action(()=>{
+      runScopeHandlers(view,new KeyboardEvent("keydown",{key:" ",code:"Space",ctrlKey:true,shiftKey:true}),"editor");
+    })},
+    {label:t("Format Document"),icon:createElement(IconFormat,{size:15}),shortcut:"Shift+Alt+F",disabled:!canFormat(view),onSelect:action(()=>formatLanguageDocument(view))},
+    {label:t("Format Selection"),icon:createElement(IconFormat,{size:15}),disabled:!selected||!canFormat(view,true),onSelect:action(()=>formatLanguageDocument(view,true))},
+    {label:t("Comment Selection"),icon:createElement(IconComment,{size:15}),shortcut:"Ctrl+K Ctrl+C",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorCommentSelection(view))},
+    {label:t("Uncomment Selection"),shortcut:"Ctrl+K Ctrl+U",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorUncommentSelection(view))},
+    {label:t("Go To Line"),shortcut:"Ctrl+G",separatorBefore:true,onSelect:action(()=>editorGoToLine(view))},
+    {label:t("Find..."),icon:createElement(IconSearch,{size:15}),shortcut:"Ctrl+F",onSelect:action(()=>editorFind(view))},
+    {label:t("Replace..."),icon:createElement(IconReplace,{size:15}),shortcut:"Ctrl+H",disabled:readOnly,onSelect:action(()=>editorReplace(view))},
+    ...hostItems.map((item,i)=>i===0?{...item,separatorBefore:true}:item),
+    {label:t("Undo"),icon:createElement(IconUndo,{size:15}),shortcut:"Ctrl+Z",separatorBefore:true,disabled:readOnly||!editorCanUndo(view),onSelect:action(()=>editorUndo(view))},
+    {label:t("Redo"),icon:createElement(IconRedo,{size:15}),shortcut:"Ctrl+Y",disabled:readOnly||!editorCanRedo(view),onSelect:action(()=>editorRedo(view))},
+    {label:t("Cut"),icon:createElement(IconCut,{size:15}),shortcut:"Ctrl+X",separatorBefore:true,disabled:readOnly||!selected,onSelect:action(()=>editorCut(view))},
+    {label:t("Copy"),icon:createElement(IconFiles,{size:15}),shortcut:"Ctrl+C",disabled:!selected,onSelect:action(()=>editorCopy(view))},
+    {label:t("Paste"),icon:createElement(IconClipboard,{size:15}),shortcut:"Ctrl+V",disabled:readOnly,onSelect:action(()=>editorPaste(view))},
+    {label:t("Delete"),icon:createElement(IconTrash,{size:15}),shortcut:"Delete",disabled:readOnly||!selected,onSelect:action(()=>{view.dispatch(view.state.replaceSelection(""),{userEvent:"delete.selection"});})},
+    {label:t("Select All"),shortcut:"Ctrl+A",onSelect:action(()=>editorSelectAll(view))},
+    {label:t("Change Case"),disabled:readOnly||!selected,submenu:[
+      {label:t("Uppercase"),shortcut:"Ctrl+Shift+U",onSelect:action(()=>editorChangeCase(view,true))},
+      {label:t("Lowercase"),shortcut:"Ctrl+U",onSelect:action(()=>editorChangeCase(view,false))},
+    ]},
+  ];
+  return commands;
+}

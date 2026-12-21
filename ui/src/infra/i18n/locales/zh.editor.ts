@@ -86,3 +86,23 @@ registerTranslations(ZH, {
   "Line number (1 - {lines}):": "行号（1 至 {lines}）：",
   "The image could not be loaded: {error}": "无法加载图像：{error}",
 });
+
+registerTranslations(ZH, {
+  "Quick Actions and Refactorings": "快速操作和重构",
+  "Go To Definition": "转到定义",
+  "Complete Word": "完成单词",
+  "Parameter Info": "参数信息",
+  "Format Document": "格式化文档",
+  "Format Selection": "格式化选定内容",
+  "Comment Selection": "注释选定内容",
+  "Uncomment Selection": "取消注释选定内容",
+  "Undo": "撤销",
+  "Redo": "重做",
+  "Select All": "全选",
+  "Change Case": "更改大小写",
+  "Uppercase": "大写",
+  "Lowercase": "小写",
+  "Insert Breakpoint": "插入断点",
+  "Remove Breakpoint": "删除断点",
+  "Invalid formatting edits.": "格式化编辑无效。",
+});

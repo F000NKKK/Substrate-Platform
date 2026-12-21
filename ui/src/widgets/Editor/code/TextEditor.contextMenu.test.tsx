@@ -1,0 +1,88 @@
+import { act,createElement } from "react";
+import { createRoot } from "react-dom/client";
+import type { EditorView } from "@codemirror/view";
+import { expect,it,vi } from "vitest";
+import { ThemeProvider } from "../../../infra/theme";
+import { languageIntelligence } from "../../../lsp/languageIntelligence";
+import { TextEditor,type TextEditorProps } from "./TextEditor";
+
+async function mount(props:Partial<TextEditorProps>={}){
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const parent=document.body.appendChild(document.createElement("div")),root=createRoot(parent);
+  let view!:EditorView;
+  await act(async()=>root.render(createElement(ThemeProvider,null,createElement(TextEditor,{
+    path:"/workspace/context-menu.example",content:"one two",onChange(){},...props,onViewReady:value=>{view=value;},
+  }))));
+  view.focus=vi.fn();
+  const get=(name:string)=>[...document.querySelectorAll<HTMLButtonElement>(".sp-contextmenu [role^=menuitem]")].find(button=>button.querySelector(".sp-contextmenu-label")?.textContent===name)!;
+  const open=async(pos:number)=>{
+    view.posAtCoords=vi.fn(()=>pos);
+    const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:40,clientY:50});
+    await act(async()=>view.contentDOM.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+  };
+  return {view,get,open,async close(){await act(async()=>root.unmount());parent.remove();}};
+}
+
+it("replaces the native menu, preserves a right-clicked selection, and runs editor commands",async()=>{
+  const copied=vi.fn(async()=>{});
+  const old=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+  Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:copied}});
+  const m=await mount();
+  try{
+    m.view.dispatch({selection:{anchor:0,head:3}});
+    await m.open(1);
+    expect(m.view.state.selection.main.from).toBe(0);
+    expect(m.view.state.selection.main.to).toBe(3);
+    expect(m.get("Go To Definition").disabled).toBe(true);
+    expect(m.get("Copy").disabled).toBe(false);
+    await act(async()=>m.get("Copy").click());
+    expect(copied).toHaveBeenCalledWith("one");
+    expect(document.querySelector(".sp-contextmenu")).toBeNull();
+    await m.open(5);
+    expect(m.view.state.selection.main.head).toBe(5);
+    expect(m.get("Cut").disabled).toBe(true);
+    await act(async()=>m.get("Select All").click());
+    expect(m.view.state.selection.main.to).toBe(7);
+  }finally{await m.close();if(old)Object.defineProperty(navigator,"clipboard",old);else Reflect.deleteProperty(navigator,"clipboard");}
+});
+
+it("uses the current analyzer's capabilities and appends host actions",async()=>{
+  const definition=vi.fn(async()=>({from:0,to:3}));
+  const format=vi.fn(async()=>[{from:0,to:3,insert:"ONE"}]);
+  const host=vi.fn();
+  const m=await mount({extensions:[languageIntelligence({definition,format})],contextMenu:()=>[{label:"Host action",onSelect:host}]});
+  try{
+    await m.open(5);
+    expect(m.get("Go To Definition").disabled).toBe(false);
+    expect(m.get("Find All References").disabled).toBe(true);
+    expect(m.get("Format Document").disabled).toBe(false);
+    await act(async()=>m.get("Go To Definition").click());
+    expect(definition).toHaveBeenCalledWith(expect.objectContaining({offset:5}));
+    await m.open(1);
+    await act(async()=>m.get("Format Document").click());
+    expect(m.view.state.doc.toString()).toBe("ONE two");
+    await m.open(1);
+    await act(async()=>m.get("Host action").click());
+    expect(host).toHaveBeenCalledOnce();
+  }finally{await m.close();}
+});
+
+it("supports keyboard context menu and disables mutations in a read-only document",async()=>{
+  const m=await mount({readOnly:true});
+  try{
+    m.view.dispatch({selection:{anchor:0,head:3}});
+    m.view.focus();
+    m.view.coordsAtPos=vi.fn(()=>({left:30,right:31,top:15,bottom:29}));
+    await act(async()=>m.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:"F10",shiftKey:true,bubbles:true,cancelable:true})));
+    expect(document.querySelector(".sp-contextmenu")).not.toBeNull();
+    expect(m.get("Cut").disabled).toBe(true);
+    expect(m.get("Paste").disabled).toBe(true);
+    expect(m.get("Copy").disabled).toBe(false);
+    const focused=document.activeElement;
+    await act(async()=>focused?.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true})));
+    expect(document.activeElement).not.toBe(focused);
+    await act(async()=>window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
+    expect(document.querySelector(".sp-contextmenu")).toBeNull();
+  }finally{await m.close();}
+});

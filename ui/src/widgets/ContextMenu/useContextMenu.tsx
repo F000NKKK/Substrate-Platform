@@ -22,10 +22,14 @@ export function useContextMenu<T = void>() {
   /** What a viewport menu was opened over — see `scrollMoves`. */
   const origin = useRef<MenuOrigin | null>(null);
 
+  function openAtPosition(node:T,x:number,y:number,source:Node|null){
+    origin.current=originOf(source);
+    setTarget({mode:"viewport",node,x,y});
+  }
+
   function openAtPoint(node: T, e: ReactMouseEvent | MouseEvent) {
     e.preventDefault();
-    origin.current = originOf(e.target instanceof Node ? e.target : document.elementFromPoint(e.clientX, e.clientY));
-    setTarget({ mode: "viewport", node, x: e.clientX, y: e.clientY });
+    openAtPosition(node,e.clientX,e.clientY,e.target instanceof Node ? e.target : document.elementFromPoint(e.clientX,e.clientY));
   }
 
   function openAtAnchor(node: T) {
@@ -57,7 +61,7 @@ export function useContextMenu<T = void>() {
     };
   }, [target]);
 
-  return { target, openAtPoint, openAtAnchor, close };
+  return { target, openAtPoint, openAtPosition, openAtAnchor, close };
 }
 
 /** Where a viewport menu was opened: the element under the pointer and its on-screen spot then. */

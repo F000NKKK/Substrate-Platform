@@ -92,3 +92,23 @@ registerTranslations(RU, {
 });
 
 registerTranslations(RU, { "The image could not be loaded: {error}": "Не удалось открыть изображение: {error}" });
+
+registerTranslations(RU, {
+  "Quick Actions and Refactorings": "Быстрые действия и рефакторинг",
+  "Go To Definition": "Перейти к определению",
+  "Complete Word": "Завершить слово",
+  "Parameter Info": "Сведения о параметрах",
+  "Format Document": "Форматировать документ",
+  "Format Selection": "Форматировать выделение",
+  "Comment Selection": "Закомментировать выделение",
+  "Uncomment Selection": "Раскомментировать выделение",
+  "Undo": "Отменить",
+  "Redo": "Повторить",
+  "Select All": "Выделить всё",
+  "Change Case": "Изменить регистр",
+  "Uppercase": "Верхний регистр",
+  "Lowercase": "Нижний регистр",
+  "Insert Breakpoint": "Установить точку останова",
+  "Remove Breakpoint": "Удалить точку останова",
+  "Invalid formatting edits.": "Недопустимые правки форматирования.",
+});

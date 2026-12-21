@@ -72,3 +72,5 @@ export { IconLayers } from "./IconLayers";
 export { IconBell } from "./IconBell";
 export { IconReplace } from "./IconReplace";
 export { IconReplaceAll } from "./IconReplaceAll";
+export { IconCut } from "./IconCut";
+export { IconClipboard } from "./IconClipboard";

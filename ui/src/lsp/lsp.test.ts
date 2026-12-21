@@ -23,7 +23,7 @@ function fakeHost(answers: Record<string, unknown> = {}) {
     });
   const host: LspHost = {
     languages: async () => [],
-    start: vi.fn(async () => ({ hoverProvider: true })),
+    start: vi.fn(async () => ({ hoverProvider: true, definitionProvider:true, completionProvider:{} })),
     request: async <T,>(_root: string, _language: string, method: string) => {
       calls.push(`request ${method}`);
       return answers[method] as T;
@@ -440,6 +440,7 @@ it("colors a completion using a sibling LSP document and navigates to its exact 
   const { host } = fakeHost();
   vi.mocked(host.start).mockResolvedValue({
     definitionProvider: true,
+    completionProvider: {},
     semanticTokensProvider: { full: true, legend: { tokenTypes: ["method", "parameter", "type"] } },
   });
   host.request = async <T,>(root: string, _language: string, method: string, params: unknown) => {

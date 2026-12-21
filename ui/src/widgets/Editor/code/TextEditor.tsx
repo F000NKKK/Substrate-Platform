@@ -17,6 +17,9 @@ import { changeGutter } from "../gutters/changeGutter";
 import { syncDiagnostics } from "../gutters/diagnosticsLint";
 import type { Diagnostic } from "../../../infra/diagnostics";
 import { languageSymbols, showLanguageSymbols, type SymbolRange } from "../../../lsp/languageSymbols";
+import { ContextMenu,useContextMenu,type ContextMenuItem } from "../../ContextMenu";
+import { pointRequest,type EditorPointRequest } from "./editorPointer";
+import { editorContextMenuItems } from "./editorContextMenu";
 import "./TextEditor.css";
 
 export interface TextEditorProps extends EditorProps {
@@ -28,6 +31,8 @@ export interface TextEditorProps extends EditorProps {
   onViewReady?: (view: EditorView) => void;
   /** Squiggles for this file's diagnostics (those with a `line`), with their quick fixes on hover. Synced in place; omit for none. */
   diagnostics?: readonly Diagnostic[];
+  /** Optional product actions (debugger, designer, etc.) added to the shared editor menu. */
+  contextMenu?: (request: EditorPointRequest) => ContextMenuItem[];
   /** Semantic ranges from a push-based analyzer, in the coordinates of its exact text. */
   semanticSnapshot?: { text: string; ranges: readonly SymbolRange[] };
 }
@@ -63,6 +68,7 @@ export function TextEditor({
   extensions: extraExtensions,
   onViewReady,
   diagnostics,
+  contextMenu,
   semanticSnapshot,
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -195,7 +201,46 @@ export function TextEditor({
     "--sp-editor-font-family": editorPreferences.fontFamily || undefined,
   } as CSSProperties;
 
-  return <div ref={containerRef} className="sp-text-editor" style={fontStyle} />;
+  const menu=useContextMenu<ContextMenuItem[]>();
+  function openContextMenu(event:MouseEvent){
+    const view=viewRef.current;
+    if(!view||!(event.target instanceof Node)||!view.dom.contains(event.target))return;
+    if(event.target instanceof Element&&event.target.closest(".cm-tooltip,.cm-panel"))return;
+    event.preventDefault();
+    event.stopPropagation();
+    const point=view.posAtCoords({x:event.clientX,y:event.clientY});
+    const pos=point??view.state.selection.main.head;
+    if(point!==null&&!view.state.selection.ranges.some(range=>!range.empty&&range.from<=pos&&pos<=range.to))
+      view.dispatch({selection:EditorSelection.cursor(pos)});
+    menu.openAtPoint(editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),event);
+  }
+  function openKeyboardMenu(event:KeyboardEvent){
+    if(event.key!=="ContextMenu"&&!(event.key==="F10"&&event.shiftKey))return;
+    const view=viewRef.current;
+    if(!view)return;
+    const pos=view.state.selection.main.head,coords=view.coordsAtPos(pos);
+    if(!coords)return;
+    event.preventDefault();event.stopPropagation();
+    menu.openAtPosition(editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),coords.left,coords.bottom,view.contentDOM);
+  }
+  // Capture before CodeMirror or the WebView can consume the native event.
+  const menuHandlers=useRef({openContextMenu,openKeyboardMenu});
+  menuHandlers.current={openContextMenu,openKeyboardMenu};
+  useEffect(()=>{
+    const container=containerRef.current;
+    if(!container)return;
+    const context=(event:MouseEvent)=>menuHandlers.current.openContextMenu(event);
+    const keyboard=(event:KeyboardEvent)=>menuHandlers.current.openKeyboardMenu(event);
+    container.addEventListener("contextmenu",context,true);
+    container.addEventListener("keydown",keyboard,true);
+    return()=>{
+      container.removeEventListener("contextmenu",context,true);
+      container.removeEventListener("keydown",keyboard,true);
+    };
+  },[]);
+  return <><div ref={containerRef} className="sp-text-editor" style={fontStyle}/>
+    <ContextMenu target={menu.target} items={menu.target?.node??[]} onClose={menu.close} keyboardNavigation/>
+  </>;
 }
 
 /** Marks a transaction as a reload from outside (`contentVersion`) rather than a user edit — the update listener doesn't report it through `onChange`. */

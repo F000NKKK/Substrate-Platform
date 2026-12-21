@@ -1,11 +1,13 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect,useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { Tab } from "../Tab";
+import { IconChevronRight } from "../../infra/icons";
 import { useViewportPosition, ViewportPortal } from "../../infra/portal";
 import { formatShortcut, useLocale } from "../../infra/i18n";
 import "./ContextMenu.css";
 
 export interface ContextMenuItem {
   label: ReactNode;
+  icon?: ReactNode;
   onSelect?: () => void;
   destructive?: boolean;
   disabled?: boolean;
@@ -25,6 +27,8 @@ export interface ContextMenuProps {
   target: ContextMenuPlacement | null;
   items: ContextMenuItem[];
   onClose: () => void;
+  /** Focus the menu and support keyboard navigation; restore origin on Escape. */
+  keyboardNavigation?: boolean;
 }
 
 const SUBMENU_CLOSE_DELAY = 150;
@@ -61,7 +65,7 @@ function SubmenuPanel({
   );
 }
 
-function MenuItemRow({ item, onClose }: { item: ContextMenuItem; onClose: () => void }) {
+function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClose: () => void; showIcons:boolean }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -92,8 +96,16 @@ function MenuItemRow({ item, onClose }: { item: ContextMenuItem; onClose: () => 
       {item.separatorBefore && <div className="sp-contextmenu-separator" />}
       <Tab
         orientation="list"
+        role={item.checked!==undefined?"menuitemcheckbox":"menuitem"}
+        aria-checked={item.checked}
+        aria-haspopup={item.submenu?"menu":undefined}
+        aria-expanded={item.submenu?open:undefined}
         disabled={item.disabled}
         className={item.destructive ? "sp-contextmenu-item--destructive" : undefined}
+        onKeyDown={event=>{
+          if(event.key==="ArrowRight"&&item.submenu&&!item.disabled){event.preventDefault();cancelClose();setOpen(true);}
+          if(event.key==="ArrowLeft"&&open){event.preventDefault();cancelClose();setOpen(false);}
+        }}
         onClick={() => {
           if (item.disabled) return;
           if (item.submenu) {
@@ -105,10 +117,10 @@ function MenuItemRow({ item, onClose }: { item: ContextMenuItem; onClose: () => 
           onClose();
         }}
       >
-        {item.checked && <span className="sp-contextmenu-check">✓</span>}
+        {(showIcons||item.checked!==undefined)&&<span className="sp-contextmenu-icon" aria-hidden="true">{item.checked?"✓":item.icon}</span>}
         <span className="sp-contextmenu-label">{item.label}</span>
         {item.shortcut && <span className="sp-contextmenu-shortcut">{formatShortcut(item.shortcut)}</span>}
-        {item.submenu && <span className="sp-contextmenu-dot" />}
+        {item.submenu && <IconChevronRight className="sp-contextmenu-chevron" aria-hidden="true" size={12}/>}
       </Tab>
       {item.submenu && open && rowRef.current && (
         <SubmenuPanel
@@ -123,24 +135,51 @@ function MenuItemRow({ item, onClose }: { item: ContextMenuItem; onClose: () => 
   );
 }
 
-function ContextMenuList({ items, onClose }: { items: ContextMenuItem[]; onClose: () => void }) {
+function ContextMenuList({ items, onClose, keyboardNavigation=false }: { items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean }) {
+  const ref=useRef<HTMLDivElement>(null);
+  const buttons=()=>Array.from(ref.current?.querySelectorAll<HTMLButtonElement>(":scope > .sp-contextmenu-itemwrap > button:not(:disabled)")??[]);
+  useEffect(()=>{
+    if(!keyboardNavigation)return;
+    const origin=document.activeElement;
+    buttons()[0]?.focus({preventScroll:true});
+    const escape=(event:globalThis.KeyboardEvent)=>{
+      if(event.key!=="Escape")return;
+      if(origin instanceof HTMLElement&&origin.isConnected)origin.focus({preventScroll:true});
+    };
+    window.addEventListener("keydown",escape,true);
+    return()=>window.removeEventListener("keydown",escape,true);
+  },[keyboardNavigation]);
+  function navigate(event:KeyboardEvent<HTMLDivElement>){
+    const choices=buttons(),current=choices.indexOf(document.activeElement as HTMLButtonElement);
+    let next:number;
+    switch(event.key){
+      case "ArrowDown":next=(current+1)%choices.length;break;
+      case "ArrowUp":next=(current-1+choices.length)%choices.length;break;
+      case "Home":next=0;break;
+      case "End":next=choices.length-1;break;
+      default:return;
+    }
+    event.preventDefault();
+    choices[next]?.focus({preventScroll:true});
+    choices[next]?.scrollIntoView({block:"nearest"});
+  }
   return (
-    <div className="sp-contextmenu-list">
+    <div ref={ref} className="sp-contextmenu-list" role="menu" onKeyDown={navigate}>
       {items.map((item, i) => (
-        <MenuItemRow item={item} onClose={onClose} key={i} />
+        <MenuItemRow item={item} onClose={onClose} key={i} showIcons={items.some(entry=>entry.icon!==undefined||entry.checked!==undefined)} />
       ))}
     </div>
   );
 }
 
 /** Portaled viewport-fixed popup, clamped to stay fully on-screen regardless of where the triggering click landed. */
-function ViewportMenu({ x, y, items, onClose }: { x: number; y: number; items: ContextMenuItem[]; onClose: () => void }) {
+function ViewportMenu({ x, y, items, onClose, keyboardNavigation }: { x: number; y: number; items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean }) {
   const { ref, style } = useViewportPosition({ x, y });
 
   return (
     <ViewportPortal>
       <div ref={ref} className="sp-contextmenu" style={style} onPointerDown={(e) => e.stopPropagation()}>
-        <ContextMenuList items={items} onClose={onClose} />
+        <ContextMenuList items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} />
       </div>
     </ViewportPortal>
   );
@@ -162,7 +201,7 @@ function ViewportMenu({ x, y, items, onClose }: { x: number; y: number; items: C
  * via CSS relative to whatever already-positioned ancestor the consumer
  * renders it inside — that ancestor is the point, so it isn't portaled.
  */
-export function ContextMenu({ target, items, onClose }: ContextMenuProps) {
+export function ContextMenu({ target, items, onClose, keyboardNavigation }: ContextMenuProps) {
   if (!target) return null;
 
   if (target.mode === "anchor") {
@@ -173,5 +212,5 @@ export function ContextMenu({ target, items, onClose }: ContextMenuProps) {
     );
   }
 
-  return <ViewportMenu x={target.x} y={target.y} items={items} onClose={onClose} />;
+  return <ViewportMenu x={target.x} y={target.y} items={items} onClose={onClose} keyboardNavigation={keyboardNavigation} />;
 }
