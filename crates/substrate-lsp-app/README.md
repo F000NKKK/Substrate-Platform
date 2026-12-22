@@ -4,8 +4,10 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
 
+Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
+
 ```sh
-cargo add substrate-lsp-app@0.4.0
+cargo add substrate-lsp-app@0.5.0
 ```
 
 A running language server spoken to over the Language Server Protocol

@@ -4,8 +4,10 @@
 
 [![crates.io](https://img.shields.io/crates/v/tauri-plugin-substrate.svg)](https://crates.io/crates/tauri-plugin-substrate) [![docs.rs](https://docs.rs/tauri-plugin-substrate/badge.svg)](https://docs.rs/tauri-plugin-substrate)
 
+Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
+
 ```sh
-cargo add tauri-plugin-substrate@0.4.0
+cargo add tauri-plugin-substrate@0.5.0
 ```
 
 Substrate Platform's host side as a Tauri plugin: the workspace boundary,

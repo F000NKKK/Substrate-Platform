@@ -6,8 +6,10 @@ For a reviewed bulk text change, `replace_text_batch` compares exact preview sna
 
 [![crates.io](https://img.shields.io/crates/v/substrate-workspace-fs.svg)](https://crates.io/crates/substrate-workspace-fs) [![docs.rs](https://docs.rs/substrate-workspace-fs/badge.svg)](https://docs.rs/substrate-workspace-fs)
 
+Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
+
 ```sh
-cargo add substrate-workspace-fs@0.1.1
+cargo add substrate-workspace-fs@0.1.2
 ```
 
 The workspace on the real file system: listing and changing folders and files

@@ -4,8 +4,10 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-host-contract.svg)](https://crates.io/crates/substrate-host-contract) [![docs.rs](https://docs.rs/substrate-host-contract/badge.svg)](https://docs.rs/substrate-host-contract)
 
+Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
+
 ```sh
-cargo add substrate-host-contract@0.1.3
+cargo add substrate-host-contract@0.1.4
 ```
 
 The contract between Substrate's host and its UI: command lists, event names,

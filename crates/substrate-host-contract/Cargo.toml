@@ -1,6 +1,6 @@
 [package]
 name = "substrate-host-contract"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.100"
 authors = ["F000NK"]
@@ -30,7 +30,7 @@ substrate-git-domain = { version = "0.1.0", path = "../substrate-git-domain", op
 substrate-lsp-domain = { version = "0.3.0", path = "../substrate-lsp-domain", optional = true }
 substrate-search-domain = { version = "0.1.0", path = "../substrate-search-domain", optional = true }
 substrate-terminal-domain = { version = "0.1.0", path = "../substrate-terminal-domain", optional = true }
-substrate-workspace-fs = { version = "0.1.1", path = "../substrate-workspace-fs", optional = true }
+substrate-workspace-fs = { version = "0.1.2", path = "../substrate-workspace-fs", optional = true }
 substrate-message = { version = "0.1.0", path = "../substrate-message" }
 substrate-process = { version = "0.1.0", path = "../substrate-process" }
 substrate-workspace-domain = { version = "0.1.0", path = "../substrate-workspace-domain" }

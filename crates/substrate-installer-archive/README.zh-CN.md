@@ -10,8 +10,10 @@ ArchiveUnpacker 实现 Unpacker，从文件或流中解压 zip、tar.gz、tar.xz
 
 ## 安装
 
+此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
+
 ```sh
-cargo add substrate-installer-archive@0.1.2
+cargo add substrate-installer-archive@0.1.3
 ```
 
 ## 使用示例

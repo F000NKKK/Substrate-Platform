@@ -10,8 +10,10 @@ ArchiveUnpacker реализует Unpacker для zip, tar.gz, tar.xz и фай
 
 ## Установка
 
+Указана версия исходников кандидата 0.7. До публикации используйте соответствующую path-зависимость из checkout; команда `cargo add` предназначена для опубликованной версии.
+
 ```sh
-cargo add substrate-installer-archive@0.1.2
+cargo add substrate-installer-archive@0.1.3
 ```
 
 ## Пример использования

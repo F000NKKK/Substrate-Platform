@@ -10,8 +10,10 @@ Tauri 宿主插件：统一的工作区、链接、Git、终端、LSP 和 DAP UI
 
 ## 安装
 
+此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
+
 ```sh
-cargo add tauri-plugin-substrate@0.4.0
+cargo add tauri-plugin-substrate@0.5.0
 ```
 
 ## 使用示例

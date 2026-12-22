@@ -10,8 +10,10 @@ LSP 客户端按 ID 匹配请求和响应，双向传递通知，响应服务器
 
 ## 安装
 
+此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
+
 ```sh
-cargo add substrate-lsp-app@0.4.0
+cargo add substrate-lsp-app@0.5.0
 ```
 
 ## 使用示例

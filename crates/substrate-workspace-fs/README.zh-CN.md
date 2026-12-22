@@ -12,8 +12,10 @@
 
 ## 安装
 
+此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
+
 ```sh
-cargo add substrate-workspace-fs@0.1.1
+cargo add substrate-workspace-fs@0.1.2
 ```
 
 ## 使用示例

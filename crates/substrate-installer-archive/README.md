@@ -4,8 +4,10 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-installer-archive.svg)](https://crates.io/crates/substrate-installer-archive) [![docs.rs](https://docs.rs/substrate-installer-archive/badge.svg)](https://docs.rs/substrate-installer-archive)
 
+Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
+
 ```sh
-cargo add substrate-installer-archive@0.1.2
+cargo add substrate-installer-archive@0.1.3
 ```
 
 Unpacks an installer's downloads: zip, tar.gz, tar.xz and a Debian package's files, from a file or from a stream, never outside the folder.
