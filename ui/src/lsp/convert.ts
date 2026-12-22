@@ -4,6 +4,7 @@
 import { pickedCompletion, snippet, type Completion } from "@codemirror/autocomplete";
 import type { EditorState, Text } from "@codemirror/state";
 import { completionDocumentation } from "./completionDocumentation";
+import { snippetTemplate } from "./snippetTemplate";
 import { presentCompletion } from "./completionPresentation";
 import { semanticTokenRole } from "./semanticTokens";
 import type { DocumentationSymbol } from "./documentationSymbol";
@@ -180,21 +181,13 @@ export function markupText(markup: LspMarkup | LspMarkup[] | undefined): string 
   return "```" + markup.language + "\n" + markup.value + "\n```";
 }
 
-/** Convert common LSP tab stops and preserve literal dollar signs. */
-function snippetTemplate(text: string): string {
-  return text.replace(/\\[$}\\]|\$\d+/g, (part, at: number) => {
-    if (part === "\\$") return text[at + 2] === "{" ? "$\\" : "$";
-    if (part === "\\\\") return "\\";
-    if (part === "\\}") return part; // CodeMirror unescapes closing braces too.
-    return "$" + "{" + part.slice(1) + "}";
-  });
-}
-
 function companionEdits(doc: Text, edits: LspCompletionItem["additionalTextEdits"], left: number, right: number) {
+  if (edits !== undefined && !Array.isArray(edits)) return;
   const changes = [];
   for (const edit of edits ?? []) {
-    const from = exactPositionOffset(doc, edit.range.start);
-    const to = exactPositionOffset(doc, edit.range.end);
+    if (!edit || typeof edit.newText !== "string") return;
+    const from = exactPositionOffset(doc, edit.range?.start);
+    const to = exactPositionOffset(doc, edit.range?.end);
     if (from === undefined || to === undefined || to < from || from === left || (from < right && to > left)) return;
     changes.push({ from, to, insert: edit.newText });
   }
@@ -265,9 +258,12 @@ export function toCompletions(
     const right = range ? exactPositionOffset(doc, range.end) : cursor;
     if (left === undefined || right === undefined || left > cursor || right < cursor) continue;
     const insert = edit?.newText ?? item.insertText ?? item.label;
-    const applySnippet = item.insertTextFormat === 2 ? snippet(snippetTemplate(insert)) : null;
+    if (typeof insert !== "string") continue;
+    const template = item.insertTextFormat === 2 ? snippetTemplate(insert) : undefined;
+    if (item.insertTextFormat === 2 && template === undefined) continue;
+    const applySnippet = template !== undefined ? snippet(template) : null;
     const extras = companionEdits(doc, item.additionalTextEdits, left, right);
-    if (!extras || (applySnippet && extras.length)) continue;
+    if (!extras) continue;
     start = Math.min(start, left);
     const label = item.filterText ?? item.label;
     const kind = completionRole(item);
@@ -284,7 +280,22 @@ export function toCompletions(
       apply(view, completion) {
         if (view.state.doc !== doc || view.state.readOnly) return;
         if (applySnippet) {
-          applySnippet(view, completion, left, right);
+          // Instantiate after mapping the range through the companion edits.
+          // Commit both changes and the resulting field state together.
+          const before = view.state;
+          const imports = before.changes(extras);
+          const intermediate = before.update({ changes: imports,
+            selection: { anchor: imports.mapPos(cursor, 1) }, filter: false }).state;
+          applySnippet({ state: intermediate, dispatch(transaction) {
+            if (view.state !== before || !transaction.docChanged) return;
+            const combined = before.update(
+              { changes: imports },
+              { changes: transaction.changes, selection: transaction.selection,
+                effects: transaction.effects, annotations: pickedCompletion.of(completion),
+                userEvent: "input.complete", scrollIntoView: transaction.scrollIntoView, sequential: true },
+            );
+            if (combined.newDoc.eq(transaction.newDoc) && combined.newSelection.eq(transaction.newSelection)) view.dispatch(combined);
+          } }, completion, imports.mapPos(left, 1), imports.mapPos(right, -1));
           return;
         }
         const anchor = (extras.length ? view.state.changes(extras).mapPos(left) : left) + view.state.toText(insert).length;

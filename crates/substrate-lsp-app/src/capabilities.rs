@@ -15,7 +15,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "completion": {
                 "completionList": { "itemDefaults": ["editRange", "data"] },
                 "completionItem": {
-                    "snippetSupport": false,
+                    "snippetSupport": true,
                     "documentationFormat": markup,
                     "labelDetailsSupport": true,
                     "tagSupport": { "valueSet": [1] },

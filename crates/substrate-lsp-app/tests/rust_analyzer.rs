@@ -58,6 +58,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     verify_completion(&client, &main, text, &at(2, 15));
     verify_signature(&client, &main, text);
     verify_inlay_hints(&client, &main, text);
+    verify_callable_snippet(&client, &main, text);
     client.shutdown();
     std::fs::remove_dir_all(&dir).ok();
 }
@@ -222,6 +223,29 @@ fn is_inferred_hint(hint: &Value) -> bool {
             .filter_map(|part| part["value"].as_str())
             .any(|value| value.contains("u32"))
     })
+}
+
+fn verify_callable_snippet(client: &Client, main: &std::path::Path, text: &str) {
+    let source = text.replace("answer();", "scal");
+    client
+        .did_change(main, 7, &source)
+        .expect("send an incomplete function name");
+    let params = json!({
+        "textDocument": { "uri": uri::from_path(main) },
+        "position": { "line": 2, "character": 16 },
+    });
+    eventually(client, "textDocument/completion", &params, |result| {
+        completion_items(result).is_some_and(|items| {
+            items.iter().any(|item| {
+                item["label"] == "scale"
+                    && item["insertTextFormat"] == 2
+                    && item["textEdit"]["newText"]
+                        .as_str()
+                        .is_some_and(|snippet| snippet.starts_with("scale(") && snippet.contains('$'))
+            })
+        })
+    })
+    .expect("rust-analyzer returns a function completion with argument tab stops");
 }
 
 fn verify_signature(client: &Client, main: &std::path::Path, text: &str) {

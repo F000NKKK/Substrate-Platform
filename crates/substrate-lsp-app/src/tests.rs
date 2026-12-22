@@ -274,6 +274,10 @@ fn assert_editor_capabilities(capabilities: &Value) {
         json!([1])
     );
     assert_eq!(
+        capabilities["textDocument"]["completion"]["completionItem"]["snippetSupport"],
+        true
+    );
+    assert_eq!(
         capabilities["textDocument"]["completion"]["completionList"]["itemDefaults"],
         json!(["editRange", "data"])
     );
