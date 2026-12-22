@@ -84,14 +84,26 @@ export function QuickPick<T extends QuickPickItem>({
   fieldActions,
   focusKey,
 }: QuickPickProps<T>) {
-  const [active, setActive] = useState(0);
+  const [selection, setSelection] = useState<{ query: string; filter?: string; key: string } | null>(null);
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const index = items.length === 0 ? -1 : Math.min(active, items.length - 1);
+  // Results may arrive from multiple providers at different times. Keep the
+  // row the user explicitly selected even when a faster/better result is
+  // inserted above it. A different query or filter starts at the top.
+  const selectedIndex = selection?.query === query && selection.filter === activeFilter
+    ? items.findIndex(item => item.key === selection.key) : -1;
+  const index = items.length === 0 ? -1 : Math.max(0, selectedIndex);
 
-  // A new result set starts at its top.
-  useEffect(() => setActive(0), [items]);
+  useEffect(() => {
+    if (selection && selectedIndex < 0) setSelection(null);
+  }, [selection, selectedIndex]);
+
+  function select(index: number) {
+    const item = items[index];
+    if (item) setSelection(previous => previous?.query === query && previous.filter === activeFilter && previous.key === item.key
+      ? previous : { query, filter: activeFilter, key: item.key });
+  }
 
   const activeItem = index >= 0 ? items[index] : null;
   useEffect(() => onActiveChange?.(activeItem), [activeItem, onActiveChange]);
@@ -99,7 +111,7 @@ export function QuickPick<T extends QuickPickItem>({
   useLayoutEffect(() => {
     const row = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
     row?.scrollIntoView({ block: "nearest" });
-  }, [index]);
+  }, [index, activeItem?.key]);
 
   // Whatever had focus before (an editor) gets it back when this closes without opening anything.
   useEffect(() => {
@@ -120,7 +132,7 @@ export function QuickPick<T extends QuickPickItem>({
 
   function move(delta: number) {
     if (items.length === 0) return;
-    setActive((i) => Math.max(0, Math.min(items.length - 1, Math.min(i, items.length - 1) + delta)));
+    select(Math.max(0, Math.min(items.length - 1, index + delta)));
   }
 
   function cycleFilter(delta: number) {
@@ -204,7 +216,7 @@ export function QuickPick<T extends QuickPickItem>({
             aria-selected={i === index}
             className="sp-quickpick-item"
             data-active={i === index || undefined}
-            onMouseMove={() => i !== index && setActive(i)}
+            onMouseMove={() => select(i)}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => onAccept(item, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
           >

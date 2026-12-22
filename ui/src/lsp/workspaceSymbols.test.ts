@@ -115,4 +115,39 @@ describe("shared workspace symbol search", () => {
       expect(start).toHaveBeenCalledTimes(2);
     } finally { clock.mockRestore(); }
   });
+
+  it("publishes the fast provider before another server finishes, in stable provider order", async () => {
+    let finish!: (value: unknown) => void;
+    const slow = {
+      root: "/work", language: "rust", start: async () => ({ workspaceSymbolProvider: true }),
+      request: (() => new Promise<unknown>(resolve => { finish = resolve; })) as unknown as WorkspaceSymbolSession["request"],
+    };
+    const fast = {
+      root: "/work", language: "script", start: async () => ({ workspaceSymbolProvider: true }),
+      request: (async () => [symbol("file:///work/src/a.ys", "ScriptReader")]) as unknown as WorkspaceSymbolSession["request"],
+    };
+    const progress = vi.fn();
+    const result = searchWorkspaceSymbols("/work", "Reader", [slow, fast], new AbortController().signal, progress);
+    await vi.waitFor(() => expect(progress).toHaveBeenCalledTimes(1));
+    expect(progress).toHaveBeenLastCalledWith(expect.objectContaining({ providers: 1, hits: [expect.objectContaining({ name: "ScriptReader" })] }));
+    finish([symbol("file:///work/src/a.rs", "RustReader")]);
+    expect((await result)?.hits.map(hit => hit.name)).toEqual(["RustReader", "ScriptReader"]);
+    expect(progress).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops publishing incremental results after cancellation", async () => {
+    let finish!: (value: unknown) => void;
+    const slow = {
+      root: "/work", language: "rust", start: async () => ({ workspaceSymbolProvider: true }),
+      request: (() => new Promise<unknown>(resolve => { finish = resolve; })) as unknown as WorkspaceSymbolSession["request"],
+    };
+    const progress = vi.fn();
+    const controller = new AbortController();
+    const result = searchWorkspaceSymbols("/work", "Reader", [slow], controller.signal, progress);
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    controller.abort();
+    finish([symbol()]);
+    expect(await result).toBeUndefined();
+    expect(progress).not.toHaveBeenCalled();
+  });
 });

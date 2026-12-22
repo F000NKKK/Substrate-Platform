@@ -127,17 +127,9 @@ function querySession(session: WorkspaceSymbolSession, root: string, query: stri
   return task;
 }
 
-/** Query only sessions belonging to this project and advertising the standard
- * workspaceSymbolProvider capability. One failing server must not hide the
- * results of another, and a superseded request cannot return stale results. */
-export async function searchWorkspaceSymbols(
-  root: string, query: string, sessions: readonly WorkspaceSymbolSession[], signal: AbortSignal,
-): Promise<WorkspaceSymbolSearchResult | undefined> {
-  if (signal.aborted) return undefined;
-  if (!query.trim()) return { providers: 0, failed: 0, hits: [] };
-  const responses = await Promise.all([...new Set(sessions)].filter(session => session.root === root)
-    .map(session => querySession(session, root, query, signal)));
-  if (signal.aborted) return undefined;
+/** Combine snapshots in provider order, not completion order, so the final
+ * result and duplicate preference don't depend on indexing speed. */
+function combineResponses(root: string, responses: readonly SessionResponse[]): WorkspaceSymbolSearchResult {
   const unique = new Map<string, WorkspaceSymbolHit>();
   for (const hit of responses.flatMap(response => response.hits ?? [])) {
     const relative = /^[A-Za-z]:[\\/]/.test(root) ? hit.relativePath.toLowerCase() : hit.relativePath;
@@ -149,6 +141,25 @@ export async function searchWorkspaceSymbols(
     failed: responses.filter(response => response.failed).length,
     hits: [...unique.values()],
   };
+}
+
+/** Query only sessions belonging to this project and advertising the standard
+ * workspaceSymbolProvider capability. Publish an optional cumulative snapshot
+ * as each server finishes, without waiting for a slow or unavailable server.
+ * A superseded search cannot publish further snapshots or final results. */
+export async function searchWorkspaceSymbols(
+  root: string, query: string, sessions: readonly WorkspaceSymbolSession[], signal: AbortSignal,
+  onProgress?: (snapshot: WorkspaceSymbolSearchResult) => void,
+): Promise<WorkspaceSymbolSearchResult | undefined> {
+  if (signal.aborted) return undefined;
+  if (!query.trim()) return { providers: 0, failed: 0, hits: [] };
+  const relevant = [...new Set(sessions)].filter(session => session.root === root);
+  const responses: SessionResponse[] = [];
+  await Promise.all(relevant.map(async (session, index) => {
+    responses[index] = await querySession(session, root, query, signal);
+    if (!signal.aborted && onProgress) onProgress(combineResponses(root, responses));
+  }));
+  return signal.aborted ? undefined : combineResponses(root, responses);
 }
 
 /** Standard LSP SymbolKind values for a type-oriented search filter. */
