@@ -4,7 +4,7 @@
 
 export { tauriLspHost, languageFor } from "./lspHost";
 export type { ClientAction, LanguageInfo, LspHost, LspHostNames, LspNotification, LspOutput } from "./lspHost";
-export { LspSession, lspSession, useLspSession, stopLspSessions } from "./lspSession";
+export { LspSession, lspSession, useLspSession, stopLspSessions, activeLspSessions } from "./lspSession";
 export { lspExtension, CHANGE_DEBOUNCE_MS } from "./lspExtension";
 export { uriFromPath, pathFromUri } from "./uri";
 
@@ -29,3 +29,7 @@ export { renameProjectEntry } from "./projectFileRename";
 export { DocumentSymbolOutline } from "./DocumentSymbolOutline";
 export { documentSymbolProvider } from "./languageIntelligence";
 export type { DocumentSymbol, DocumentSymbolProvider } from "./documentSymbols";
+
+export { searchWorkspaceSymbols, workspaceSymbolHits, isWorkspaceType } from "./workspaceSymbols";
+export type { WorkspaceSymbolHit, WorkspaceSymbolSearchResult, WorkspaceSymbolSession } from "./workspaceSymbols";
+export { documentSymbolIcon } from "./documentSymbols";
