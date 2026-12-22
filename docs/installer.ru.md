@@ -75,4 +75,4 @@ CancelToken проверяется между блоками работы; пр�
 
 Linux: приватная Debian-установка находит иконки в usr/share/icons/hicolor/&lt;size&gt;/apps/&lt;program&gt;.png, если root icon.png отсутствует. Ярлык использует абсолютный путь к иконке. Исправление присутствует в substrate-installer-fs 0.1.4.
 
-Кандидат 0.7 обновляет архивный адаптер до lzma-rust2 0.26; распаковка tar.xz и Debian сохраняет ограничения путей и ссылок. Интеграция продукта не меняется. См. [архивный адаптер](../crates/substrate-installer-archive/README.ru.md) и [аудит зависимостей](dependency-audit.ru.md).
+Substrate 0.7 обновляет архивный адаптер до lzma-rust2 0.26; распаковка tar.xz и Debian сохраняет ограничения путей и ссылок. Интеграция продукта не меняется. См. [архивный адаптер](../crates/substrate-installer-archive/README.ru.md) и [аудит зависимостей](dependency-audit.ru.md).

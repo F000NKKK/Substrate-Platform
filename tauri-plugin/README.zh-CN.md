@@ -10,8 +10,6 @@ Tauri 宿主插件：统一的工作区、链接、Git、终端、LSP 和 DAP UI
 
 ## 安装
 
-此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
-
 ```sh
 cargo add tauri-plugin-substrate@0.5.0
 ```
@@ -25,9 +23,9 @@ let builder = tauri::Builder::default().plugin(tauri_plugin_substrate::init());
 
 在应用 capabilities 中授予 `substrate:default`。`init_with(Options)` 接收产品的语言、调试适配器及文本视图。Features：`dap`、`fs`、`git`、`lsp`、`search`、`state`、`terminal`。
 
-## 0.7.0 候选源码
+## 0.7.0 变更
 
-0.7 候选版若允许审查后的代码操作创建文件，应同时启用 `lsp` 和 `fs`。原生 `file_create_workspace` 检查工作区边界及规范父路径，独占创建一个文件。UI 和插件须协商支持；混用源码与旧发布不自动支持。见[集成指南](../docs/editor-intelligence.zh-CN.md)。
+0.7 若允许审查后的代码操作创建文件，应同时启用 `lsp` 和 `fs`。原生 `file_create_workspace` 检查工作区边界及规范父路径，独占创建一个文件。UI 和插件须协商支持；混用源码与旧发布不自动支持。见[集成指南](../docs/editor-intelligence.zh-CN.md)。
 
 ## Crate 依赖关系
 

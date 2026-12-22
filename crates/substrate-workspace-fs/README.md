@@ -6,8 +6,6 @@ For a reviewed bulk text change, `replace_text_batch` compares exact preview sna
 
 [![crates.io](https://img.shields.io/crates/v/substrate-workspace-fs.svg)](https://crates.io/crates/substrate-workspace-fs) [![docs.rs](https://docs.rs/substrate-workspace-fs/badge.svg)](https://docs.rs/substrate-workspace-fs)
 
-Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
-
 ```sh
 cargo add substrate-workspace-fs@0.1.2
 ```
@@ -37,9 +35,9 @@ dir::remove(&folder)?;
 # Ok::<(), std::io::Error>(())
 ```
 
-## 0.7.0 candidate source
+## 0.7.0 changes
 
-The candidate adds `create_text_new(path, contents)` to exclusively create reviewed text in an existing directory. It does not create parents or overwrite a collision; the host checks the authorized workspace and canonical parent first. The watcher uses notify 9 (9.0.1 in the reviewed lockfile); Windows filesystem bindings use windows-sys 0.101. This is not a multi-file crash-atomic transaction.
+Substrate 0.7 adds `create_text_new(path, contents)` to exclusively create reviewed text in an existing directory. It does not create parents or overwrite a collision; the host checks the authorized workspace and canonical parent first. The watcher uses notify 9 (9.0.1 in the reviewed lockfile); Windows filesystem bindings use windows-sys 0.101. This is not a multi-file crash-atomic transaction.
 
 ## Depends on / used by
 

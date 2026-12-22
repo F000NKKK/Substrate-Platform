@@ -133,4 +133,4 @@ Linux private Debian installs resolve launcher icons from the extracted packageâ
 is supplied. The launcher uses an absolute path because private icons are not in
 the system icon theme. This behavior is present in `substrate-installer-fs` 0.1.4.
 
-The 0.7 candidate upgrades the archive backend to lzma-rust2 0.26; tar.xz and Debian archive extraction retain traversal and link restrictions. Product integration remains unchanged. See [archive adapter](../crates/substrate-installer-archive/README.md) and [dependency audit](dependency-audit.md).
+Substrate 0.7 upgrades the archive backend to lzma-rust2 0.26; tar.xz and Debian archive extraction retain traversal and link restrictions. Product integration remains unchanged. See [archive adapter](../crates/substrate-installer-archive/README.md) and [dependency audit](dependency-audit.md).

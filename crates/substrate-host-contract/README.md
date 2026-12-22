@@ -4,8 +4,6 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-host-contract.svg)](https://crates.io/crates/substrate-host-contract) [![docs.rs](https://docs.rs/substrate-host-contract/badge.svg)](https://docs.rs/substrate-host-contract)
 
-Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
-
 ```sh
 cargo add substrate-host-contract@0.1.4
 ```
@@ -43,9 +41,9 @@ Each feature (`dap`, `fs`, `git`, `lsp`, `project`, `search`, `state`,
 `terminal`) adds that module's messages to the catalog; `full` turns all on and
 is what the binary needs.
 
-## 0.7.0 candidate source
+## 0.7.0 changes
 
-The candidate's `fs` group includes `file_create_workspace` for exclusive reviewed creation. Generate the TypeScript copy and permissions together when changing command names; do not make a UI assume resource support from an older host. The LSP initialization negotiates the renderer and native host capabilities.
+The 0.7 `fs` group includes `file_create_workspace` for exclusive reviewed creation. Generate the TypeScript copy and permissions together when changing command names; do not make a UI assume resource support from an older host. The LSP initialization negotiates the renderer and native host capabilities.
 
 ## Depends on / used by
 

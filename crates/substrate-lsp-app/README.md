@@ -4,8 +4,6 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-app.svg)](https://crates.io/crates/substrate-lsp-app) [![docs.rs](https://docs.rs/substrate-lsp-app/badge.svg)](https://docs.rs/substrate-lsp-app)
 
-Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
-
 ```sh
 cargo add substrate-lsp-app@0.5.0
 ```
@@ -40,9 +38,9 @@ assert_eq!(client.name(), "fake-ls");
 # Ok::<(), std::io::Error>(())
 ```
 
-## 0.7.0 candidate source
+## 0.7.0 changes
 
-In the 0.7 candidate source, `Client::initialize_with_features` accepts `ClientFeatures` (semantic tokens, supported client commands, resource creation). The original `initialize` continues to advertise text-only edits. Enable resource creation only when the entire host can validate and apply it. The LSP client advertises folding, formatting, code action/resolve, and navigation capabilities; the product must honor the server's returned support. Actual rust-analyzer integration is tested separately from mocked streams.
+In 0.7, `Client::initialize_with_features` accepts `ClientFeatures` (semantic tokens, supported client commands, resource creation). The original `initialize` continues to advertise text-only edits. Enable resource creation only when the entire host can validate and apply it. The LSP client advertises folding, formatting, code action/resolve, and navigation capabilities; the product must honor the server's returned support. Actual rust-analyzer integration is tested separately from mocked streams.
 
 ## Depends on / used by
 

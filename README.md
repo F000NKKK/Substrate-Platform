@@ -208,13 +208,13 @@ Rust crates are distributed through [crates.io](https://crates.io/); select only
 # Cargo.toml
 [dependencies]
 substrate-run-app = "0.1.0"
-substrate-workspace-fs = "0.1.1"
+substrate-workspace-fs = "0.1.2"
 ```
 
 Clone Substrate beside your application and install its UI dependencies:
 
 ```sh
-git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.7.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -226,13 +226,13 @@ npm ci --prefix Substrate-Platform/ui
 ```
 
 For a runnable Rust example and UI setup, see [Quick Start](docs/quick-start.md).
-The latest published release is [0.6.0](docs/releases/0.6.0.md).
+See the [0.7.0 release notes](docs/releases/0.7.0.md).
 
-## 0.7.0 candidate
+## 0.7.0
 
-The released `v0.6.0` and crates.io crates are unchanged. Current `master` adds a unified editor context menu (right-click and Ctrl+.), server-provided Quick Actions with SVG category icons, formatting, folding and hierarchy when advertised, stable CodeLens/inlay hints during scrolling, and a docked structural-edit preview with full surrounding lines. Creating one new text file is supported only through a negotiated host capability; ordinary rename still refuses resource operations. See [Editor intelligence and host integration](docs/editor-intelligence.md) for precise support and limits.
+Substrate 0.7.0 adds a unified editor context menu (right-click and Ctrl+.), server-provided Quick Actions with SVG category icons, formatting, folding and hierarchy when advertised, stable CodeLens/inlay hints during scrolling, and a docked structural-edit preview with full surrounding lines. Creating one new text file is supported only through a negotiated host capability; ordinary rename still refuses resource operations. See [Editor intelligence and host integration](docs/editor-intelligence.md) for precise support and limits.
 
-See [0.7.0 candidate release notes](docs/releases/0.7.0.md) and [dependency audit](docs/dependency-audit.md).
+See [0.7.0 release notes](docs/releases/0.7.0.md) and [dependency audit](docs/dependency-audit.md).
 
 ## 🛠️ Development
 

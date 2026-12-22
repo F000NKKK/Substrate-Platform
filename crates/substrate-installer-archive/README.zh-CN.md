@@ -10,8 +10,6 @@ ArchiveUnpacker 实现 Unpacker，从文件或流中解压 zip、tar.gz、tar.xz
 
 ## 安装
 
-此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
-
 ```sh
 cargo add substrate-installer-archive@0.1.3
 ```
@@ -47,9 +45,9 @@ assert_eq!(std::fs::read(folder.path().join("bin/tool"))?, b"hi");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-## 0.7.0 候选源码
+## 0.7.0 变更
 
-0.7 候选版将纯 Rust xz 实现升级为 lzma-rust2 0.26（审查锁文件中为 0.26.1）。归档格式支持和路径/链接限制不变。
+0.7 将纯 Rust xz 实现升级为 lzma-rust2 0.26（审查锁文件中为 0.26.1）。归档格式支持和路径/链接限制不变。
 
 ## Crate 依赖关系
 

@@ -10,8 +10,6 @@
 
 ## 安装
 
-此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
-
 ```sh
 cargo add substrate-host-contract@0.1.4
 ```
@@ -28,9 +26,9 @@ assert!(names(SUBSTRATE).contains(&"git_status"));
 cargo run -p substrate-host-contract --all-features --bin substrate-messages
 ```
 
-## 0.7.0 候选源码
+## 0.7.0 变更
 
-候选版 `fs` 组包含用于审查后独占创建的 `file_create_workspace`。改变命令时同时生成 TypeScript 契约及权限；UI 不应假定旧宿主支持资源创建。能力在 LSP 初始化时协商。
+0.7 的 `fs` 组包含用于审查后独占创建的 `file_create_workspace`。改变命令时同时生成 TypeScript 契约及权限；UI 不应假定旧宿主支持资源创建。能力在 LSP 初始化时协商。
 
 ## Crate 依赖关系
 

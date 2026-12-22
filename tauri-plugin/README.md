@@ -4,8 +4,6 @@
 
 [![crates.io](https://img.shields.io/crates/v/tauri-plugin-substrate.svg)](https://crates.io/crates/tauri-plugin-substrate) [![docs.rs](https://docs.rs/tauri-plugin-substrate/badge.svg)](https://docs.rs/tauri-plugin-substrate)
 
-Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
-
 ```sh
 cargo add tauri-plugin-substrate@0.5.0
 ```
@@ -39,9 +37,9 @@ what is the product's: its languages, its debug adapters, its text views.
 `dap`, `fs`, `git`, `lsp`, `search`, `state`, `terminal`: each turns on the
 core's module of that name and its commands.
 
-## 0.7.0 candidate source
+## 0.7.0 changes
 
-For the 0.7 candidate, enable both `lsp` and `fs` when reviewed code actions may create a file. The native command `file_create_workspace` checks the workspace boundary and canonical parent and exclusively creates one file. The frontend and plugin negotiate this support, so mixed source/released versions must not claim it. See [integration guide](../docs/editor-intelligence.md).
+For 0.7, enable both `lsp` and `fs` when reviewed code actions may create a file. The native command `file_create_workspace` checks the workspace boundary and canonical parent and exclusively creates one file. The frontend and plugin negotiate this support, so mixed source/released versions must not claim it. See [integration guide](../docs/editor-intelligence.md).
 
 ## Depends on / used by
 

@@ -10,8 +10,6 @@ LSP 客户端按 ID 匹配请求和响应，双向传递通知，响应服务器
 
 ## 安装
 
-此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
-
 ```sh
 cargo add substrate-lsp-app@0.5.0
 ```
@@ -29,9 +27,9 @@ assert_eq!(client.name(), "fake-ls");
 # Ok::<(), std::io::Error>(())
 ```
 
-## 0.7.0 候选源码
+## 0.7.0 变更
 
-0.7 候选源码中 `Client::initialize_with_features` 接受 `ClientFeatures`（语义标记、支持的客户端命令、资源创建）。旧 `initialize` 仍仅声明文本编辑。只有宿主能安全验证和应用时才启用资源创建。客户端声明折叠、格式化、code action/resolve 和导航，产品依服务器返回的能力启用。实际 rust-analyzer 测试与模拟流测试独立。
+0.7 中 `Client::initialize_with_features` 接受 `ClientFeatures`（语义标记、支持的客户端命令、资源创建）。旧 `initialize` 仍仅声明文本编辑。只有宿主能安全验证和应用时才启用资源创建。客户端声明折叠、格式化、code action/resolve 和导航，产品依服务器返回的能力启用。实际 rust-analyzer 测试与模拟流测试独立。
 
 ## Crate 依赖关系
 

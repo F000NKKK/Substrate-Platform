@@ -42,7 +42,7 @@ cargo +1.100.0 run
 Используйте Node.js 24 и React 19. Клонируйте исходники с тегом выпуска рядом с продуктом:
 
 ```sh
-git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.7.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -62,13 +62,12 @@ UI поставляется исходниками: сборщик продук�
 
 ```toml
 [dependencies]
-tauri-plugin-substrate = { version = "0.4.0", features = ["fs", "lsp", "state"] }
+tauri-plugin-substrate = { version = "0.5.0", features = ["fs", "lsp", "state"] }
 ```
 
 Зарегистрируйте `.plugin(tauri_plugin_substrate::init())` в Tauri Builder либо `init_with(Options)` для каталога продукта. Добавьте `substrate:default` в capability нужного окна. UI и плагин должны соответствовать одному выпуску; неопубликованные функции проверяйте на одной ревизии исходников с path-зависимостями, не смешивая новый UI и старый плагин. См. [Языковая поддержка и интеграция](editor-intelligence.ru.md).
 
 - [Карта контекстов](context-map.ru.md)
 - [Установщик](installer.ru.md)
-- [Заметки о выпуске](releases/0.6.0.ru.md)
+- [Заметки о выпуске](releases/0.7.0.ru.md)
 
-- [Заметки о кандидате 0.7.0](releases/0.7.0.ru.md)

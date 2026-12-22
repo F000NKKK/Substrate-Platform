@@ -42,7 +42,7 @@ The example launches Cargo, streams the output to the console and checks the exi
 Use Node.js 24 and React 19. Clone the tagged source beside the product:
 
 ```sh
-git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.7.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -62,13 +62,12 @@ For Tauri 2, pin the released plugin and select the needed features in `src-taur
 
 ```toml
 [dependencies]
-tauri-plugin-substrate = { version = "0.4.0", features = ["fs", "lsp", "state"] }
+tauri-plugin-substrate = { version = "0.5.0", features = ["fs", "lsp", "state"] }
 ```
 
 Register `.plugin(tauri_plugin_substrate::init())` on the Tauri builder, or `init_with(Options)` for a product catalog. Grant `substrate:default` in the matching window capability. Release UI and native plugin must come from the same release; for unreleased development features use matching source checkouts and path dependencies, not a released plugin with newer UI. See [Editor intelligence and host integration](editor-intelligence.md).
 
 - [Context map](context-map.md)
 - [Installer](installer.md)
-- [Release notes](releases/0.6.0.md)
+- [Release notes](releases/0.7.0.md)
 
-- [0.7.0 candidate release notes](releases/0.7.0.md)

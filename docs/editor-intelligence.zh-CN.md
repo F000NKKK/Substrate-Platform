@@ -1,8 +1,8 @@
-# 编辑器智能与宿主集成（0.7.0 候选版）
+# 编辑器智能与宿主集成（0.7.0）
 
 [English](editor-intelligence.md) | [Русский](editor-intelligence.ru.md) | 简体中文
 
-最新已发布版本为 [0.6.0](releases/0.6.0.zh-CN.md)。本指南描述 master 的下一候选版本。不要混用候选 UI 和已发布的本机插件。
+本指南适用于 Substrate [0.7.0](releases/0.7.0.zh-CN.md)。匹配 UI 源码及本机插件版本，不要将 UI 0.1.5 与旧宿主混用。
 
 ## 接入产品
 

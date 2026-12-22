@@ -4,8 +4,6 @@
 
 [![crates.io](https://img.shields.io/crates/v/substrate-installer-archive.svg)](https://crates.io/crates/substrate-installer-archive) [![docs.rs](https://docs.rs/substrate-installer-archive/badge.svg)](https://docs.rs/substrate-installer-archive)
 
-Version shown is the 0.7 candidate source version. Until publication, use the matching path dependency from this checkout; the `cargo add` command is for the published version.
-
 ```sh
 cargo add substrate-installer-archive@0.1.3
 ```
@@ -65,9 +63,9 @@ assert_eq!(std::fs::read(folder.path().join("bin/tool"))?, b"hi");
 - On Windows, modes and links are left out.
 - A failure is `UnpackError::Failed` whose source is an `ArchiveFailure`.
 
-## 0.7.0 candidate source
+## 0.7.0 changes
 
-The 0.7 candidate updates the pure-Rust xz implementation to lzma-rust2 0.26 (0.26.1 in the reviewed lockfile). Archive format support and traversal/link restrictions remain unchanged.
+Substrate 0.7 updates the pure-Rust xz implementation to lzma-rust2 0.26 (0.26.1 in the reviewed lockfile). Archive format support and traversal/link restrictions remain unchanged.
 
 ## Depends on / used by
 

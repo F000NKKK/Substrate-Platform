@@ -12,8 +12,6 @@
 
 ## 安装
 
-此处版本为 0.7 候选源码版本。发布前使用同一 checkout 的 path 依赖；`cargo add` 命令用于版本发布后。
-
 ```sh
 cargo add substrate-workspace-fs@0.1.2
 ```
@@ -32,9 +30,9 @@ dir::remove(&folder)?;
 # Ok::<(), std::io::Error>(())
 ```
 
-## 0.7.0 候选源码
+## 0.7.0 变更
 
-候选版新增 `create_text_new(path, contents)`，在已有目录中独占创建审查后的文本，不创建父目录或覆盖冲突；宿主先检查授权工作区和规范父路径。Watcher 使用 notify 9（锁文件为 9.0.1），Windows 文件系统绑定使用 windows-sys 0.101。它不是崩溃原子的多文件事务。
+0.7 新增 `create_text_new(path, contents)`，在已有目录中独占创建审查后的文本，不创建父目录或覆盖冲突；宿主先检查授权工作区和规范父路径。Watcher 使用 notify 9（锁文件为 9.0.1），Windows 文件系统绑定使用 windows-sys 0.101。它不是崩溃原子的多文件事务。
 
 ## Crate 依赖关系
 

@@ -75,4 +75,4 @@ CancelToken 在工作块之间检查；暂停等待、取消返回错误。ToolC
 
 Linux：私有 Debian 安装在未提供根目录 icon.png 时，从 usr/share/icons/hicolor/&lt;size&gt;/apps/&lt;program&gt;.png 解析图标。启动器使用绝对图标路径。该修复已包含于 substrate-installer-fs 0.1.4。
 
-0.7 候选版将归档适配器升级至 lzma-rust2 0.26；tar.xz 和 Debian 解包继续限制路径及链接。产品集成不变。见[归档适配器](../crates/substrate-installer-archive/README.zh-CN.md)及[依赖审查](dependency-audit.zh-CN.md)。
+0.7 将归档适配器升级至 lzma-rust2 0.26；tar.xz 和 Debian 解包继续限制路径及链接。产品集成不变。见[归档适配器](../crates/substrate-installer-archive/README.zh-CN.md)及[依赖审查](dependency-audit.zh-CN.md)。

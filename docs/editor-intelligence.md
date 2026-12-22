@@ -1,8 +1,8 @@
-# Editor intelligence and host integration (0.7.0 candidate)
+# Editor intelligence and host integration (0.7.0)
 
 English | [Русский](editor-intelligence.ru.md) | [简体中文](editor-intelligence.zh-CN.md)
 
-The latest published release is [0.6.0](releases/0.6.0.md). This guide describes the next release candidate on master. Do not mix the candidate UI with a released native plugin.
+This guide covers Substrate [0.7.0](releases/0.7.0.md). Match the UI source and native plugin versions; do not combine UI 0.1.5 with an older host.
 
 ## Connect a product
 
