@@ -18,6 +18,8 @@ import { inlineRename, inlineRenameActive, openInlineRename } from "./renameProm
 import { openDockRename } from "./renameDockStore";
 import { errorText } from "../infra/i18n";
 import { reportError } from "../output/reportError";
+import type { LanguageCodeAction } from "./codeActions";
+import { codeActionMenu, closeCodeActionMenu, openCodeActionMenu } from "./codeActionMenu";
 import "./lsp.css";
 
 export interface LanguageRequest {
@@ -25,6 +27,8 @@ export interface LanguageRequest {
   readonly offset: number;
   readonly text: string;
 }
+
+export interface CodeActionRequest extends LanguageRequest { readonly from: number; readonly to: number; }
 
 export interface ReferenceRequest extends LanguageRequest {
   readonly includeDeclaration: boolean;
@@ -58,6 +62,7 @@ export interface LanguageIntelligenceProvider {
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   typeDefinition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   implementation?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  codeActions?(request: CodeActionRequest): Promise<readonly LanguageCodeAction[]>;
   prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
   documentSymbols?: DocumentSymbolProvider;
   references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
@@ -217,6 +222,32 @@ export function renameSymbol(view: EditorView, offset = view.state.selection.mai
 }
 
 /** Common editor actions consume the registered providers, never language IDs. */
+const actionRequests=new WeakMap<EditorView,object>();
+export function canCodeActions(view:EditorView):boolean {
+  return !view.state.readOnly&&view.state.facet(registry).some(({provider})=>!!provider.codeActions);
+}
+export function showCodeActions(view:EditorView,offset=view.state.selection.main.head):boolean {
+  if(!canCodeActions(view)||inlineRenameActive(view)||pendingRenames.has(view))return false;
+  closeCodeActionMenu(view);
+  const request={}, {doc,selection}=view.state,registrations=view.state.facet(registry);
+  actionRequests.set(view,request);
+  const current=()=>actionRequests.get(view)===request&&view.state.doc===doc&&view.state.selection.eq(selection)&&view.dom.isConnected&&!view.state.readOnly&&view.state.facet(registry)===registrations;
+  const selected=selection.main,within=selected.from<=offset&&offset<=selected.to;
+  const input={view,offset,text:doc.toString(),from:within?selected.from:offset,to:within?selected.to:offset};
+  void(async()=>{
+    try{
+      for(const {provider} of registrations){
+        if(!current())return;
+        const actions=await provider.codeActions?.(input);
+        if(!current())return;
+        if(actions?.length){openCodeActionMenu(view,offset,actions,current);return;}
+      }
+      if(current())await messageDialog({title:t("Quick Actions and Refactorings"),message:t("No available code actions.")});
+    }catch(error){if(current())reportError(errorText(error));}
+  })();
+  return true;
+}
+
 export function canGoToDefinition(view: EditorView, position = view.state.selection.main.head): boolean {
   return !!symbolDefinitionAt(view, position, true) || view.state.facet(registry).some(({provider})=>!!provider.definition);
 }
@@ -331,6 +362,7 @@ function sharedLanguageIntelligence(): Extension {
   return [
     languageSymbols,
     inlineRename,
+    codeActionMenu,
     autocompletion({
       override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))],
       positionInfo: positionCompletionPane,
@@ -345,6 +377,7 @@ function sharedLanguageIntelligence(): Extension {
     }])),
     keymap.of([
       { key: "F2", run: renameSymbol },
+      { key: "Mod-.", run: showCodeActions },
       { key: "Mod-r Mod-r", run: renameSymbol },
       { key: "F12", run: (view) => goToDefinition(view) },
       { key: "Mod-F12", run: goToImplementation },

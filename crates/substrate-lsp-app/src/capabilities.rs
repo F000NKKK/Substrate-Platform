@@ -42,8 +42,8 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "foldingRange": { "dynamicRegistration": false, "lineFoldingOnly": false },
             "formatting": {},
             "rename": { "prepareSupport": true },
-            "codeAction": {},
-            "publishDiagnostics": { "relatedInformation": true },
+            "codeAction": { "dynamicRegistration": false, "codeActionLiteralSupport": { "codeActionKind": { "valueSet": ["", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll"] } }, "isPreferredSupport": true, "disabledSupport": true, "dataSupport": true, "resolveSupport": { "properties": ["edit"] } },
+            "publishDiagnostics": { "relatedInformation": true, "dataSupport": true },
         },
     });
     // The renderer declares its capabilities. The server independently

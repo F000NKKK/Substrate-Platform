@@ -21,4 +21,9 @@ registerTranslations(ZH, {
   "Search document symbols": "搜索文档符号",
   "No matching document symbols.": "没有匹配的文档符号。",
   "Matches: {count}": "匹配项：{count}",
+  "No available code actions.": "没有可用的代码操作。",
+  "Source changed; repeat the code action.": "源代码已更改，请重新执行操作。",
+  "The language server did not return code action edits.": "语言服务器未返回代码编辑。",
+  "Diagnostic Fixes": "诊断修复",
+  "Code action did not return an applicable text edit.": "代码操作未返回可应用的文本编辑。",
 });

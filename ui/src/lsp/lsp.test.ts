@@ -13,6 +13,7 @@ import { clearOutputBuffer, getOutputBuffer } from "../widgets/OutputPanel/outpu
 import { onOpenFileRequest, type FileOpenRequest } from "../documents/fileOpenBus";
 import { localDefinitionOffset, markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
 import { CHANGE_DEBOUNCE_MS, lspExtension } from "./lspExtension";
+import { canCodeActions, showCodeActions } from "./languageIntelligence";
 import { languageFor, type LanguageInfo, type LspHost, type LspNotification } from "./lspHost";
 import { lspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
@@ -267,6 +268,30 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("discovers an LSP action with raw diagnostics and applies only its text edit",async()=>{
+    const {host,notify}=fakeHost();
+    vi.mocked(host.start).mockResolvedValue({codeActionProvider:{resolveProvider:true}});
+    const diagnostic={range:{start:{line:0,character:0},end:{line:0,character:3}},message:"bad",code:7,data:{opaque:42}};
+    const request=vi.fn(async <T,>(_root:string,_lang:string,method:string,params:unknown):Promise<T>=>{
+      if(method==="textDocument/codeAction"){
+        expect(params).toMatchObject({context:{diagnostics:[diagnostic],triggerKind:1}});
+        return [{title:"Fix it",kind:"quickfix",data:{opaque:1}},{title:"Command",command:"unsafe"}] as T;
+      }
+      if(method==="codeAction/resolve")return {title:"Fix it",kind:"quickfix",edit:{changes:{"file:///w/src/main.rs":[{range:diagnostic.range,newText:"good"}]}}} as T;
+      return null as T;
+    });
+    host.request=request;
+    const view=editor(host,"bad");
+    try{
+      await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
+      notify({root:"/w",language:"rust",method:"textDocument/publishDiagnostics",params:{uri:"file:///w/src/main.rs",version:1,diagnostics:[diagnostic]}});
+      expect(showCodeActions(view)).toBe(true);
+      await vi.waitFor(()=>expect(view.dom.querySelector(".sp-code-action-menu button")?.textContent).toBe("Fix it"));
+      (view.dom.querySelector(".sp-code-action-menu button") as HTMLButtonElement).click();
+      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe("good"));
+      expect(request.mock.calls.some(([, , method])=>method==="workspace/executeCommand")).toBe(false);
+    }finally{view.destroy();}
+  });
   it("uses server folding ranges only for the confirmed document revision", async () => {
     const { host, calls } = fakeHost({ "textDocument/foldingRange": [
       { startLine: 0, startCharacter: 2, endLine: 2, endCharacter: 0 },

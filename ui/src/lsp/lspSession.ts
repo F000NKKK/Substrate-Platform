@@ -189,7 +189,7 @@ export class LspSession {
   }
 
   /** Subscribe a document view to the same diagnostics that reach the Error List. */
-  onDiagnostics(path: string, receive: (items: readonly Diagnostic[], version?: number) => void): () => void {
+  onDiagnostics(path: string, receive: (items: readonly Diagnostic[], version: number | undefined, raw: readonly LspDiagnostic[]) => void): () => void {
     const key = diagnosticsKey(this.host, this.root, this.language, canonicalPath(path));
     let hostListeners = diagnosticListeners.get(this.host);
     if (!hostListeners) {
@@ -354,7 +354,7 @@ export async function stopLspSessions(root?: string): Promise<void> {
   await Promise.all(closing.map((session) => session.stop().catch(() => {})));
 }
 
-type DiagnosticListener = (items: readonly Diagnostic[], version?: number) => void;
+type DiagnosticListener = (items: readonly Diagnostic[], version: number | undefined, raw: readonly LspDiagnostic[]) => void;
 const diagnosticListeners = new WeakMap<LspHost, Map<string, Set<DiagnosticListener>>>();
 const watched = new WeakMap<LspHost, Promise<UnlistenFn>>();
 const watchedOutput=new WeakMap<LspHost,Promise<UnlistenFn>>();
@@ -401,7 +401,7 @@ function watchNotifications(host: LspHost): Promise<UnlistenFn> {
     const key = diagnosticsKey(host, root, language, path);
     const items = toDiagnostics(path, diagnostics ?? [], language);
     setDiagnostics(key, items);
-    diagnosticListeners.get(host)?.get(key)?.forEach((receive) => receive(items, version));
+    diagnosticListeners.get(host)?.get(key)?.forEach((receive) => receive(items, version, diagnostics ?? []));
   }).catch((failure) => {
     watched.delete(host);
     throw failure;

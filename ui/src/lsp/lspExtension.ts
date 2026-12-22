@@ -11,12 +11,15 @@ import {
   definitionLocations,
   toPosition,
   type LspCompletionItem,
+  type LspDiagnostic,
   type LspCompletionResult,
   type LspHover,
   type LspDefinition,
   type LspLocation,
 } from "./convert";
 import { documentSymbols } from "./documentSymbols";
+import { actionDiagnostics, actionIdentity, codeActionCandidates, resolvedActionEdit } from "./codeActions";
+import { applyRenamePlan } from "./renameApply";
 import { lspFolding, showFoldingRanges } from "./foldingRanges";
 import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
@@ -87,6 +90,7 @@ class DocumentSync {
   private highlightSupported = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   private highlightEpoch = 0;
+  private diagnosticSnapshot?: {doc:Text;items:readonly LspDiagnostic[]};
   private foldingSupported = false;
   private foldingEpoch = 0;
   private foldingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,8 +116,9 @@ class DocumentSync {
     this.stopView = registration.dispose;
     this.stopRefresh = session.onSemanticRefresh(() => this.invalidateSibling());
     this.stopLensRefresh = session.onCodeLensRefresh(() => this.invalidateLenses());
-    this.stopDiagnostics = session.onDiagnostics(path, (items, version) => {
+    this.stopDiagnostics = session.onDiagnostics(path, (items, version, raw) => {
       if (this.stopped || this.timer !== undefined || (version !== undefined && version !== this.version)) return;
+      this.diagnosticSnapshot={doc:view.state.doc,items:raw};
       syncDiagnostics(view, items);
     });
     const doc = view.state.doc;
@@ -146,6 +151,7 @@ class DocumentSync {
     }
     if (update.viewportChanged && this.lensResolve && this.lensCache && this.lensTimer === undefined && !update.docChanged) this.scheduleLenses(160, true);
     if (!update.docChanged) return;
+    this.diagnosticSnapshot=undefined;
     this.scheduleFolding(CHANGE_DEBOUNCE_MS + 80);
     this.lensCache = undefined;
     this.scheduleLenses(CHANGE_DEBOUNCE_MS + 80);
@@ -155,6 +161,11 @@ class DocumentSync {
     this.refreshTimer = undefined;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), CHANGE_DEBOUNCE_MS);
+  }
+
+  diagnosticsFor(doc:Text,from:number,to:number){
+    const snapshot=this.diagnosticSnapshot;
+    return snapshot?.doc===doc?actionDiagnostics(doc,snapshot.items,from,to):[];
   }
 
   /** Sends a pending change now; false if the document never opened on the server. */
@@ -365,6 +376,7 @@ function serverCapabilities(value: unknown) {
     documentRangeFormattingProvider?: unknown;
     referencesProvider?: unknown;
     renameProvider?: boolean | { prepareProvider?: boolean };
+    codeActionProvider?: boolean | { resolveProvider?: boolean };
     signatureHelpProvider?: { triggerCharacters?: unknown; retriggerCharacters?: unknown };
   } | undefined;
   return {
@@ -381,6 +393,8 @@ function serverCapabilities(value: unknown) {
     implementations: !!caps?.implementationProvider,
     references: !!caps?.referencesProvider,
     rename: !!caps?.renameProvider,
+    codeActions: !!caps?.codeActionProvider,
+    resolveCodeActions: !!caps?.codeActionProvider && typeof caps.codeActionProvider === "object" && caps.codeActionProvider.resolveProvider === true,
     prepareRename: typeof caps?.renameProvider === "object" && caps.renameProvider.prepareProvider === true,
     signatureTriggers: [
       ...stringList(caps?.signatureHelpProvider?.triggerCharacters),
@@ -637,6 +651,31 @@ export function lspExtension(
           return hostFiles.read(file);
         }, signal);
         return current() ? { root: session.root, hits } : undefined;
+      };
+    },
+    get codeActions() {
+      if (!capabilities.codeActions) return undefined;
+      return async ({view, from, to}: import("./languageIntelligence").CodeActionRequest) => {
+        const doc=view.state.doc, connection=view.plugin(sync);
+        const snapshots=[...sessionViews.get(session)??[]].map(([editor,entry])=>({editor,entry,doc:editor.state.doc}));
+        const current=()=>view.plugin(sync)===connection&&!view.state.readOnly&&sessionViews.get(session)?.size===snapshots.length&&snapshots.every(({editor,entry,doc})=>editor.state.doc===doc&&editor.dom.isConnected&&sessionViews.get(session)?.get(editor)===entry);
+        const confirmed=async()=>current()&&(await Promise.all(snapshots.map(({entry})=>entry.flush()))).every(Boolean)&&current();
+        if(!connection||!snapshots.some(item=>item.editor===view)||!await confirmed())return [];
+        const params={textDocument:{uri:uriFromPath(path)},range:{start:toPosition(doc,from),end:toPosition(doc,to)},context:{diagnostics:connection.diagnosticsFor(doc,from,to),triggerKind:1}};
+        const discover=async()=>codeActionCandidates(await session.request("textDocument/codeAction",params),capabilities.resolveCodeActions);
+        const actions=await discover();
+        if(!current())return [];
+        return actions.map(action=>({title:action.title,kind:action.kind,preferred:action.isPreferred===true,async apply(){
+          if(!await confirmed())throw new Error(t("Source changed; repeat the code action."));
+          const query=async()=>{
+            const fresh=(await discover()).find(candidate=>actionIdentity(candidate)===actionIdentity(action));
+            if(!fresh||!current())throw new Error(t("Source changed; repeat the code action."));
+            return resolvedActionEdit(fresh,item=>session.request("codeAction/resolve",item));
+          };
+          const edits=await requestWorkspaceRename(session,view,snapshots,current,query);
+          if(!edits?.length)throw new Error(t("The language server did not return code action edits."));
+          await applyRenamePlan(edits,current);
+        }}));
       };
     },
     get prepareRename() {

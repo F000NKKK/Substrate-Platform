@@ -23,4 +23,9 @@ registerTranslations(RU, {
   "Search document symbols": "Поиск по структуре документа",
   "No matching document symbols.": "Нет совпадающих символов документа.",
   "Matches: {count}": "Совпадений: {count}",
+  "No available code actions.": "Нет доступных действий с кодом.",
+  "Source changed; repeat the code action.": "Код изменился; повторите действие.",
+  "The language server did not return code action edits.": "Языковой сервер не вернул правки кода.",
+  "Diagnostic Fixes": "Исправления диагностики",
+  "Code action did not return an applicable text edit.": "Действие не вернуло применимую правку.",
 });

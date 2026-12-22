@@ -5,7 +5,7 @@ import { forEachDiagnostic } from "@codemirror/lint";
 import { runScopeHandlers, type EditorView } from "@codemirror/view";
 import { t } from "../../../infra/i18n";
 import { reportError } from "../../../output/reportError";
-import { canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
+import { canCodeActions, showCodeActions, canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
 import type { ContextMenuItem } from "../../ContextMenu";
 import {
   editorCanRedo,editorCanToggleComment,editorCanUndo,editorChangeCase,editorCommentSelection,editorCopy,
@@ -30,7 +30,8 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     for(const fix of diagnostic.actions??[])fixes.push({label:fix.name,onSelect:action(()=>fix.apply(view,from,to))});
   });
   const commands:ContextMenuItem[]=[
-    ...(fixes.length?[{label:t("Quick Actions and Refactorings"),submenu:fixes}]:[]),
+    ...(fixes.length?[{label:t(canCodeActions(view)?"Diagnostic Fixes":"Quick Actions and Refactorings"),submenu:fixes}]:[]),
+    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),shortcut:"Ctrl+.",onSelect:action(()=>{showCodeActions(view,pos);})}]:[]),
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
     {label:t("Go To Type Definition"),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
     {label:t("Go To Implementation"),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},

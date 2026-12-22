@@ -480,3 +480,7 @@
 .cm-language-deprecated, .sp-completion-deprecated > .cm-completionLabel {
   text-decoration: line-through;
 }
+
+.sp-code-action-menu {display:flex;flex-direction:column;max-width:min(36rem,80vw);max-height:18rem;overflow:auto;padding:3px}
+.sp-code-action-menu button {display:block;text-align:left;background:transparent;color:inherit;border:0;padding:4px 8px;white-space:normal;cursor:pointer}
+.sp-code-action-menu button:focus-visible,.sp-code-action-menu button:hover {background:var(--sp-accent-soft,#444);outline:none}
