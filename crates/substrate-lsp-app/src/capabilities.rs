@@ -34,6 +34,8 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "definition": { "linkSupport": true },
             "typeDefinition": { "linkSupport": true },
             "implementation": { "linkSupport": true },
+            "callHierarchy": { "dynamicRegistration": false },
+            "typeHierarchy": { "dynamicRegistration": false },
             "references": {},
             "documentHighlight": {},
             "codeLens": { "dynamicRegistration": false },

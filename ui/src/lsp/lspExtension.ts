@@ -18,6 +18,7 @@ import {
   type LspLocation,
 } from "./convert";
 import { documentSymbols } from "./documentSymbols";
+import { expandHierarchy, hierarchySupported, prepareHierarchy, type HierarchyDirection, type HierarchyNode } from "./hierarchy";
 import { actionDiagnostics, actionIdentity, codeActionCandidates, resolvedActionEdit } from "./codeActions";
 import { applyRenamePlan } from "./renameApply";
 import { lspFolding, showFoldingRanges } from "./foldingRanges";
@@ -53,6 +54,8 @@ interface SessionView {
   flush: () => Promise<boolean>;
 }
 const sessionViews = new WeakMap<LspSession, Map<EditorView, SessionView>>();
+const hierarchyEpochs = new WeakMap<LspSession, number>();
+const hierarchyEpoch = (session: LspSession) => hierarchyEpochs.get(session) ?? 0;
 function registerSessionView(session: LspSession, view: EditorView, path: string, invalidate: () => void, flush: () => Promise<boolean>) {
   const views = sessionViews.get(session) ?? new Map<EditorView, SessionView>();
   sessionViews.set(session, views);
@@ -151,6 +154,7 @@ class DocumentSync {
     }
     if (update.viewportChanged && this.lensResolve && this.lensCache && this.lensTimer === undefined && !update.docChanged) this.scheduleLenses(160, true);
     if (!update.docChanged) return;
+    hierarchyEpochs.set(this.session, hierarchyEpoch(this.session) + 1);
     this.diagnosticSnapshot=undefined;
     this.scheduleFolding(CHANGE_DEBOUNCE_MS + 80);
     this.lensCache = undefined;
@@ -381,6 +385,7 @@ function serverCapabilities(value: unknown) {
   } | undefined;
   return {
     initialized: caps!==undefined&&caps!==null,
+    hierarchy: value,
     completion: !!caps?.completionProvider,
     documentSymbols: !!caps?.documentSymbolProvider,
     formatting: !!caps?.documentFormattingProvider,
@@ -676,6 +681,41 @@ export function lspExtension(
           if(!edits?.length)throw new Error(t("The language server did not return code action edits."));
           await applyRenamePlan(edits,current);
         }}));
+      };
+    },
+    supportsHierarchy(direction: HierarchyDirection) {
+      return hierarchySupported(capabilities.hierarchy, direction);
+    },
+    hierarchy({ view, offset }: import("./languageIntelligence").LanguageRequest, direction: HierarchyDirection) {
+      if (!hierarchySupported(capabilities.hierarchy, direction)) return undefined;
+      const connection = view.plugin(sync);
+      if (!connection) return undefined;
+      const epoch = hierarchyEpoch(session), selection = view.state.selection;
+      const snapshot = () => [...sessionViews.get(session) ?? []].map(([editor, entry]) => ({ editor, entry, doc: editor.state.doc }));
+      const originals = snapshot();
+      const intact = (items: ReturnType<typeof snapshot>) => items.every(({ editor, entry, doc }) =>
+        editor.state.doc === doc && editor.dom.isConnected && sessionViews.get(session)?.get(editor) === entry);
+      const current = () => view.plugin(sync) === connection && originals.some(item => item.editor === view)
+        && hierarchyEpoch(session) === epoch && session.documentVersion(path) !== undefined && intact(originals);
+      const confirmed = async (valid: () => boolean) => {
+        const items = snapshot();
+        const same = () => valid() && intact(items) && sessionViews.get(session)?.size === items.length;
+        return same() && (await Promise.all(items.map(({ entry }) => entry.flush()))).every(Boolean) && same();
+      };
+      const request = (method: string, params: unknown) => session.request<unknown>(method, params);
+      const params = at(view, path, offset);
+      return {
+        direction, current,
+        async prepare(live: () => boolean) {
+          const valid = () => live() && current() && view.state.selection.eq(selection);
+          if (!await confirmed(valid)) return undefined;
+          return prepareHierarchy(request, direction, params, valid);
+        },
+        async expand(node: HierarchyNode, live: () => boolean) {
+          const valid = () => live() && current();
+          if (!await confirmed(valid)) return undefined;
+          return expandHierarchy(request, direction, node, valid);
+        },
       };
     },
     get prepareRename() {

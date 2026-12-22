@@ -33,3 +33,7 @@ export type { DocumentSymbol, DocumentSymbolProvider } from "./documentSymbols";
 export { searchWorkspaceSymbols, workspaceSymbolHits, isWorkspaceType } from "./workspaceSymbols";
 export type { WorkspaceSymbolHit, WorkspaceSymbolSearchResult, WorkspaceSymbolSession } from "./workspaceSymbols";
 export { documentSymbolIcon } from "./documentSymbols";
+export { HierarchyHost, HierarchyPanel } from "./HierarchyPanel";
+export { HIERARCHY_PANEL } from "./hierarchyDockStore";
+export { canShowHierarchy, showHierarchy } from "./languageIntelligence";
+export type { HierarchyDirection } from "./hierarchy";

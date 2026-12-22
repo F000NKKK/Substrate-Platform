@@ -1,0 +1,8 @@
+.sp-hierarchy-panel { display:flex; flex-direction:column; height:100%; min-height:0; color:var(--sp-text); background:var(--sp-surface-1); font-size:var(--sp-font-size-sm); }
+.sp-hierarchy-tree { flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:thin; }
+.sp-hierarchy-message { padding:var(--sp-space-sm); color:var(--sp-text-muted); }
+.sp-hierarchy-label { display:inline-flex; gap:var(--sp-space-sm); align-items:baseline; min-width:0; max-width:100%; }
+.sp-hierarchy-label > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-hierarchy-label > span[data-deprecated] { text-decoration:line-through; }
+.sp-hierarchy-detail,.sp-hierarchy-site,.sp-hierarchy-status { color:var(--sp-text-muted); font-weight:normal; }
+.sp-hierarchy-status { padding:0 var(--sp-space-sm); }

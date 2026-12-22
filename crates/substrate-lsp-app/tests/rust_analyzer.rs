@@ -51,6 +51,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
         })
     };
     verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
+    verify_call_hierarchy(&client, &at(1, 4), &at(2, 3));
     verify_type_and_implementations(&client, &at(12, 21), &at(7, 7), &uri::from_path(&main));
 
     verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
@@ -237,8 +238,11 @@ fn verify_callable_snippet(client: &Client, main: &std::path::Path, text: &str) 
     eventually(client, "textDocument/completion", &params, |result| {
         completion_items(result).is_some_and(|items| {
             items.iter().any(|item| {
-                (item["filterText"] == "scale" || item["label"] == "scale"
-                    || item["label"].as_str().is_some_and(|label| label.starts_with("scale(")))
+                (item["filterText"] == "scale"
+                    || item["label"] == "scale"
+                    || item["label"]
+                        .as_str()
+                        .is_some_and(|label| label.starts_with("scale(")))
                     && item["insertTextFormat"] == 2
                     && item["textEdit"]["newText"].as_str().is_some_and(|snippet| {
                         snippet.starts_with("scale(") && snippet.contains('$')
@@ -370,6 +374,30 @@ fn verify_navigation(client: &Client, position: &Value, source: &str) {
         !result.is_null() && result.to_string().contains(source)
     })
     .expect("rust-analyzer should resolve the fixture");
+}
+
+fn verify_call_hierarchy(client: &Client, answer: &Value, main: &Value) {
+    verify_call_relation(client, answer, "callHierarchy/incomingCalls", "from", "main");
+    verify_call_relation(client, main, "callHierarchy/outgoingCalls", "to", "answer");
+}
+
+fn verify_call_relation(client: &Client, at: &Value, method: &str, field: &str, target: &str) {
+    let roots = eventually(client, "textDocument/prepareCallHierarchy", at, |result| {
+        result.as_array().is_some_and(|items| !items.is_empty())
+    })
+    .expect("rust-analyzer prepares an authored call hierarchy");
+    let root = roots[0].clone();
+    eventually(client, method, &json!({"item": root}), |result| {
+        result.as_array().is_some_and(|items| {
+            items.iter().any(|item| {
+                item[field]["name"] == target
+                    && item["fromRanges"].as_array().is_some_and(|ranges| {
+                        ranges.iter().any(|range| range["start"]["line"] == 2)
+                    })
+            })
+        })
+    })
+    .expect("actual source call relation and location");
 }
 
 fn verify_type_and_implementations(

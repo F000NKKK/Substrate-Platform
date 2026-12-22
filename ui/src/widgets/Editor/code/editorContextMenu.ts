@@ -5,7 +5,7 @@ import { forEachDiagnostic } from "@codemirror/lint";
 import { runScopeHandlers, type EditorView } from "@codemirror/view";
 import { t } from "../../../infra/i18n";
 import { reportError } from "../../../output/reportError";
-import { canCodeActions, showCodeActions, canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
+import { canShowHierarchy, showHierarchy, canCodeActions, showCodeActions, canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
 import type { ContextMenuItem } from "../../ContextMenu";
 import {
   editorCanRedo,editorCanToggleComment,editorCanUndo,editorChangeCase,editorCommentSelection,editorCopy,
@@ -35,6 +35,14 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
     {label:t("Go To Type Definition"),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
     {label:t("Go To Implementation"),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},
+    {label:t("Call Hierarchy"),disabled:!canShowHierarchy(view,"callers")&&!canShowHierarchy(view,"callees"),submenu:[
+      {label:t("Incoming Calls"),disabled:!canShowHierarchy(view,"callers"),onSelect:action(()=>{showHierarchy(view,"callers",pos);})},
+      {label:t("Outgoing Calls"),disabled:!canShowHierarchy(view,"callees"),onSelect:action(()=>{showHierarchy(view,"callees",pos);})},
+    ]},
+    {label:t("Type Hierarchy"),disabled:!canShowHierarchy(view,"supertypes")&&!canShowHierarchy(view,"subtypes"),submenu:[
+      {label:t("Supertypes"),disabled:!canShowHierarchy(view,"supertypes"),onSelect:action(()=>{showHierarchy(view,"supertypes",pos);})},
+      {label:t("Subtypes"),disabled:!canShowHierarchy(view,"subtypes"),onSelect:action(()=>{showHierarchy(view,"subtypes",pos);})},
+    ]},
     {label:t("Find All References"),icon:createElement(IconLink,{size:15}),shortcut:"Shift+F12",disabled:!canFindReferences(view),onSelect:action(()=>{findReferences(view,pos);})},
     {label:t("Rename Symbol"),shortcut:"F2",disabled:!canRenameSymbol(view),onSelect:action(()=>{renameSymbol(view,pos);})},
     {label:t("Complete Word"),shortcut:"Ctrl+Space",separatorBefore:true,disabled:!canComplete(view),onSelect:action(()=>{startCompletion(view);})},

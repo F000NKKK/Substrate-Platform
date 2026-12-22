@@ -10,6 +10,8 @@ import { hoverDocumentation } from "./hoverDocumentation";
 import type { DeclarationSource } from "./documentationSymbol";
 import type { LspMarkup } from "./convert";
 import type { DocumentSymbolProvider } from "./documentSymbols";
+import type { HierarchyDirection } from "./hierarchy";
+import { hierarchyDockAvailable, openDockHierarchy, type DockHierarchyRequest } from "./hierarchyDockStore";
 import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
 import { messageDialog } from "../widgets/Dialog";
@@ -62,6 +64,8 @@ export interface LanguageIntelligenceProvider {
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   typeDefinition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   implementation?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  supportsHierarchy?(direction: HierarchyDirection): boolean;
+  hierarchy?(request: LanguageRequest, direction: HierarchyDirection): DockHierarchyRequest | undefined;
   codeActions?(request: CodeActionRequest): Promise<readonly LanguageCodeAction[]>;
   prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
   documentSymbols?: DocumentSymbolProvider;
@@ -286,6 +290,20 @@ export function canGoToTypeDefinition(view: EditorView): boolean {
 }
 export function canGoToImplementation(view: EditorView): boolean {
   return view.state.facet(registry).some(({ provider }) => !!provider.implementation);
+}
+export function canShowHierarchy(view: EditorView, direction: HierarchyDirection): boolean {
+  return hierarchyDockAvailable() && view.state.facet(registry).some(({ provider }) =>
+    !!provider.hierarchy && provider.supportsHierarchy?.(direction) === true);
+}
+export function showHierarchy(view: EditorView, direction: HierarchyDirection, offset = view.state.selection.main.head): boolean {
+  if (!canShowHierarchy(view, direction)) return false;
+  const input = { view, offset, text: view.state.doc.toString() };
+  for (const { provider } of view.state.facet(registry)) {
+    if (!provider.supportsHierarchy?.(direction)) continue;
+    const request = provider.hierarchy?.(input, direction);
+    if (request && openDockHierarchy(request)) return true;
+  }
+  return false;
 }
 export function goToTypeDefinition(view: EditorView, position = view.state.selection.main.head): boolean {
   return navigate(view, "typeDefinition", position);
