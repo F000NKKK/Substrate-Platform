@@ -84,11 +84,12 @@ export function FindResultsPanel() {
       </Toolbar>
       {results.running && <div className="sp-find-results-progress" />}
       {results.error && <div className="sp-find-results-error">{results.error}</div>}
+      {results.stale && <div className="sp-find-results-error" role="status">{t("Results may be out of date. Repeat the search.")}</div>}
       <SearchResults
         groups={groups}
         summary={summary}
         emptyText={t("Use Find in Files ({keys}) to search the project.", { keys: formatShortcut("ctrl+shift+f") })}
-        onActivate={(group, hit) => openFile({ path: group.key, line: hit?.line, column: hit?.column })}
+        onActivate={(group, hit) => {if(!results.stale || !hit)openFile({ path: group.key, line: hit?.line, column: hit?.column });}}
       />
     </div>
   );

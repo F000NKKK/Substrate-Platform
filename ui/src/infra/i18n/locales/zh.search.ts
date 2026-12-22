@@ -70,4 +70,5 @@ registerTranslations(ZH, {
   "Clear All": "清除全部",
   "Use Find in Files ({keys}) to search the project.": "使用“在文件中查找”（{keys}）搜索项目。",
   "Include generated files": "包含生成的文件",
+  "Results may be out of date. Repeat the search.": "结果可能已过时。请重新搜索。",
 });

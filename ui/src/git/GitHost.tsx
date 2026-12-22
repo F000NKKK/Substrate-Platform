@@ -41,11 +41,14 @@ export function GitHost() {
   }, []);
 
   // A save (any tab's disk content changing) — debounced, a Save All is one refresh.
-  const diskKey = documents.map((file) => `${file.path}\u0000${file.diskContent.length}\u0000${hash(file.diskContent)}`).join("\u0001");
+  const diskSnapshot=useRef(new Map<string,string>());
+  const observed=new Map(documents.map(file=>[file.path,file.diskContent]));
+  if(observed.size!==diskSnapshot.current.size || [...observed].some(([path,text])=>diskSnapshot.current.get(path)!==text)) diskSnapshot.current=observed;
+  const saved=diskSnapshot.current;
   useEffect(() => {
     const timer = window.setTimeout(() => void refreshGit(), SAVE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [diskKey]);
+  }, [saved]);
 
   // A checkout, pull, stash or undo rewrote files — reload the open ones
   // (once per operation: on `busy` ending, not on every new host).
@@ -71,13 +74,6 @@ export function GitHost() {
       <ChangeMarkers paths={documents.map((file) => file.path)} />
     </>
   );
-}
-
-/** A cheap content fingerprint, so an unchanged save doesn't refresh. */
-function hash(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i += Math.max(1, Math.floor(text.length / 512))) h = (h * 31 + text.charCodeAt(i)) | 0;
-  return h;
 }
 
 /** HEAD's text per file, for the commit it was read at. */

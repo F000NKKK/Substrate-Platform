@@ -74,6 +74,8 @@ export interface FindResultsState {
   replaced: { path: string; relPath: string; count: number }[] | null;
   replacedTotal: number;
   error: string | null;
+  /** Old coordinates must not be used while the same search is refreshed. */
+  stale: boolean;
   /** Semantic location results, rather than a text-search summary. */
   references: { id: number; count: number; kind?: "locations" } | null;
 }
@@ -82,13 +84,15 @@ export interface ReferenceHit extends FindHit {
   path: string;
 }
 
-const EMPTY: FindResultsState = { caption: "", files: [], running: false, summary: null, replaced: null, replacedTotal: 0, error: null, references: null };
+const EMPTY: FindResultsState = { caption: "", files: [], running: false, summary: null, replaced: null, replacedTotal: 0, error: null, stale: false, references: null };
 
 let state: FindResultsState = EMPTY;
 const subscribers = new Set<() => void>();
 let nextSearchId = 1;
 let currentSearch = 0;
 let referenceAbort: AbortController | undefined;
+type FindOptions = { caption: string; root: string | null; lookIn: LookIn; query: FindQuery; documents: OpenDocument[] };
+let lastFind: FindOptions | undefined;
 
 function set(next: Partial<FindResultsState>) {
   state = { ...state, ...next };
@@ -110,11 +114,33 @@ export function useFindResults(): FindResultsState {
 export function clearFindResults(): void {
   cancelFind();
   currentSearch = 0;
+  lastFind = undefined;
   set(EMPTY);
+}
+
+/** Search results are snapshots; disable their old coordinates immediately. */
+export function markFindResultsStale(): void {
+  if (state.caption && !state.replaced && !state.stale) set({ stale: true });
+}
+
+/** Repeat only a read-only text search in the original scope. Never rerun Replace
+ * All or resolve a previous semantic query at a different cursor position. */
+export function refreshFindResults(root:string|null,documents:OpenDocument[]):boolean {
+  const previous = lastFind;
+  if (!previous || previous.root !== root || !state.stale || state.references || state.replaced) return false;
+  let next = documents;
+  if (previous.lookIn === LOOK_IN.current) {
+    const paths = new Set(previous.documents.map(doc=>doc.path));
+    next=documents.filter(doc=>paths.has(doc.path));
+    if(next.length!==paths.size)return false;
+  }
+  void runFind({...previous, documents:next});
+  return true;
 }
 
 /** Stops the running search; what it found so far stays listed. */
 export function cancelFind(): void {
+  lastFind = undefined;
   if (!state.running) return;
   if (state.references) {
     referenceAbort?.abort();
@@ -129,7 +155,8 @@ interface FindBatch {
 }
 
 /** Find All: replaces Find Results' contents with a new search, streaming files in as they're found. */
-export async function runFind(options: { caption: string; root: string | null; lookIn: LookIn; query: FindQuery; documents: OpenDocument[] }): Promise<void> {
+export async function runFind(options: FindOptions): Promise<void> {
+  lastFind = options;
   referenceAbort?.abort();
   referenceAbort = undefined;
   const searchId = nextSearchId++;
@@ -168,6 +195,7 @@ function relativeTo(root: string | null, path: string): string {
 
 /** Shows a Replace All's outcome in Find Results. */
 export function showReplaceResults(caption: string, root: string | null, summary: ReplaceSummary): void {
+  lastFind = undefined;
   referenceAbort?.abort();
   referenceAbort = undefined;
   currentSearch = 0;

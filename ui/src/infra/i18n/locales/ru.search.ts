@@ -77,4 +77,5 @@ registerTranslations(RU, {
   "Clear All": "Очистить все",
   "Use Find in Files ({keys}) to search the project.": "Используйте \"Найти в файлах\" ({keys}) для поиска по проекту.",
   "Include generated files": "Включать созданные файлы",
+  "Results may be out of date. Repeat the search.": "Результаты могли устареть. Повторите поиск.",
 });
