@@ -163,3 +163,17 @@ it("retains confirmed roles only for uniquely relocated unchanged source text",(
     expect(newFile.querySelector("ins .cm-language-symbol-method")?.textContent).toBe("greet");
   }finally{editor.destroy();}
 });
+
+it("includes the containing header before a standalone multiline insertion",()=>{
+  const text="class Base {\n}\nclass Derived : Base {}";
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({doc:text})});
+  try {
+    const at=text.indexOf("}");
+    const panel=renamePreview([{view:editor,doc:editor.state.doc,version:1,uri:uriFromPath("/work/Base.ys"),
+      changes:[{from:at,to:at,insert:"    i32 Read() => 3;\n"}]}],editor);
+    const [old,proposed]=panel.querySelectorAll(".sp-rename-diff-line");
+    expect(old.querySelector("code")?.textContent).toBe("class Base {\n}");
+    expect(proposed.querySelector("code")?.textContent).toBe("class Base {\n    i32 Read() => 3;\n}");
+    expect(proposed.querySelector(".sp-rename-diff-number")?.textContent).toBe("  1\n+ 2\n  3");
+  }finally{editor.destroy();}
+});

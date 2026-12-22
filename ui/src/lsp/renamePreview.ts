@@ -68,6 +68,11 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readon
       else if(valid)parent.append(sourceFragment(state,from,to,source));
       else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
     }
+    const originalLine=edit.doc.lineAt(change.from);
+    // A standalone insertion or deletion at a line boundary needs the
+    // preceding line too: a lone closing brace does not identify a target.
+    const precedingContext=!edit.created&&change.from===originalLine.from&&originalLine.number>1&&
+      (change.insert.includes("\n")||change.to>originalLine.to);
     const render = (replacement: string, added: boolean) => {
       const content = row.appendChild(document.createElement("div"));
       content.className = "sp-rename-diff-line";
@@ -75,11 +80,12 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readon
       const from=added?insertedFrom:change.from,to=added?insertedTo:change.to;
       // Show the actual enclosing lines even for a multiline insertion or
       // removal. The added side uses the proposed document's own line numbers.
-      const first=documentText.lineAt(from),last=documentText.lineAt(to);
+      const editedLine=documentText.lineAt(from),last=documentText.lineAt(to);
+      const first=precedingContext&&editedLine.number>1?documentText.line(editedLine.number-1):editedLine;
       const location = content.appendChild(document.createElement("span"));
       location.className = "sp-rename-diff-number";
       location.textContent=Array.from({length:last.number-first.number+1},(_,i)=>
-        (i===0?added?"+ ":"− ":"  ")+(first.number+i)).join("\n");
+        (first.number+i===editedLine.number?added?"+ ":"− ":"  ")+(first.number+i)).join("\n");
       const code = content.appendChild(document.createElement("code"));
       const tokens = code.appendChild(document.createElement("span"));
       tokens.className = "sp-rename-code-theme " + edit.view.themeClasses;
