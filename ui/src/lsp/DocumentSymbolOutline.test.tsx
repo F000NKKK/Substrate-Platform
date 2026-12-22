@@ -237,3 +237,62 @@ it("retains a stale tree during edits but never activates stale ranges", async (
     unregister(); editor.destroy(); await session.stop(); parent.remove();
   }
 });
+
+it("filters symbols and details locally, keeping ancestor identity and restoring collapsed branches", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const source = "Outer { First {} Second {} }";
+  const wire = [{
+    name: "Outer", kind: 12, range: range(0, 28), selectionRange: range(0, 5),
+    children: [
+      { name: "First", kind: 12, detail: "Read alpha", range: range(8, 16), selectionRange: range(8, 13) },
+      { name: "Second", kind: 12, detail: "Read beta", range: range(17, 26), selectionRange: range(17, 23) },
+    ],
+  }];
+  const request = vi.fn(async () => wire);
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
+    request: async <T,>(_root: string, _language: string, method: string) =>
+      (method === "textDocument/documentSymbol" ? await request() : null) as T,
+    notify: async () => {}, didOpen: async () => {}, didClose: async () => {}, didChange: async () => {},
+    didSave: async () => {}, stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const path = "/w/search", session = new LspSession(host, "/w", "generic");
+  const parent = document.body.appendChild(document.createElement("div")), mount = createRoot(parent);
+  const editor = new EditorView({
+    state: EditorState.create({ doc: source, extensions: [lspExtension(session, path),
+      EditorView.updateListener.of(u => { if (u.selectionSet) notifyEditorUpdate(); })] }),
+  });
+  const unregister = registerEditorView(path, editor);
+  const rows = () => [...parent.querySelectorAll<HTMLElement>(".sp-tree-row")];
+  const fill = async (input: HTMLInputElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  try {
+    await act(async () => mount.render(<DocumentSymbolOutline path={path} />));
+    await act(async () => { await settle(); });
+    const [outer, , second] = rows();
+    const id = second.dataset.nodeId;
+    await act(async () => (outer.querySelector(".sp-tree-chevron") as HTMLElement).click());
+    const input = parent.querySelector<HTMLInputElement>(".sp-search-field-input")!;
+    await fill(input, "READ BETA");
+    expect(rows().map(row => row.textContent)).toEqual(["Outer", "SecondRead beta"]);
+    expect(rows()[1].dataset.nodeId).toBe(id);
+    expect(outer.getAttribute("aria-expanded")).toBe("true");
+    expect(parent.querySelector(".sp-document-symbol-match-count")?.textContent).toBe("Matches: 1");
+    expect([...rows()[1].querySelectorAll(".sp-hl-match")].map(mark => mark.textContent)).toEqual(["Read", "beta"]);
+    await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(editor.state.selection.main.from).toBe(17);
+    expect(editor.state.selection.main.to).toBe(23);
+    await fill(input, "missing");
+    expect(rows()).toHaveLength(0);
+    expect(parent.textContent).toContain("No matching document symbols.");
+    await fill(input, "");
+    expect(rows()).toHaveLength(3);
+    expect(rows()[0].getAttribute("aria-expanded")).toBe("false");
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => mount.unmount());
+    unregister(); editor.destroy(); await session.stop(); parent.remove();
+  }
+});

@@ -45,3 +45,22 @@
   color: var(--sp-text-faint);
   font-size: var(--sp-font-size);
 }
+
+.sp-document-symbol-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sp-surface-1);
+  padding: var(--sp-space-xs);
+}
+.sp-document-symbol-match-count {
+  flex: none;
+  padding-inline: var(--sp-space-xs);
+  color: var(--sp-text-faint);
+  font-size: var(--sp-font-size-sm);
+  white-space: nowrap;
+}
+
+.sp-document-symbol-label .sp-hl {
+  white-space: nowrap;
+}

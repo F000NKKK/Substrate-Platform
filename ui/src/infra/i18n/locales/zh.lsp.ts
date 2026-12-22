@@ -18,4 +18,7 @@ registerTranslations(ZH, {
   "Document symbols are not supported.": "不支持文档符号。",
   "The language server did not return document symbols.": "语言服务器未返回文档符号。",
   "No document symbols.": "没有文档符号。",
+  "Search document symbols": "搜索文档符号",
+  "No matching document symbols.": "没有匹配的文档符号。",
+  "Matches: {count}": "匹配项：{count}",
 });

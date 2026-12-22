@@ -20,4 +20,7 @@ registerTranslations(RU, {
   "Document symbols are not supported.": "Символы документа не поддерживаются.",
   "The language server did not return document symbols.": "Языковой сервер не вернул символы документа.",
   "No document symbols.": "В документе нет символов.",
+  "Search document symbols": "Поиск по структуре документа",
+  "No matching document symbols.": "Нет совпадающих символов документа.",
+  "Matches: {count}": "Совпадений: {count}",
 });

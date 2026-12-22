@@ -50,6 +50,31 @@ try {
       await rows.nth(2).locator(".sp-tree-chevron").click();
       await expectSelected(labels[2]);
       assert.equal(await rows.nth(2).getAttribute("aria-expanded"), "false");
+
+      // Search opens matching paths temporarily. Case and multiple terms
+      // address the exact overload rather than a sibling with the same name.
+      const search = page.getByRole("textbox", { name: "Search document symbols" });
+      await search.fill("missing symbol");
+      await page.getByText("No matching document symbols.").waitFor();
+      assert.equal(await rows.count(), 0);
+      await search.fill("(");
+      await page.waitForFunction(() => document.querySelector(".sp-document-symbol-match-count")?.textContent === "Matches: 3");
+      await search.fill("compute RIGHT");
+      await page.waitForFunction(() => document.querySelectorAll(".sp-tree-row").length === 3);
+      assert.deepEqual(await rows.locator(".sp-document-symbol-label").allTextContents(), [labels[0], labels[2], labels[3]]);
+      assert.equal(await page.locator(".sp-document-symbol-match-count").textContent(), "Matches: 1");
+      assert.deepEqual(await rows.nth(2).locator(".sp-hl-match").allTextContents(), ["compute", "right"]);
+      assert.equal(await rows.nth(1).getAttribute("aria-expanded"), "true");
+      if (shots) await page.screenshot({ animations: "disabled", path: join(shots, `outline-search-${width}x${height}.png`) });
+      await search.press("Enter");
+      await expectSelected(labels[3]);
+      assert.equal((await page.evaluate(() => window.outlineProbe.state())).head,
+        "mod example {\n    fn compute(value: i32) -> i32 {\n        value\n    }\n    mod nested {\n        fn compute".length);
+      await search.click();
+      await search.press("Escape");
+      await page.waitForFunction(() => document.querySelectorAll(".sp-tree-row").length === 5);
+      assert.equal(await rows.nth(2).getAttribute("aria-expanded"), "false");
+      await expectSelected(labels[2]);
       await move(11, 0);
       await expectSelected("");
       await move(12, 4);
@@ -67,6 +92,10 @@ try {
       assert.deepEqual(await rows.locator(".sp-document-symbol-label").allTextContents(), labels);
       await expectSelected(labels[2]);
       const shiftedHead = (await page.evaluate(() => window.outlineProbe.state())).head;
+      await search.fill("RIGHT");
+      await search.press("Enter");
+      assert.equal((await page.evaluate(() => window.outlineProbe.state())).head, shiftedHead);
+      await search.press("Escape");
       await rows.nth(1).dblclick();
       assert.equal((await page.evaluate(() => window.outlineProbe.state())).head, shiftedHead);
       if (shots) await page.screenshot({ animations: "disabled", path: join(shots, `outline-refresh-${width}x${height}.png`) });
@@ -79,7 +108,7 @@ try {
       const expectedHead = await page.evaluate(() => window.outlineProbe.state().head);
       // A prepended newline shifts the selection of the first function by 1.
       assert.equal(expectedHead, "\nmod example {\n    fn compute".length);
-      console.log(`ok ${width}x${height}: signatures, cursor, focus, collapse, stale navigation guard and refresh`);
+      console.log(`ok ${width}x${height}: signatures, cursor, search, collapse, stale navigation guard and refresh`);
     } finally { await page.close(); }
   }
 } finally {
