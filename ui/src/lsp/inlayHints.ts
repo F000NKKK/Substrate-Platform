@@ -1,4 +1,4 @@
-import { StateEffect, StateField } from "@codemirror/state";
+import { StateEffect, StateField, type Text } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { toPosition, exactPositionOffset, type LspPosition } from "./convert";
 import type { LspSession } from "./lspSession";
@@ -41,6 +41,7 @@ export const inlayHints = StateField.define<DecorationSet>({
 /** Server-supplied annotations only: never commit label text to the source. */
 export function showInlayHints(view: EditorView, items: readonly InlayHint[], from: number, to: number) {
   const doc = view.state.doc;
+  const seen = new Set<string>();
   const hints = items.flatMap(item => {
     const offset = exactPositionOffset(doc, item?.position);
     if (offset === undefined || offset < from || offset > to) return [];
@@ -48,22 +49,40 @@ export function showInlayHints(view: EditorView, items: readonly InlayHint[], fr
       : Array.isArray(item?.label) && item.label.every(part => typeof part?.value === "string")
         ? item.label.map(part => part.value).join("") : "";
     if (!label || /[\r\n]/.test(label)) return [];
+    const key = JSON.stringify([offset, label, item.kind, item.paddingLeft === true, item.paddingRight === true]);
+    if (seen.has(key)) return [];
+    seen.add(key);
     const widget = new HintWidget(label, item.kind, item.paddingLeft === true, item.paddingRight === true);
     return [Decoration.widget({ widget, side: 1 }).range(offset)];
   });
   view.dispatch({ effects: replaceHints.of(Decoration.set(hints, true)) });
 }
 
-/** Request the visible source interval from the negotiated language server. */
+const PAGE_LINES = 128;
+
+function visiblePages(doc: Text, ranges: readonly { from: number; to: number }[]): number[] {
+  const pages = new Set<number>();
+  for (const range of ranges) {
+    const first = Math.floor((doc.lineAt(range.from).number - 1) / PAGE_LINES);
+    const last = Math.floor((doc.lineAt(range.to).number - 1) / PAGE_LINES);
+    for (let page = first; page <= last; page++) pages.add(page);
+  }
+  return [...pages];
+}
+
+/** Retain annotations in stable line pages for the exact document revision. */
 export class InlayHintController {
   private supported = false;
   private disposed = false;
   private epoch = 0;
+  private doc?: Text;
+  private pages = new Map<number, InlayHint[]>();
+  private running?: number;
   private timer?: ReturnType<typeof setTimeout>;
   private readonly stopRefresh: () => void;
 
   constructor(private readonly session: LspSession, private readonly path: string, private readonly view: EditorView, private readonly flush: () => Promise<boolean>) {
-    this.stopRefresh = session.onInlayHintRefresh(() => this.schedule(80));
+    this.stopRefresh = session.onInlayHintRefresh(() => this.invalidate(80));
   }
 
   enable(capabilities: unknown) {
@@ -71,26 +90,60 @@ export class InlayHintController {
     this.schedule(80);
   }
 
-  schedule(delay: number) {
-    const epoch = ++this.epoch;
+  invalidate(delay: number) {
+    this.epoch++;
+    this.doc = this.view.state.doc;
+    this.pages.clear();
+    this.running = undefined;
     clearTimeout(this.timer);
+    this.timer = undefined;
+    this.schedule(delay);
+  }
+
+  schedule(delay: number) {
     if (!this.supported || this.disposed) return;
-    const { doc } = this.view.state;
+    const doc = this.view.state.doc;
+    if (this.doc !== doc) { this.invalidate(delay); return; }
+    if (this.timer !== undefined || this.running === this.epoch || !this.missing(doc).length) return;
+    const epoch = this.epoch;
     const current = () => !this.disposed && epoch === this.epoch && this.view.state.doc === doc;
     this.timer = setTimeout(async () => {
       this.timer = undefined;
+      if (!current()) return;
+      this.running = epoch;
+      let failed = false;
       try {
-        if (!await this.flush() || !current()) return;
-        const { from, to } = this.view.viewport;
-        const result = await this.session.request<InlayHint[] | null>("textDocument/inlayHint", {
-          textDocument: { uri: uriFromPath(this.path) },
-          range: { start: toPosition(doc, from), end: toPosition(doc, to) },
-        });
-        if (current()) showInlayHints(this.view, Array.isArray(result) ? result : [], from, to);
+        if (!await this.flush() || !current()) { failed = true; return; }
+        // Observe the actual viewport after the debounce, not when scheduled.
+        for (const page of this.missing(doc)) {
+          if (!current()) return;
+          const from = doc.line(page * PAGE_LINES + 1).from;
+          const to = doc.line(Math.min(doc.lines, (page + 1) * PAGE_LINES)).to;
+          const result = await this.session.request<InlayHint[] | null>("textDocument/inlayHint", {
+            textDocument: { uri: uriFromPath(this.path) },
+            range: { start: toPosition(doc, from), end: toPosition(doc, to) },
+          });
+          if (!current()) return;
+          this.pages.set(page, (Array.isArray(result) ? result : []).filter(item => {
+            const offset = exactPositionOffset(doc, item?.position);
+            return offset !== undefined && offset >= from && offset <= to;
+          }));
+          showInlayHints(this.view, [...this.pages.values()].flat(), 0, doc.length);
+        }
       } catch {
-        if (current()) showInlayHints(this.view, [], 0, doc.length);
+        // A failed range must not erase already rendered, unrelated ranges.
+        failed = true;
+      } finally {
+        if (current()) {
+          this.running = undefined;
+          if (!failed) this.schedule(0);
+        }
       }
     }, delay);
+  }
+
+  private missing(doc: Text) {
+    return visiblePages(doc, this.view.visibleRanges).filter(page => !this.pages.has(page));
   }
 
   destroy() {
@@ -98,5 +151,6 @@ export class InlayHintController {
     this.epoch++;
     clearTimeout(this.timer);
     this.stopRefresh();
+    this.pages.clear();
   }
 }

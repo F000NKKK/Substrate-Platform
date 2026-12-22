@@ -28,7 +28,7 @@ import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
 import type { DeclarationSource } from "./documentationSymbol";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
-import { resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
+import { invalidateLanguageSymbols, resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
 import { activeLspSessions, type LspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
@@ -97,7 +97,8 @@ class DocumentSync {
   private lensResolve = false;
   private lensCommands: readonly string[] = [];
   private lensEpoch = 0;
-  private lensCache?: { doc: Text; items: LspCodeLens[] };
+  private lensCache?: { doc: Text; items: LspCodeLens[]; settled: Set<number> };
+  private lensRunning?: number;
   private lensTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly executeLens = (command: NonNullable<LspCodeLens["command"]>) => {
     if (this.lensCommands.includes(command.command)) void this.session.request("workspace/executeCommand", { command: command.command, arguments: command.arguments }).catch(() => {});
@@ -127,7 +128,7 @@ class DocumentSync {
   ) {
     const registration = registerSessionView(session, view, path, () => this.invalidateSibling(), () => this.flushConfirmed());
     this.sessionView = registration.entry;
-    this.hints = new InlayHintController(session, path, view, () => this.flush());
+    this.hints = new InlayHintController(session, path, view, () => this.flushConfirmed());
     this.stopView = registration.dispose;
     this.stopRefresh = session.onSemanticRefresh(() => this.invalidateSibling());
     this.stopLensRefresh = session.onCodeLensRefresh(() => this.invalidateLenses());
@@ -164,13 +165,12 @@ class DocumentSync {
     if (update.selectionSet || update.docChanged) {
       this.scheduleHighlights(update.docChanged ? CHANGE_DEBOUNCE_MS : 120);
     }
-    if (update.viewportChanged && this.lensResolve && this.lensCache && this.lensTimer === undefined && !update.docChanged) this.scheduleLenses(160, true);
+    if (update.viewportChanged && !update.docChanged) this.scheduleLenses(160);
     if (!update.docChanged) return;
     hierarchyChanged(this.session, update);
     this.diagnosticSnapshot=undefined;
     this.scheduleFolding(CHANGE_DEBOUNCE_MS + 80);
-    this.lensCache = undefined;
-    this.scheduleLenses(CHANGE_DEBOUNCE_MS + 80);
+    this.invalidateLenses(CHANGE_DEBOUNCE_MS + 80);
     this.semanticEpoch++;
     this.sessionView.semanticDoc = undefined;
     clearTimeout(this.refreshTimer);
@@ -226,12 +226,12 @@ class DocumentSync {
       this.scheduleHighlights(120);
     }
     this.invalidateLenses();
-    this.hints.schedule(160);
+    this.hints.invalidate(160);
     if (!this.semanticSupported) return;
     this.semanticEpoch++;
     if (this.sessionView.semanticDoc) {
       this.sessionView.semanticDoc = undefined;
-      showLanguageSymbols(this.view, this.view.state.doc.toString(), []);
+      invalidateLanguageSymbols(this.view);
     }
     clearTimeout(this.refreshTimer);
     this.refreshTimer = undefined;
@@ -245,10 +245,27 @@ class DocumentSync {
     }, 40);
   }
 
-  private invalidateLenses() {
+  private invalidateLenses(delay = 160) {
     if (this.stopped || !this.lensSupported) return;
+    this.lensEpoch++;
     this.lensCache = undefined;
-    this.scheduleLenses(160);
+    this.lensRunning = undefined;
+    clearTimeout(this.lensTimer);
+    this.lensTimer = undefined;
+    this.scheduleLenses(delay);
+  }
+
+  private visibleUnresolvedLenses(cache: NonNullable<DocumentSync["lensCache"]>): number[] {
+    if (!this.lensResolve) return [];
+    const { doc, items, settled } = cache;
+    const visible = this.view.visibleRanges;
+    return items.flatMap((lens, index) => {
+      if (lens?.command || settled.has(index) || !lens?.range?.start) return [];
+      const line = lens.range.start.line + 1;
+      if (!Number.isSafeInteger(line) || line < 1 || line > doc.lines) return [];
+      const { from, to } = doc.line(line);
+      return visible.some(range => from <= range.to && to >= range.from) ? [index] : [];
+    });
   }
 
   private scheduleHighlights(delay: number) {
@@ -295,45 +312,56 @@ class DocumentSync {
     }, delay);
   }
 
-  private scheduleLenses(delay: number, viewportOnly = false) {
-    const epoch = ++this.lensEpoch;
-    clearTimeout(this.lensTimer);
-    this.lensTimer = undefined;
-    if (this.stopped || !this.lensSupported) return;
+  private scheduleLenses(delay: number) {
+    if (this.stopped || !this.lensSupported || this.lensTimer !== undefined || this.lensRunning === this.lensEpoch) return;
     const doc = this.view.state.doc;
+    if (this.lensCache?.doc === doc && !this.visibleUnresolvedLenses(this.lensCache).length) return;
+    const epoch = this.lensEpoch;
     const current = () => !this.stopped && this.lensEpoch === epoch && this.view.state.doc === doc;
     this.lensTimer = setTimeout(async () => {
       this.lensTimer = undefined;
+      if (!current()) return;
+      this.lensRunning = epoch;
+      let failed = false;
+      const render = (items: LspCodeLens[]) => showCodeLenses(this.view, items, this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
       try {
-        if (!await this.flush() || !current()) return;
-        let lenses = viewportOnly && this.lensCache?.doc === doc ? this.lensCache.items : undefined;
-        if (!lenses) {
+        if (!await this.flushConfirmed() || !current()) { failed = true; return; }
+        let cache = this.lensCache;
+        if (cache?.doc !== doc) {
           const result = await this.session.request<LspCodeLens[] | null>("textDocument/codeLens", { textDocument: { uri: uriFromPath(this.path) } });
           if (!current()) return;
-          lenses = Array.isArray(result) ? result : [];
-          this.lensCache = { doc, items: lenses };
+          cache = { doc, items: Array.isArray(result) ? result : [], settled: new Set() };
+          this.lensCache = cache;
+          render(cache.items);
         }
-        if (this.lensResolve) {
-          // Resolve only the visible declaration lenses, in bounded batches.
-          // An analyzer may leave expensive reference counts unresolved.
-          const visible = this.view.visibleRanges;
-          const unresolved = lenses.filter(lens => {
-            if (lens.command || !lens.range?.start) return false;
-            const line = lens.range.start.line + 1;
-            return Number.isSafeInteger(line) && line >= 1 && line <= doc.lines
-              && visible.some(range => doc.line(line).from >= range.from && doc.line(line).from <= range.to);
-          }).slice(0, 32);
-          if (viewportOnly && !unresolved.length) return;
-          for (let i = 0; i < unresolved.length && current(); i += 4) {
-            const batch = unresolved.slice(i, i + 4);
-            const resolved = await Promise.all(batch.map(lens => this.session.request<LspCodeLens>("codeLens/resolve", lens).catch(() => lens)));
-            if (!current()) return;
-            for (let j = 0; j < batch.length; j++) lenses[lenses.indexOf(batch[j])] = resolved[j];
+        // A scroll may change what is visible but cannot invalidate this
+        // document generation or discard completed resolutions.
+        const active = cache;
+        const unresolved = this.visibleUnresolvedLenses(active).slice(0, 32);
+        for (let i = 0; i < unresolved.length && current(); i += 4) {
+          const batch = unresolved.slice(i, i + 4);
+          const resolved = await Promise.all(batch.map(index => this.session.request<LspCodeLens>("codeLens/resolve", active.items[index]).catch(() => null)));
+          if (!current()) return;
+          let changed = false;
+          for (let j = 0; j < batch.length; j++) {
+            const index = batch[j], lens = resolved[j];
+            // No repeated RPC for commandless or failed resolutions during
+            // this generation; a server refresh or edit makes them eligible.
+            active.settled.add(index);
+            if (lens?.command) {
+              active.items[index] = { ...active.items[index], command: lens.command };
+              changed = true;
+            }
           }
+          if (changed) render(active.items);
         }
-        if (current()) showCodeLenses(this.view, lenses, this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
       } catch {
-        if (current()) showCodeLenses(this.view, [], this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
+        failed = true; // Keep already rendered rows on transport failure.
+      } finally {
+        if (current()) {
+          this.lensRunning = undefined;
+          if (!failed) this.scheduleLenses(0);
+        }
       }
     }, delay);
   }
@@ -344,12 +372,12 @@ class DocumentSync {
     const current = () => !this.stopped && this.view.state.doc === doc && this.semanticEpoch === epoch;
     try {
       const legend = semanticLegend(await this.session.start());
-      if (!legend || !current()) return;
+      if (!legend || !current() || !await this.flushConfirmed() || !current()) return;
       const result = await this.session.request<{ data: number[] } | null>("textDocument/semanticTokens/full", {
         textDocument: { uri: uriFromPath(this.path) },
       });
-      if (current() && Array.isArray(result?.data)) {
-        showLanguageSymbols(this.view, doc.toString(), lspSemanticRanges(doc, legend, result.data));
+      if (current() && (result === null || Array.isArray(result?.data))) {
+        showLanguageSymbols(this.view, doc.toString(), result === null ? [] : lspSemanticRanges(doc, legend, result.data));
         this.sessionView.semanticDoc = doc;
       }
     } catch {

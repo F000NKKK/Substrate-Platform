@@ -119,7 +119,7 @@ export function showCodeLenses(
   const rows = new Map<number, Lens[]>();
   for (const item of items) {
     const offset = validOffset(doc, item?.range);
-    const command = item.command;
+    const command = item?.command;
     if (offset === undefined || !command || typeof command.title !== "string") continue;
     const reference = referenceTarget(doc, offset, command, clientCommands, documentUri);
     if (!reference && (isReferenceClientCommand(command.command, clientCommands)

@@ -1,9 +1,9 @@
 import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EditorState, Text } from "@codemirror/state";
+import { EditorState, StateEffect, Text } from "@codemirror/state";
 import { foldable } from "@codemirror/language";
 import { basicSetup } from "codemirror";
-import { EditorView } from "@codemirror/view";
+import { EditorView, ViewUpdate } from "@codemirror/view";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), emit: vi.fn(() => Promise.resolve()) }));
 
@@ -1360,5 +1360,92 @@ it("does not request unadvertised navigation capabilities", async () => {
     expect(goToImplementation(view)).toBe(false);
     expect(calls).not.toContain("request textDocument/typeDefinition");
     expect(calls).not.toContain("request textDocument/implementation");
+  } finally { view.destroy(); }
+});
+
+it("retains resolved CodeLens and inlay pages when scrolling away and back in the same revision", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ codeLensProvider: { resolveProvider: true }, inlayHintProvider: true });
+  const lens = (line: number) => ({ range: { start: {line,character:0}, end: {line,character:1} }, data: line });
+  const requests: string[] = [];
+  let finish!: (value: unknown) => void;
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown): Promise<T> => {
+    if (method === "textDocument/codeLens") { requests.push("list"); return [lens(0),lens(160)] as T; }
+    if (method === "codeLens/resolve") {
+      const item = params as ReturnType<typeof lens>;
+      requests.push("resolve:" + item.data);
+      if (item.data === 0 && !finish) return await new Promise<T>(resolve => { finish = value => resolve(value as T); });
+      return { ...item, command: { title: "References", command: "substrate.findReferences", arguments: [2] } } as T;
+    }
+    if (method === "textDocument/inlayHint") {
+      const {range} = params as {range:{start:{line:number};end:{line:number}}};
+      const line = range.start.line;
+      requests.push("hint:" + line);
+      return [{position:{line,character:1},label:"hint " + line}] as T;
+    }
+    return null as T;
+  };
+  const view = editor(host, Array.from({length: 300}, () => "x").join("\n"));
+  const { codeLensRows } = await import("./codeLens");
+  const { inlayHints } = await import("./inlayHints");
+  let visibleLine = 1;
+  const ranges = vi.spyOn(view, "visibleRanges", "get").mockImplementation(() => {
+    const line = view.state.doc.line(visibleLine);
+    return [{from:line.from,to:line.to}];
+  });
+  const viewport = vi.spyOn(ViewUpdate.prototype, "viewportChanged", "get").mockReturnValue(true);
+  const pulse = StateEffect.define<void>();
+  const scroll = (line: number) => { visibleLine = line; view.dispatch({effects:pulse.of(undefined)}); };
+  try {
+    await vi.waitFor(() => expect(requests).toContain("resolve:0"));
+    await vi.waitFor(() => expect(view.state.field(inlayHints).size).toBe(1));
+    scroll(161); // while the first CodeLens resolve is in flight
+    finish({ ...lens(0), command:{title:"References",command:"substrate.findReferences",arguments:[1]} });
+    await vi.waitFor(() => expect(view.state.field(codeLensRows).size).toBe(2));
+    await vi.waitFor(() => expect(view.state.field(inlayHints).size).toBe(2));
+    expect(requests.filter(x => x === "list")).toHaveLength(1);
+    expect(requests.filter(x => x === "resolve:0")).toHaveLength(1);
+    expect(requests.filter(x => x === "resolve:160")).toHaveLength(1);
+    expect(requests.filter(x => x === "hint:0")).toHaveLength(1);
+    expect(requests.filter(x => x === "hint:128")).toHaveLength(1);
+    const before = [...requests];
+    const lenses = view.state.field(codeLensRows), hints = view.state.field(inlayHints);
+    scroll(1);
+    await new Promise(resolve => setTimeout(resolve, 220));
+    expect(requests).toEqual(before);
+    expect(view.state.field(codeLensRows)).toBe(lenses);
+    expect(view.state.field(inlayHints)).toBe(hints);
+    view.dispatch({ changes:{from:0,to:1,insert:"y"} });
+    expect(view.state.field(codeLensRows).size).toBe(0);
+    expect(view.state.field(inlayHints).size).toBe(0);
+    await vi.waitFor(() => expect(requests.filter(x=>x==="list")).toHaveLength(2));
+    await vi.waitFor(() => expect(requests.filter(x=>x==="hint:0")).toHaveLength(2));
+  } finally { viewport.mockRestore(); ranges.mockRestore(); view.destroy(); }
+});
+
+it("keeps mapped semantic paint but not stale analyzer metadata during an edit and refresh", async () => {
+  const { languageSymbols, showLanguageSymbols, invalidateLanguageSymbols, resolvedSymbolAt } = await import("./languageSymbols");
+  const view = new EditorView({state:EditorState.create({doc:"Foo Bar Baz",extensions:languageSymbols})});
+  const positions = () => {
+    const result: [number,number][]=[];
+    view.state.field(languageSymbols).marks.between(0,view.state.doc.length,(from,to)=>{result.push([from,to]);});
+    return result;
+  };
+  try {
+    showLanguageSymbols(view, "Foo Bar Baz", [{from:0,to:3,kind:"type"},{from:4,to:7,kind:"variable"},{from:8,to:11,kind:"method"}]);
+    expect(resolvedSymbolAt(view.state,5)?.kind).toBe("variable");
+    view.dispatch({changes:{from:1,to:2,insert:"oo"}});
+    expect(positions()).toEqual([[5,8],[9,12]]);
+    expect(resolvedSymbolAt(view.state,6)).toBeUndefined();
+    view.dispatch({changes:{from:8,insert:"!"}}); // adjacent to Bar; drop its paint
+    expect(positions()).toEqual([[10,13]]);
+    const text = view.state.doc.toString();
+    showLanguageSymbols(view,text,[{from:10,to:13,kind:"method"}]);
+    expect(resolvedSymbolAt(view.state,11)?.kind).toBe("method");
+    invalidateLanguageSymbols(view);
+    expect(positions()).toEqual([[10,13]]);
+    expect(resolvedSymbolAt(view.state,11)).toBeUndefined();
+    showLanguageSymbols(view,text,[]);
+    expect(positions()).toEqual([]);
   } finally { view.destroy(); }
 });

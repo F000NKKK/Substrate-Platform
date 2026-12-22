@@ -23,21 +23,47 @@ export interface SymbolRange {
 }
 
 interface Symbols {
+  /** Only ranges confirmed by the analyzer for the current snapshot. */
   ranges: readonly SymbolRange[];
+  /** Visual-only survivors of an edit while fresh semantic tokens arrive. */
+  paint: readonly SymbolRange[];
   marks: DecorationSet;
 }
-
-const emptySymbols: Symbols = { marks: Decoration.none, ranges: [] };
+const emptySymbols: Symbols = { marks: Decoration.none, ranges: [], paint: [] };
 const setMarks = StateEffect.define<Symbols>();
+const invalidateMarks = StateEffect.define<void>();
+
+function marksFor(ranges: readonly SymbolRange[]): DecorationSet {
+  return Decoration.set(ranges.map(({ from, to, kind, deprecated, definition, projectDefinition }) =>
+    Decoration.mark({ class: kindClass(kind, deprecated) + (definition || projectDefinition ? " cm-language-definition" : "") }).range(from, to)), true);
+}
 
 export const languageSymbols = StateField.define<Symbols>({
   create: () => emptySymbols,
   update: (previous, tr) => {
     for (const effect of tr.effects) if (effect.is(setMarks)) return effect.value;
-    return tr.docChanged ? emptySymbols : previous;
+    if (tr.docChanged) {
+      const paint = previous.paint.flatMap(({from, to, kind, deprecated}) => {
+        // Include boundary touches: appending to an identifier invalidates
+        // that identifier even though all its original characters survive.
+        if (tr.changes.touchesRange(from, to)) return [];
+        return [{ from: tr.changes.mapPos(from, 1), to: tr.changes.mapPos(to, -1), kind, deprecated }];
+      });
+      return { ranges: [], paint, marks: marksFor(paint) };
+    }
+    if (tr.effects.some(effect => effect.is(invalidateMarks))) {
+      const paint = previous.paint.map(({from,to,kind,deprecated}) => ({from,to,kind,deprecated}));
+      return { ranges: [], paint, marks: marksFor(paint) };
+    }
+    return previous;
   },
   provide: (field) => EditorView.decorations.from(field, ({ marks }) => marks),
 });
+
+/** A project refresh invalidates metadata immediately, not unchanged paint. */
+export function invalidateLanguageSymbols(view: EditorView) {
+  view.dispatch({ effects: invalidateMarks.of(undefined) });
+}
 
 /** The single symbol the current analyzer actually resolved at a source position. */
 export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole; from: number; deprecated?: boolean } | undefined {
@@ -65,9 +91,7 @@ export function showLanguageSymbols(view: EditorView, text: string, ranges: read
   if (text !== doc.toString()) return;
   const valid = ranges.filter(({ from, to }) =>
     Number.isSafeInteger(from) && Number.isSafeInteger(to) && 0 <= from && from < to && to <= doc.length);
-  const marks = valid.map(({ from, to, kind, deprecated, definition, projectDefinition }) =>
-    Decoration.mark({ class: kindClass(kind, deprecated) + (definition || projectDefinition ? " cm-language-definition" : "") }).range(from, to));
-  view.dispatch({ effects: setMarks.of({ marks: Decoration.set(marks, true), ranges: valid }) });
+  view.dispatch({ effects: setMarks.of({ marks: marksFor(valid), ranges: valid, paint: valid }) });
 }
 
 export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partial<Record<SymbolRole, string>> = {}) {
