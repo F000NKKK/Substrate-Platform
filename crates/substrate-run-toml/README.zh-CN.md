@@ -26,9 +26,10 @@ assert!(file.workflow.contains_key("ci"));
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-run-domain`](../substrate-run-domain/README.zh-CN.md).
-
-工作区内使用方：产品或外部使用方.
+- 直接工作区依赖： [`substrate-run-domain`](../substrate-run-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： 无。
 
 ## 许可证
 

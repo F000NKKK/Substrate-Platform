@@ -29,9 +29,10 @@ assert!(!roots.covers(Path::new("/work/other")));
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-message`](../substrate-message/README.zh-CN.md).
-
-工作区内使用方：[`substrate-git-gitcli`](../substrate-git-gitcli/README.zh-CN.md), [`substrate-host-contract`](../substrate-host-contract/README.zh-CN.md), [`substrate-search-ignore`](../substrate-search-ignore/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-message`](../substrate-message/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`substrate-host-contract`](../substrate-host-contract/README.zh-CN.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.zh-CN.md), [`substrate-search-ignore`](../substrate-search-ignore/README.zh-CN.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

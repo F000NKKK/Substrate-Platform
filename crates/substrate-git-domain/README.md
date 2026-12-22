@@ -33,10 +33,10 @@ assert_eq!(
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-git-app`](../substrate-git-app/README.md),
-[`substrate-git-gitcli`](../substrate-git-gitcli/README.md) and
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-git-app`](../substrate-git-app/README.md), [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

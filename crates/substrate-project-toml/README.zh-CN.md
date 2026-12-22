@@ -32,9 +32,10 @@ assert_eq!(standards[0].id, "rust");
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-project-domain`](../substrate-project-domain/README.zh-CN.md).
-
-工作区内使用方：产品或外部使用方.
+- 直接工作区依赖： [`substrate-project-domain`](../substrate-project-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： [`substrate-message`](../substrate-message/README.zh-CN.md).
+- 引用此 crate 的工作区清单： 无。
 
 ## 许可证
 

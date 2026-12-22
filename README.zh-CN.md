@@ -187,13 +187,13 @@ Rust crates 通过 [crates.io](https://crates.io/) 发布，只需选择所需�
 # Cargo.toml
 [dependencies]
 substrate-run-app = "0.1.0"
-substrate-workspace-fs = "0.1.0"
+substrate-workspace-fs = "0.1.1"
 ```
 
 将 Substrate 克隆到应用旁边并安装 UI 依赖：
 
 ```sh
-git clone --branch v0.5.2 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -205,6 +205,12 @@ npm ci --prefix Substrate-Platform/ui
 ```
 
 可运行的 Rust 示例和 UI 设置见 [快速入门](docs/quick-start.zh-CN.md)，语言智能及发布变更见 [0.5.2 发布说明](docs/releases/0.5.2.zh-CN.md)。
+
+## 0.7.0 候选版
+
+已发布的 `v0.6.0` 和 crates.io crate 保持不变。当前 `master` 新增统一编辑器上下文菜单（右键及 Ctrl+.）、带 SVG 分类图标的服务器 Quick Actions、服务器声明支持时的格式化、折叠及层级、滚动时稳定的 CodeLens/内联提示，以及带完整上下文行的可停靠结构编辑预览。仅在宿主协商能力后支持创建一个新文本文件；普通重命名仍拒绝资源操作。具体支持范围及限制见[编辑器智能与宿主集成](docs/editor-intelligence.zh-CN.md)。
+
+参见 [0.7.0 候选发布说明](docs/releases/0.7.0.zh-CN.md)与[依赖审查](docs/dependency-audit.zh-CN.md)。
 
 ## 🛠️ 开发
 
@@ -234,4 +240,4 @@ Rust 1.100 工具链由 `rust-toolchain.toml` 固定。
 
 </div>
 
-[Substrate 0.6.0 候选版](docs/releases/0.6.0.zh-CN.md) 说明 master 上待发布的变更。
+最新已发布版本为 [Substrate 0.6.0](docs/releases/0.6.0.zh-CN.md)。

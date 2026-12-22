@@ -30,11 +30,16 @@ dir::remove(&folder)?;
 # Ok::<(), std::io::Error>(())
 ```
 
+## Исходники кандидата 0.7.0
+
+Кандидат добавляет `create_text_new(path, contents)` для эксклюзивного создания проверенного текста в существующем каталоге. Он не создаёт родительские каталоги и не перезаписывает коллизии; хост заранее проверяет разрешённый корень и канонического родителя. Watcher использует notify 9 (9.0.1 в проверенном lock-файле), Windows — windows-sys 0.101. Это не crash-atomic многофайловая транзакция.
+
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-message`](../substrate-message/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-message`](../substrate-message/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

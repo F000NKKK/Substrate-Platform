@@ -32,9 +32,10 @@ assert_eq!(adapters.for_language("rust").map(|a| a.id.as_str()), Some("lldb"));
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-dap-domain`](../substrate-dap-domain/README.ru.md).
-
-Используется в рабочем пространстве: продуктами или внешними потребителями.
+- Прямые зависимости рабочего пространства: [`substrate-dap-domain`](../substrate-dap-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: [`substrate-message`](../substrate-message/README.ru.md).
+- Ссылаются манифесты крейтов: Нет.
 
 ## Лицензия
 

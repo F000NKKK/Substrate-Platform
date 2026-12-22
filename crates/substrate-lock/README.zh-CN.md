@@ -29,9 +29,10 @@ assert_eq!(*counter.try_locked().unwrap(), 2);
 
 ## Crate 依赖关系
 
-直接工作区依赖：无.
-
-工作区内使用方：[`substrate-dap-app`](../substrate-dap-app/README.zh-CN.md), [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-lsp-app`](../substrate-lsp-app/README.zh-CN.md), [`substrate-run-app`](../substrate-run-app/README.zh-CN.md), [`substrate-terminal-app`](../substrate-terminal-app/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： 无。
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`substrate-dap-app`](../substrate-dap-app/README.zh-CN.md), [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-lsp-app`](../substrate-lsp-app/README.zh-CN.md), [`substrate-run-app`](../substrate-run-app/README.zh-CN.md), [`substrate-terminal-app`](../substrate-terminal-app/README.zh-CN.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

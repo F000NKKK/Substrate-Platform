@@ -29,8 +29,10 @@ assert!(file.workflow.contains_key("ci"));
 
 ## Depends on / used by
 
-Depends on [`substrate-run-domain`](../substrate-run-domain/README.md). Used by
-products that keep workflows in a file.
+- Direct workspace dependencies: [`substrate-run-domain`](../substrate-run-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

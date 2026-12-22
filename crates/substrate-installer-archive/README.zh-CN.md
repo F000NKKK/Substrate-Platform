@@ -45,11 +45,16 @@ assert_eq!(std::fs::read(folder.path().join("bin/tool"))?, b"hi");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+## 0.7.0 候选源码
+
+0.7 候选版将纯 Rust xz 实现升级为 lzma-rust2 0.26（审查锁文件中为 0.26.1）。归档格式支持和路径/链接限制不变。
+
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
-
-工作区内使用方：产品或外部使用方.
+- 直接工作区依赖： [`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： 无。
 
 ## 许可证
 

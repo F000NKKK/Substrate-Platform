@@ -28,9 +28,10 @@ assert!(handle.wait().success);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-process`](../substrate-process/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-installer-process`](../substrate-installer-process/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-process`](../substrate-process/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

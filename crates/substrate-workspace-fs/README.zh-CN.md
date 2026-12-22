@@ -30,11 +30,16 @@ dir::remove(&folder)?;
 # Ok::<(), std::io::Error>(())
 ```
 
+## 0.7.0 候选源码
+
+候选版新增 `create_text_new(path, contents)`，在已有目录中独占创建审查后的文本，不创建父目录或覆盖冲突；宿主先检查授权工作区和规范父路径。Watcher 使用 notify 9（锁文件为 9.0.1），Windows 文件系统绑定使用 windows-sys 0.101。它不是崩溃原子的多文件事务。
+
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-lock`](../substrate-lock/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md).
-
-工作区内使用方：[`substrate-host-contract`](../substrate-host-contract/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-lock`](../substrate-lock/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-workspace-app`](../substrate-workspace-app/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`substrate-host-contract`](../substrate-host-contract/README.zh-CN.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

@@ -33,8 +33,10 @@ assert!(formats.load_solution(Path::new("App.sln")).is_err());
 
 ## Depends on / used by
 
-Depends on [`substrate-project-domain`](../substrate-project-domain/README.md)
-and [`substrate-message`](../substrate-message/README.md). Used by products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md), [`substrate-project-domain`](../substrate-project-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

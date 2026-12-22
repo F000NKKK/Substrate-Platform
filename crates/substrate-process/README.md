@@ -28,9 +28,10 @@ ls.arg("-l");
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-`substrate-run-process`, `substrate-git-gitcli`, the platform core and
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.md), [`substrate-installer-process`](../substrate-installer-process/README.md), [`substrate-run-process`](../substrate-run-process/README.md), [`substrate-terminal-pty`](../substrate-terminal-pty/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

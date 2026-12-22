@@ -30,11 +30,10 @@ let (_walker, _documents) = (IgnoreWalker, DiskDocuments::new(TextViews::default
 
 ## Depends on / used by
 
-Depends on [`substrate-search-app`](../substrate-search-app/README.md),
-[`substrate-search-domain`](../substrate-search-domain/README.md) and
-[`substrate-workspace-domain`](../substrate-workspace-domain/README.md) (the text
-views). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-workspace-domain`](../substrate-workspace-domain/README.md), [`substrate-search-app`](../substrate-search-app/README.md), [`substrate-search-domain`](../substrate-search-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md).
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

@@ -35,8 +35,10 @@ assert_eq!(standards[0].id, "rust");
 
 ## Depends on / used by
 
-Depends on [`substrate-project-domain`](../substrate-project-domain/README.md).
-Used by products.
+- Direct workspace dependencies: [`substrate-project-domain`](../substrate-project-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md).
+- Referenced by workspace manifests: None.
 
 ## License
 

@@ -31,10 +31,10 @@ assert_eq!(task.command_line(), "$ cargo build");
 
 ## Depends on / used by
 
-Depends on nothing in the workspace. Used by
-[`substrate-run-app`](../substrate-run-app/README.md),
-[`substrate-run-toml`](../substrate-run-toml/README.md),
-[`substrate-run-process`](../substrate-run-process/README.md) and products.
+- Direct workspace dependencies: None.
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md), [`substrate-run-app`](../substrate-run-app/README.md), [`substrate-run-process`](../substrate-run-process/README.md), [`substrate-run-toml`](../substrate-run-toml/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

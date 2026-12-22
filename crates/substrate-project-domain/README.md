@@ -36,9 +36,10 @@ assert_eq!(ProjectStandard::detect(&files, &standards).as_deref(), Some("rust"))
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-project-app`](../substrate-project-app/README.md),
-[`substrate-project-toml`](../substrate-project-toml/README.md) and products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-project-app`](../substrate-project-app/README.md), [`substrate-project-toml`](../substrate-project-toml/README.md).
 
 ## License
 

@@ -53,9 +53,10 @@ let downloader = HttpDownloader::new(client);
 
 ## Depends on / used by
 
-Depends on [`substrate-installer-app`](../substrate-installer-app/README.md)
-(the ports) and [`substrate-installer-domain`](../substrate-installer-domain/README.md).
-Used by products' composition roots.
+- Direct workspace dependencies: [`substrate-installer-app`](../substrate-installer-app/README.md), [`substrate-installer-domain`](../substrate-installer-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

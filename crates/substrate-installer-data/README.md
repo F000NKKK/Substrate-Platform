@@ -69,10 +69,10 @@ assert_eq!(needs.requires.len(), 1);
 
 ## Depends on / used by
 
-Depends on [`substrate-installer-app`](../substrate-installer-app/README.md),
-[`substrate-installer-domain`](../substrate-installer-domain/README.md),
-[`substrate-lock`](../substrate-lock/README.md) and `substrate-data`. Used by
-products' composition roots.
+- Direct workspace dependencies: [`substrate-installer-app`](../substrate-installer-app/README.md), [`substrate-installer-domain`](../substrate-installer-domain/README.md), [`substrate-lock`](../substrate-lock/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

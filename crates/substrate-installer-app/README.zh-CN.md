@@ -27,9 +27,10 @@ assert!(token.check().is_err());
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
-
-工作区内使用方：[`substrate-installer-archive`](../substrate-installer-archive/README.zh-CN.md), [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-installer-fs`](../substrate-installer-fs/README.zh-CN.md), [`substrate-installer-http`](../substrate-installer-http/README.zh-CN.md), [`substrate-installer-process`](../substrate-installer-process/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-installer-archive`](../substrate-installer-archive/README.zh-CN.md), [`substrate-installer-fs`](../substrate-installer-fs/README.zh-CN.md), [`substrate-installer-http`](../substrate-installer-http/README.zh-CN.md), [`substrate-installer-process`](../substrate-installer-process/README.zh-CN.md).
 
 ## 许可证
 

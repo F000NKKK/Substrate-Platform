@@ -61,9 +61,10 @@ preparation = { marker = "project.toml", command = "example-prepare", args = ["p
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-lsp-domain`](../substrate-lsp-domain/README.ru.md).
-
-Используется в рабочем пространстве: продуктами или внешними потребителями.
+- Прямые зависимости рабочего пространства: [`substrate-lsp-domain`](../substrate-lsp-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: [`substrate-message`](../substrate-message/README.ru.md).
+- Ссылаются манифесты крейтов: Нет.
 
 ## Лицензия
 

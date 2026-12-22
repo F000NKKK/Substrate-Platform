@@ -30,9 +30,10 @@ let _status = git.status(Path::new("."));
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-git-app`](../substrate-git-app/README.zh-CN.md), [`substrate-git-domain`](../substrate-git-domain/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-process`](../substrate-process/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md).
-
-工作区内使用方：[`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-git-app`](../substrate-git-app/README.zh-CN.md), [`substrate-git-domain`](../substrate-git-domain/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-process`](../substrate-process/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

@@ -25,9 +25,10 @@ assert!(!SystemShells.default_shell().is_empty());
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-process`](../substrate-process/README.ru.md), [`substrate-terminal-app`](../substrate-terminal-app/README.ru.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-process`](../substrate-process/README.ru.md), [`substrate-terminal-app`](../substrate-terminal-app/README.ru.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

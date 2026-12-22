@@ -40,9 +40,10 @@ assert!(VersionRequirement::new(">=0.47.0, <0.48")?.matches(&newer));
 
 ## Depends on / used by
 
-Depends on nothing in the workspace (`semver`, `thiserror`). Used by
-[`substrate-installer-app`](../substrate-installer-app/README.md) and by
-products' installer adapters.
+- Direct workspace dependencies: None.
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-installer-app`](../substrate-installer-app/README.md), [`substrate-installer-data`](../substrate-installer-data/README.md), [`substrate-installer-archive`](../substrate-installer-archive/README.md), [`substrate-installer-fs`](../substrate-installer-fs/README.md), [`substrate-installer-http`](../substrate-installer-http/README.md), [`substrate-installer-process`](../substrate-installer-process/README.md).
 
 ## License
 

@@ -34,9 +34,10 @@ assert_eq!(std::fs::read_to_string(placed.join("release"))?, "21");
 
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
-
-工作区内使用方：产品或外部使用方.
+- 直接工作区依赖： [`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-domain`](../substrate-installer-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： 无。
 
 ## 许可证
 

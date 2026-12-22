@@ -38,3 +38,7 @@ claim pixel-for-pixel agreement with the web renderer.
 Run `cargo test --locked -p substrate-ui-native` from the workspace. The
 integration tests draw and interact with real egui frames, without needing a
 window or GPU. They are not a native-window screenshot test.
+
+## Depends on / used by
+
+This standalone adapter depends on egui 0.37. It has no direct workspace-crate dependencies and no other workspace manifest references it. Products may choose it independently of the React and Tauri adapters.

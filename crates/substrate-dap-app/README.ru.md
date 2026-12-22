@@ -29,9 +29,10 @@ assert_eq!(client.name(), "fake-dap");
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-dap-domain`](../substrate-dap-domain/README.ru.md), [`substrate-framing`](../substrate-framing/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-dap-domain`](../substrate-dap-domain/README.ru.md), [`substrate-framing`](../substrate-framing/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-process`](../substrate-process/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md).
+- Ссылаются манифесты крейтов: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

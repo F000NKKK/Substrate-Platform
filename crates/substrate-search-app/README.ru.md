@@ -24,9 +24,10 @@ assert!(DEFAULT_MAX_LINES > 0);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-search-domain`](../substrate-search-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-search-domain`](../substrate-search-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

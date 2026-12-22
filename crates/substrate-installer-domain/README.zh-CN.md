@@ -28,9 +28,10 @@ assert!(VersionRequirement::new(">=0.47.0, <0.48")?.matches(&newer));
 
 ## Crate 依赖关系
 
-直接工作区依赖：无.
-
-工作区内使用方：[`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-archive`](../substrate-installer-archive/README.zh-CN.md), [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-installer-fs`](../substrate-installer-fs/README.zh-CN.md), [`substrate-installer-http`](../substrate-installer-http/README.zh-CN.md), [`substrate-installer-process`](../substrate-installer-process/README.zh-CN.md).
+- 直接工作区依赖： 无。
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`substrate-installer-app`](../substrate-installer-app/README.zh-CN.md), [`substrate-installer-data`](../substrate-installer-data/README.zh-CN.md), [`substrate-installer-archive`](../substrate-installer-archive/README.zh-CN.md), [`substrate-installer-fs`](../substrate-installer-fs/README.zh-CN.md), [`substrate-installer-http`](../substrate-installer-http/README.zh-CN.md), [`substrate-installer-process`](../substrate-installer-process/README.zh-CN.md).
 
 ## 许可证
 

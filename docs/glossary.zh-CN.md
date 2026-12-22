@@ -200,3 +200,7 @@ Substrate Platform 限界上下文的统一术语（[Craftbook §7.1](https://gi
 | Document highlights | 语言服务器报告的当前文档内引用范围。 | `LspDocumentHighlight`, `documentHighlights` |
 | Find references | 查询符号引用并显示服务器结果。 | `findReferences`, `textDocument/references` |
 | Client command | 为受支持的通用编辑器操作声明的别名，而非任意命令。 | `substrate_lsp_domain::{ClientCommand, ClientAction}` |
+| Quick Actions | 服务器在范围内提供的操作，统一上下文菜单。 | `textDocument/codeAction`, `codeAction/resolve` |
+| Preview Changes | 可停靠的原文、建议文本及目标预览，Apply 前不写入。 | `RenamePreviewPanel` |
+| Resource creation | 经协商的单个独占文件创建，不覆盖。 | `CreateFile`, `file_create_workspace` |
+| Proposed semantic preview | 建议文本的可选语义标记，不改变打开的会话。 | `workspace/semanticTokensPreview` |

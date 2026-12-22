@@ -25,9 +25,10 @@ let (_walker, _documents) = (IgnoreWalker, DiskDocuments::new(TextViews::default
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-search-app`](../substrate-search-app/README.ru.md), [`substrate-search-domain`](../substrate-search-domain/README.ru.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md), [`substrate-search-app`](../substrate-search-app/README.ru.md), [`substrate-search-domain`](../substrate-search-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: [`substrate-message`](../substrate-message/README.ru.md).
+- Ссылаются манифесты крейтов: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

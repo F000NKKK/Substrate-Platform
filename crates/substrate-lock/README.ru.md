@@ -29,9 +29,10 @@ assert_eq!(*counter.try_locked().unwrap(), 2);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: нет.
-
-Используется в рабочем пространстве: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-terminal-app`](../substrate-terminal-app/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: Нет.
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-terminal-app`](../substrate-terminal-app/README.ru.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

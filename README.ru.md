@@ -211,13 +211,13 @@ Rust-крейты распространяются через [crates.io](https:
 # Cargo.toml
 [dependencies]
 substrate-run-app = "0.1.0"
-substrate-workspace-fs = "0.1.0"
+substrate-workspace-fs = "0.1.1"
 ```
 
 Клонируйте Substrate рядом с приложением и установите зависимости UI:
 
 ```sh
-git clone --branch v0.5.2 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -230,6 +230,12 @@ npm ci --prefix Substrate-Platform/ui
 
 Рабочий пример Rust и подключение UI: [Быстрый старт](docs/quick-start.ru.md).
 Изменения языковой поддержки и публикации: [заметки о выпуске 0.5.2](docs/releases/0.5.2.ru.md).
+
+## Кандидат 0.7.0
+
+Выпущенный `v0.6.0` и крейты на crates.io не изменяются. В текущем `master` добавлены единое контекстное меню редактора (ПКМ и Ctrl+.), быстрые действия сервера с SVG-значками, форматирование, сворачивание и иерархия при поддержке сервером, стабильные CodeLens/inlay hints при прокрутке и закрепляемый просмотр структурных правок с окружающими строками. Создание одного нового текстового файла допускается только при согласованной возможности хоста; обычное переименование по-прежнему отклоняет операции с ресурсами. Точные возможности и ограничения: [Языковая поддержка и интеграция](docs/editor-intelligence.ru.md).
+
+См. [заметки о кандидате 0.7.0](docs/releases/0.7.0.ru.md) и [аудит зависимостей](docs/dependency-audit.ru.md).
 
 ## 🛠️ Разработка
 
@@ -264,4 +270,4 @@ npm --prefix ui test
 
 </div>
 
-Кандидат [Substrate 0.6.0](docs/releases/0.6.0.ru.md) описывает ещё не опубликованные изменения master.
+Последний опубликованный выпуск: [Substrate 0.6.0](docs/releases/0.6.0.ru.md).

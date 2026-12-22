@@ -48,9 +48,10 @@ assert!(token.check().is_err());
 
 ## Depends on / used by
 
-Depends on [`substrate-installer-domain`](../substrate-installer-domain/README.md).
-Used by the installer adapter crates (which implement the ports) and by
-products' composition roots.
+- Direct workspace dependencies: [`substrate-installer-domain`](../substrate-installer-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-installer-data`](../substrate-installer-data/README.md), [`substrate-installer-archive`](../substrate-installer-archive/README.md), [`substrate-installer-fs`](../substrate-installer-fs/README.md), [`substrate-installer-http`](../substrate-installer-http/README.md), [`substrate-installer-process`](../substrate-installer-process/README.md).
 
 ## License
 

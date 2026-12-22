@@ -27,9 +27,10 @@ assert_eq!(
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-git-app`](../substrate-git-app/README.ru.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-git-app`](../substrate-git-app/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

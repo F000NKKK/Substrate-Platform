@@ -38,11 +38,10 @@ let _status = git.status(Path::new("."));
 
 ## Depends on / used by
 
-Depends on [`substrate-git-app`](../substrate-git-app/README.md),
-[`substrate-git-domain`](../substrate-git-domain/README.md),
-[`substrate-process`](../substrate-process/README.md) (the clean-environment
-`command`) and [`substrate-workspace-domain`](../substrate-workspace-domain/README.md)
-(the text views). Used by [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-git-app`](../substrate-git-app/README.md), [`substrate-git-domain`](../substrate-git-domain/README.md), [`substrate-message`](../substrate-message/README.md), [`substrate-process`](../substrate-process/README.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

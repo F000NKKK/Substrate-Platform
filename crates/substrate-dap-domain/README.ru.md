@@ -26,9 +26,10 @@ assert_eq!(ThreadId(3).to_string(), "3");
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-dap-toml`](../substrate-dap-toml/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-dap-toml`](../substrate-dap-toml/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

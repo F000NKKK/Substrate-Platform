@@ -57,10 +57,10 @@ if let (Some(bin), Some(platform)) = (CargoBin::from_environment(), host_platfor
 
 ## Depends on / used by
 
-Depends on [`substrate-installer-app`](../substrate-installer-app/README.md) and
-`-domain`, [`substrate-process`](../substrate-process/README.md) and
-[`substrate-run-process`](../substrate-run-process/README.md) (`kill_tree`).
-Used by products, which hand the runner and the detector to the installer.
+- Direct workspace dependencies: [`substrate-installer-app`](../substrate-installer-app/README.md), [`substrate-installer-domain`](../substrate-installer-domain/README.md), [`substrate-process`](../substrate-process/README.md), [`substrate-run-process`](../substrate-run-process/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

@@ -34,10 +34,10 @@ assert!(handle.wait().success);
 
 ## Depends on / used by
 
-Depends on [`substrate-run-app`](../substrate-run-app/README.md),
-[`substrate-run-domain`](../substrate-run-domain/README.md) and
-[`substrate-process`](../substrate-process/README.md). Used by the platform's
-`dap` and `lsp` modules and by products.
+- Direct workspace dependencies: [`substrate-process`](../substrate-process/README.md), [`substrate-run-app`](../substrate-run-app/README.md), [`substrate-run-domain`](../substrate-run-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md), [`substrate-installer-process`](../substrate-installer-process/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

@@ -49,3 +49,5 @@ Substrate Platform 的限界上下文与关系（[Craftbook §7.2](https://githu
 
 - 平台不包含产品专属格式或逻辑。产品实现 SolutionFormat/ProjectFormat 和 TextView。
 - Tauri 契约和对应 UI 必须同时修改，包括命令名称、参数、事件和载荷。
+
+候选版的 editor intelligence 上下文也负责协商导航、代码操作、提示缓存和预览显示。workspace 负责受保护的替换及独占创建；宿主契约先协商资源编辑支持。参见[编辑器智能](editor-intelligence.zh-CN.md)。

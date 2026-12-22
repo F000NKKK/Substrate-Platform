@@ -33,10 +33,10 @@ assert_eq!(matcher.find_all("a Needle here", 10), [(2, 8)]);
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-search-app`](../substrate-search-app/README.md),
-[`substrate-search-ignore`](../substrate-search-ignore/README.md) and
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-search-app`](../substrate-search-app/README.md), [`substrate-search-ignore`](../substrate-search-ignore/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

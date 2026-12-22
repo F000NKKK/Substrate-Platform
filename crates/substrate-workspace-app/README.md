@@ -46,10 +46,10 @@ assert!(workspace.check(&here.join("not-yet-created.txt")).is_ok());
 
 ## Depends on / used by
 
-Depends on [`substrate-workspace-domain`](../substrate-workspace-domain/README.md)
-and [`substrate-lock`](../substrate-lock/README.md). Implemented by
-[`substrate-workspace-fs`](../substrate-workspace-fs/README.md); used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md) and products.
+- Direct workspace dependencies: [`substrate-lock`](../substrate-lock/README.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-workspace-fs`](../substrate-workspace-fs/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

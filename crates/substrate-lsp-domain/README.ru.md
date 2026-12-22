@@ -32,9 +32,10 @@ assert_eq!(languages.for_path(Path::new("src/main.rs")).map(|l| l.id.as_str()), 
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-lsp-toml`](../substrate-lsp-toml/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-lsp-toml`](../substrate-lsp-toml/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

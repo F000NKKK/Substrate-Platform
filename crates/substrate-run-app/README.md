@@ -33,9 +33,10 @@ assert_eq!(sink.drain().len(), 1);
 
 ## Depends on / used by
 
-Depends on [`substrate-run-domain`](../substrate-run-domain/README.md). Used by
-[`substrate-run-process`](../substrate-run-process/README.md) (which implements
-the port), the platform's `dap` and `lsp` modules, and products.
+- Direct workspace dependencies: [`substrate-run-domain`](../substrate-run-domain/README.md), [`substrate-lock`](../substrate-lock/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md), [`substrate-run-process`](../substrate-run-process/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

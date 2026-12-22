@@ -42,9 +42,10 @@ assert!(workspace.check(&here.join("not-yet-created.txt")).is_ok());
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

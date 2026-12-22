@@ -35,13 +35,16 @@ dir::remove(&folder)?;
 # Ok::<(), std::io::Error>(())
 ```
 
+## 0.7.0 candidate source
+
+The candidate adds `create_text_new(path, contents)` to exclusively create reviewed text in an existing directory. It does not create parents or overwrite a collision; the host checks the authorized workspace and canonical parent first. The watcher uses notify 9 (9.0.1 in the reviewed lockfile); Windows filesystem bindings use windows-sys 0.101. This is not a multi-file crash-atomic transaction.
+
 ## Depends on / used by
 
-Depends on [`substrate-workspace-app`](../substrate-workspace-app/README.md),
-[`substrate-workspace-domain`](../substrate-workspace-domain/README.md),
-[`substrate-lock`](../substrate-lock/README.md) and
-[`substrate-message`](../substrate-message/README.md). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md) and products.
+- Direct workspace dependencies: [`substrate-lock`](../substrate-lock/README.md), [`substrate-message`](../substrate-message/README.md), [`substrate-workspace-app`](../substrate-workspace-app/README.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

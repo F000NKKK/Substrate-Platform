@@ -35,9 +35,10 @@ assert_eq!(message, Some(json!({ "method": "initialize" })));
 
 ## Depends on / used by
 
-Depends on nothing in the workspace. Used by
-[`substrate-lsp-app`](../substrate-lsp-app/README.md) and
-[`substrate-dap-app`](../substrate-dap-app/README.md).
+- Direct workspace dependencies: None.
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md).
 
 ## License
 

@@ -37,12 +37,16 @@ what is the product's: its languages, its debug adapters, its text views.
 `dap`, `fs`, `git`, `lsp`, `search`, `state`, `terminal`: each turns on the
 core's module of that name and its commands.
 
+## 0.7.0 candidate source
+
+For the 0.7 candidate, enable both `lsp` and `fs` when reviewed code actions may create a file. The native command `file_create_workspace` checks the workspace boundary and canonical parent and exclusively creates one file. The frontend and plugin negotiate this support, so mixed source/released versions must not claim it. See [integration guide](../docs/editor-intelligence.md).
+
 ## Depends on / used by
 
-Depends on the context crates under [`crates/`](../crates),
-[`substrate-message`](../crates/substrate-message/README.md) and
-[`substrate-host-contract`](../crates/substrate-host-contract/README.md). Used
-by the products.
+- Direct workspace dependencies: [`substrate-dap-app`](../crates/substrate-dap-app/README.md) (optional), [`substrate-dap-domain`](../crates/substrate-dap-domain/README.md) (optional), [`substrate-git-app`](../crates/substrate-git-app/README.md) (optional), [`substrate-git-domain`](../crates/substrate-git-domain/README.md) (optional), [`substrate-git-gitcli`](../crates/substrate-git-gitcli/README.md) (optional), [`substrate-lsp-app`](../crates/substrate-lsp-app/README.md) (optional), [`substrate-lsp-domain`](../crates/substrate-lsp-domain/README.md) (optional), [`substrate-search-app`](../crates/substrate-search-app/README.md) (optional), [`substrate-search-domain`](../crates/substrate-search-domain/README.md) (optional), [`substrate-search-ignore`](../crates/substrate-search-ignore/README.md) (optional), [`substrate-terminal-app`](../crates/substrate-terminal-app/README.md) (optional), [`substrate-terminal-domain`](../crates/substrate-terminal-domain/README.md) (optional), [`substrate-terminal-pty`](../crates/substrate-terminal-pty/README.md) (optional), [`substrate-host-contract`](../crates/substrate-host-contract/README.md), [`substrate-lock`](../crates/substrate-lock/README.md), [`substrate-message`](../crates/substrate-message/README.md), [`substrate-process`](../crates/substrate-process/README.md), [`substrate-run-app`](../crates/substrate-run-app/README.md) (optional), [`substrate-run-domain`](../crates/substrate-run-domain/README.md) (optional), [`substrate-run-process`](../crates/substrate-run-process/README.md) (optional), [`substrate-workspace-app`](../crates/substrate-workspace-app/README.md), [`substrate-workspace-domain`](../crates/substrate-workspace-domain/README.md), [`substrate-workspace-fs`](../crates/substrate-workspace-fs/README.md), [`substrate-state-json`](../crates/substrate-state-json/README.md) (optional).
+- Build-time workspace dependencies: [`substrate-host-contract`](../crates/substrate-host-contract/README.md).
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

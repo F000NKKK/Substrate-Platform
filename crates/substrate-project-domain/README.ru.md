@@ -29,9 +29,10 @@ assert_eq!(ProjectStandard::detect(&files, &standards).as_deref(), Some("rust"))
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-project-app`](../substrate-project-app/README.ru.md), [`substrate-project-toml`](../substrate-project-toml/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-project-app`](../substrate-project-app/README.ru.md), [`substrate-project-toml`](../substrate-project-toml/README.ru.md).
 
 ## Лицензия
 

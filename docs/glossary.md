@@ -205,3 +205,7 @@ renames the other in the same change. Contexts are listed in
 | Document highlights | Ranges the language server reports for occurrences in the current document. | `LspDocumentHighlight`, `documentHighlights` |
 | Find references | Requests the references of a symbol and presents the server results. | `findReferences`, `textDocument/references` |
 | Client command | A configured alias for a supported generic editor action, not an arbitrary command. | `substrate_lsp_domain::{ClientCommand, ClientAction}` |
+| Quick Actions | Server-provided action at a range; available actions use one shared menu. | `textDocument/codeAction`, `codeAction/resolve` |
+| Preview Changes | Docked review of exact before/after source and destination; no writes before Apply. | `RenamePreviewPanel` |
+| Resource creation | A single negotiated exclusive creation, never overwrite. | `CreateFile`, `file_create_workspace` |
+| Proposed semantic preview | Optional semantic tokens for proposed text, without mutating the open session. | `workspace/semanticTokensPreview` |

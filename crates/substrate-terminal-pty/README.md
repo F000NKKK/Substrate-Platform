@@ -29,10 +29,10 @@ assert!(!SystemShells.default_shell().is_empty());
 
 ## Depends on / used by
 
-Depends on [`substrate-terminal-app`](../substrate-terminal-app/README.md),
-[`substrate-terminal-domain`](../substrate-terminal-domain/README.md) and
-[`substrate-process`](../substrate-process/README.md). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md) and products.
+- Direct workspace dependencies: [`substrate-process`](../substrate-process/README.md), [`substrate-terminal-app`](../substrate-terminal-app/README.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

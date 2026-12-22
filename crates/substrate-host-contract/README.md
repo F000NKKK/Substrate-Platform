@@ -41,12 +41,16 @@ Each feature (`dap`, `fs`, `git`, `lsp`, `project`, `search`, `state`,
 `terminal`) adds that module's messages to the catalog; `full` turns all on and
 is what the binary needs.
 
+## 0.7.0 candidate source
+
+The candidate's `fs` group includes `file_create_workspace` for exclusive reviewed creation. Generate the TypeScript copy and permissions together when changing command names; do not make a UI assume resource support from an older host. The LSP initialization negotiates the renderer and native host capabilities.
+
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md) and
-the context crates' domain crates (for the message catalogs). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md), whose build script
-reads the command list.
+- Direct workspace dependencies: [`substrate-dap-domain`](../substrate-dap-domain/README.md) (optional), [`substrate-git-domain`](../substrate-git-domain/README.md) (optional), [`substrate-lsp-domain`](../substrate-lsp-domain/README.md) (optional), [`substrate-search-domain`](../substrate-search-domain/README.md) (optional), [`substrate-terminal-domain`](../substrate-terminal-domain/README.md) (optional), [`substrate-workspace-fs`](../substrate-workspace-fs/README.md) (optional), [`substrate-message`](../substrate-message/README.md), [`substrate-process`](../substrate-process/README.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.md), [`substrate-project-domain`](../substrate-project-domain/README.md) (optional), [`substrate-state-json`](../substrate-state-json/README.md) (optional).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

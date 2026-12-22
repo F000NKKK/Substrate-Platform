@@ -9,7 +9,7 @@
 ```sh
 cargo +1.100.0 new substrate-demo
 cd substrate-demo
-cargo add substrate-run-app@0.1.0 substrate-run-domain@0.1.0 substrate-run-process@0.1.0
+cargo +1.100.0 add substrate-run-app@0.1.0 substrate-run-domain@0.1.0 substrate-run-process@0.1.0
 ```
 
 Замените `src/main.rs`:
@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 ```sh
-cargo run
+cargo +1.100.0 run
 ```
 
 Пример запускает Cargo, выводит его сообщения в консоль и проверяет код завершения. IDE, Tauri и JavaScript не требуются.
@@ -42,7 +42,7 @@ cargo run
 Используйте Node.js 24 и React 19. Клонируйте исходники с тегом выпуска рядом с продуктом:
 
 ```sh
-git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -58,6 +58,17 @@ UI поставляется исходниками: сборщик продук�
 
 Если используется Tauri, включите необходимые Cargo features [tauri-plugin-substrate](../tauri-plugin/README.md). Используйте единый контракт команд и событий для нативной части и UI. Продукт задаёт конфигурацию языковых серверов и отладчиков, но не специальные правила конкретных языков в редакторе.
 
+Для Tauri 2 укажите опубликованный плагин и необходимые features в `src-tauri/Cargo.toml`:
+
+```toml
+[dependencies]
+tauri-plugin-substrate = { version = "0.4.0", features = ["fs", "lsp", "state"] }
+```
+
+Зарегистрируйте `.plugin(tauri_plugin_substrate::init())` в Tauri Builder либо `init_with(Options)` для каталога продукта. Добавьте `substrate:default` в capability нужного окна. UI и плагин должны соответствовать одному выпуску; неопубликованные функции проверяйте на одной ревизии исходников с path-зависимостями, не смешивая новый UI и старый плагин. См. [Языковая поддержка и интеграция](editor-intelligence.ru.md).
+
 - [Карта контекстов](context-map.ru.md)
 - [Установщик](installer.ru.md)
-- [Заметки о выпуске](releases/0.5.1.ru.md)
+- [Заметки о выпуске](releases/0.6.0.ru.md)
+
+- [Заметки о кандидате 0.7.0](releases/0.7.0.ru.md)

@@ -27,9 +27,10 @@ assert_eq!(matcher.find_all("a Needle here", 10), [(2, 8)]);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-search-app`](../substrate-search-app/README.ru.md), [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-search-app`](../substrate-search-app/README.ru.md), [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

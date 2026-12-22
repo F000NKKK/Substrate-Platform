@@ -38,9 +38,10 @@ assert!(!shells.is_empty());
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-terminal-pty`](../substrate-terminal-pty/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-terminal-pty`](../substrate-terminal-pty/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

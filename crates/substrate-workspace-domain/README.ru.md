@@ -29,9 +29,10 @@ assert!(!roots.covers(Path::new("/work/other")));
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`substrate-search-ignore`](../substrate-search-ignore/README.ru.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.ru.md), [`substrate-workspace-app`](../substrate-workspace-app/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

@@ -33,8 +33,10 @@ std::fs::remove_file(&file)?;
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-`tauri-plugin-substrate` (feature `state`) and products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

@@ -25,9 +25,10 @@ assert_eq!(task.command_line(), "$ cargo build");
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: нет.
-
-Используется в рабочем пространстве: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md), [`substrate-run-toml`](../substrate-run-toml/README.ru.md).
+- Прямые зависимости рабочего пространства: Нет.
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md), [`substrate-run-toml`](../substrate-run-toml/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

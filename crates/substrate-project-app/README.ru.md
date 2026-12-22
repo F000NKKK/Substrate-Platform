@@ -27,9 +27,10 @@ assert!(formats.load_solution(Path::new("App.sln")).is_err());
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-project-domain`](../substrate-project-domain/README.ru.md).
-
-Используется в рабочем пространстве: продуктами или внешними потребителями.
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-project-domain`](../substrate-project-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: Нет.
 
 ## Лицензия
 

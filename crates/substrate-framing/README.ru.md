@@ -31,9 +31,10 @@ assert_eq!(message, Some(json!({ "method": "initialize" })));
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: нет.
-
-Используется в рабочем пространстве: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md).
+- Прямые зависимости рабочего пространства: Нет.
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-lsp-app`](../substrate-lsp-app/README.ru.md).
 
 ## Лицензия
 

@@ -37,8 +37,10 @@ assert_eq!(adapters.for_language("rust").map(|a| a.id.as_str()), Some("lldb"));
 
 ## Depends on / used by
 
-Depends on [`substrate-dap-domain`](../substrate-dap-domain/README.md). Used by
-products, which hand the parsed `Adapters` to `tauri-plugin-substrate`.
+- Direct workspace dependencies: [`substrate-dap-domain`](../substrate-dap-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md).
+- Referenced by workspace manifests: None.
 
 ## License
 

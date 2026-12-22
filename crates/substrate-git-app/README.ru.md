@@ -26,9 +26,10 @@ drop(held);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-git-domain`](../substrate-git-domain/README.ru.md), [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-git-domain`](../substrate-git-domain/README.ru.md), [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

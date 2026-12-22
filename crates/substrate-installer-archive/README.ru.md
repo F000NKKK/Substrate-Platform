@@ -45,11 +45,16 @@ assert_eq!(std::fs::read(folder.path().join("bin/tool"))?, b"hi");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+## Исходники кандидата 0.7.0
+
+Кандидат 0.7 обновляет реализацию xz на Rust до lzma-rust2 0.26 (0.26.1 в проверенном lock-файле). Поддержка форматов и ограничения путей и ссылок сохраняются.
+
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md).
-
-Используется в рабочем пространстве: продуктами или внешними потребителями.
+- Прямые зависимости рабочего пространства: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: Нет.
 
 ## Лицензия
 

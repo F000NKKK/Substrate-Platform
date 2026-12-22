@@ -46,9 +46,10 @@ assert_eq!(needs.requires.len(), 1);
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md).
-
-Используется в рабочем пространстве: продуктами или внешними потребителями.
+- Прямые зависимости рабочего пространства: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: Нет.
 
 ## Лицензия
 

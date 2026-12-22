@@ -39,7 +39,8 @@ code, so we can agree on the approach first.
    cargo test --workspace --all-features
    cargo llvm-cov --workspace --all-features --json --summary-only --output-path coverage.json
    python3 .github/scripts/coverage_floors.py coverage.json
-   (cd ui && npm ci && npm test)
+   cargo deny check
+   (cd ui && npm ci && npm run typecheck && npm test)
    ```
 
    Tests run with `--all-features`: the plugin's contexts are features, and plain
@@ -59,6 +60,8 @@ code, so we can agree on the approach first.
 4. Open a pull request that explains what changed and why.
 
 Substrate stays generic: no Yog-specific formats or logic, only infrastructure any IDE could use.
+
+Dependency warnings are interpreted in [Dependency audit](docs/dependency-audit.md); do not suppress them or weaken the shared policy to clean up logs. For the next release, update all three language editions and keep crate versions and dependency examples aligned with manifests.
 
 ## Style
 

@@ -28,9 +28,10 @@ assert!(VersionRequirement::new(">=0.47.0, <0.48")?.matches(&newer));
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: нет.
-
-Используется в рабочем пространстве: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-archive`](../substrate-installer-archive/README.ru.md), [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-installer-fs`](../substrate-installer-fs/README.ru.md), [`substrate-installer-http`](../substrate-installer-http/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md).
+- Прямые зависимости рабочего пространства: Нет.
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-installer-app`](../substrate-installer-app/README.ru.md), [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-installer-archive`](../substrate-installer-archive/README.ru.md), [`substrate-installer-fs`](../substrate-installer-fs/README.ru.md), [`substrate-installer-http`](../substrate-installer-http/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md).
 
 ## Лицензия
 

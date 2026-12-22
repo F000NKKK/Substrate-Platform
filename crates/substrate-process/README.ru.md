@@ -23,9 +23,10 @@ ls.arg("-l");
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md), [`substrate-terminal-pty`](../substrate-terminal-pty/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-message`](../substrate-message/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-dap-app`](../substrate-dap-app/README.ru.md), [`substrate-host-contract`](../substrate-host-contract/README.ru.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md), [`substrate-terminal-pty`](../substrate-terminal-pty/README.ru.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

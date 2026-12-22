@@ -35,10 +35,10 @@ assert!(!roots.covers(Path::new("/work/other")));
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-workspace-app`](../substrate-workspace-app/README.md),
-[`substrate-workspace-fs`](../substrate-workspace-fs/README.md), the search and
-source-control adapters (`TextViews`), the plugin and products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.md), [`substrate-search-ignore`](../substrate-search-ignore/README.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.md), [`substrate-workspace-app`](../substrate-workspace-app/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

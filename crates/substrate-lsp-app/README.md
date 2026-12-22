@@ -38,14 +38,16 @@ assert_eq!(client.name(), "fake-ls");
 # Ok::<(), std::io::Error>(())
 ```
 
+## 0.7.0 candidate source
+
+In the 0.7 candidate source, `Client::initialize_with_features` accepts `ClientFeatures` (semantic tokens, supported client commands, resource creation). The original `initialize` continues to advertise text-only edits. Enable resource creation only when the entire host can validate and apply it. The LSP client advertises folding, formatting, code action/resolve, and navigation capabilities; the product must honor the server's returned support. Actual rust-analyzer integration is tested separately from mocked streams.
+
 ## Depends on / used by
 
-Depends on [`substrate-lsp-domain`](../substrate-lsp-domain/README.md),
-[`substrate-framing`](../substrate-framing/README.md),
-[`substrate-lock`](../substrate-lock/README.md),
-[`substrate-run-app`](../substrate-run-app/README.md) and
-[`substrate-run-domain`](../substrate-run-domain/README.md). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md) and products.
+- Direct workspace dependencies: [`substrate-framing`](../substrate-framing/README.md), [`substrate-lock`](../substrate-lock/README.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.md), [`substrate-run-app`](../substrate-run-app/README.md), [`substrate-run-domain`](../substrate-run-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md), [`substrate-run-process`](../substrate-run-process/README.md).
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

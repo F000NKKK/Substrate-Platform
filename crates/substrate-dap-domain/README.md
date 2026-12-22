@@ -33,9 +33,10 @@ assert_eq!(ThreadId(3).to_string(), "3");
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-dap-app`](../substrate-dap-app/README.md),
-[`substrate-dap-toml`](../substrate-dap-toml/README.md), the plugin and products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-dap-toml`](../substrate-dap-toml/README.md), [`substrate-host-contract`](../substrate-host-contract/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

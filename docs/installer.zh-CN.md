@@ -74,3 +74,5 @@ CancelToken 在工作块之间检查；暂停等待、取消返回错误。ToolC
 此引擎从 Yog Installer 提取。产品拥有目录、开发新闻及 UI；适配器是否已集成需要检查具体依赖。Needs 由适配器下载 Catalog::manifest 对应资源后解析，plans::conflicts 接收已解析数据。Host 也由适配器提供。parse_catalog 拒绝未知 Source 类型并报告行和类型。开发新闻可由 compatible 构建，不属于 listing。
 
 Linux：私有 Debian 安装在未提供根目录 icon.png 时，从 usr/share/icons/hicolor/&lt;size&gt;/apps/&lt;program&gt;.png 解析图标。启动器使用绝对图标路径。该修复已包含于 substrate-installer-fs 0.1.4。
+
+0.7 候选版将归档适配器升级至 lzma-rust2 0.26；tar.xz 和 Debian 解包继续限制路径及链接。产品集成不变。见[归档适配器](../crates/substrate-installer-archive/README.zh-CN.md)及[依赖审查](dependency-audit.zh-CN.md)。

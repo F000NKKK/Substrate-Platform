@@ -27,11 +27,16 @@ assert_eq!(client.name(), "fake-ls");
 # Ok::<(), std::io::Error>(())
 ```
 
+## Исходники кандидата 0.7.0
+
+В исходниках кандидата 0.7 `Client::initialize_with_features` принимает `ClientFeatures` (семантические токены, поддерживаемые клиентские команды и создание ресурсов). Старый `initialize` оставляет только текстовые правки. Создание включается, только если хост может безопасно проверить и применить его. Клиент объявляет сворачивание, форматирование, code action/resolve и навигацию; продукт учитывает ответ сервера. Настоящий rust-analyzer проверяется отдельно от имитаций потоков.
+
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-framing`](../substrate-framing/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-framing`](../substrate-framing/README.ru.md), [`substrate-lock`](../substrate-lock/README.ru.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.ru.md), [`substrate-run-app`](../substrate-run-app/README.ru.md), [`substrate-run-domain`](../substrate-run-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: [`substrate-message`](../substrate-message/README.ru.md), [`substrate-run-process`](../substrate-run-process/README.ru.md).
+- Ссылаются манифесты крейтов: [`tauri-plugin-substrate`](../../tauri-plugin/README.ru.md).
 
 ## Лицензия
 

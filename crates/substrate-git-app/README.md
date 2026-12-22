@@ -33,10 +33,10 @@ drop(held);
 
 ## Depends on / used by
 
-Depends on [`substrate-git-domain`](../substrate-git-domain/README.md) and
-[`substrate-message`](../substrate-message/README.md). Implemented by
-[`substrate-git-gitcli`](../substrate-git-gitcli/README.md); used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-git-domain`](../substrate-git-domain/README.md), [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-git-gitcli`](../substrate-git-gitcli/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

@@ -63,11 +63,16 @@ assert_eq!(std::fs::read(folder.path().join("bin/tool"))?, b"hi");
 - On Windows, modes and links are left out.
 - A failure is `UnpackError::Failed` whose source is an `ArchiveFailure`.
 
+## 0.7.0 candidate source
+
+The 0.7 candidate updates the pure-Rust xz implementation to lzma-rust2 0.26 (0.26.1 in the reviewed lockfile). Archive format support and traversal/link restrictions remain unchanged.
+
 ## Depends on / used by
 
-Depends on [`substrate-installer-app`](../substrate-installer-app/README.md)
-and [`substrate-installer-domain`](../substrate-installer-domain/README.md).
-Used by products' composition roots.
+- Direct workspace dependencies: [`substrate-installer-app`](../substrate-installer-app/README.md), [`substrate-installer-domain`](../substrate-installer-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: None.
 
 ## License
 

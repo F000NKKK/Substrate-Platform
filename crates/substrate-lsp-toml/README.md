@@ -75,8 +75,10 @@ workspace. The catalog belongs to the product, not the workspace.
 
 ## Depends on / used by
 
-Depends on [`substrate-lsp-domain`](../substrate-lsp-domain/README.md). Used by
-products, which hand the parsed `Languages` to `tauri-plugin-substrate`.
+- Direct workspace dependencies: [`substrate-lsp-domain`](../substrate-lsp-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md).
+- Referenced by workspace manifests: None.
 
 ## License
 

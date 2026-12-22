@@ -32,9 +32,10 @@ assert_eq!(*counter.try_locked().unwrap(), 2);
 
 ## Depends on / used by
 
-Depends on nothing in the workspace. Used by the contexts' app and adapter
-crates, by [`tauri-plugin-substrate`](../../tauri-plugin/README.md) and by
-products.
+- Direct workspace dependencies: None.
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-installer-data`](../substrate-installer-data/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md), [`substrate-run-app`](../substrate-run-app/README.md), [`substrate-terminal-app`](../substrate-terminal-app/README.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.md), [`substrate-workspace-app`](../substrate-workspace-app/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

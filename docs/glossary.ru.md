@@ -200,3 +200,7 @@
 | Document highlights | Диапазоны вхождений текущего документа, возвращённые языковым сервером. | `LspDocumentHighlight`, `documentHighlights` |
 | Find references | Запрашивает ссылки на символ и показывает результаты сервера. | `findReferences`, `textDocument/references` |
 | Client command | Объявленный псевдоним поддерживаемого общего действия редактора, а не произвольная команда. | `substrate_lsp_domain::{ClientCommand, ClientAction}` |
+| Quick Actions | Действие сервера на диапазоне; единое контекстное меню. | `textDocument/codeAction`, `codeAction/resolve` |
+| Preview Changes | Закрепляемый просмотр исходного и предлагаемого текста и назначения; до Apply запись не выполняется. | `RenamePreviewPanel` |
+| Resource creation | Одно согласованное эксклюзивное создание без перезаписи. | `CreateFile`, `file_create_workspace` |
+| Proposed semantic preview | Необязательные семантические токены предлагаемого текста без изменений сеанса. | `workspace/semanticTokensPreview` |

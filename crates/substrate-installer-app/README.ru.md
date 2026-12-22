@@ -27,9 +27,10 @@ assert!(token.check().is_err());
 
 ## Связи с крейтами
 
-Прямые зависимости рабочего пространства: [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md).
-
-Используется в рабочем пространстве: [`substrate-installer-archive`](../substrate-installer-archive/README.ru.md), [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-installer-fs`](../substrate-installer-fs/README.ru.md), [`substrate-installer-http`](../substrate-installer-http/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md).
+- Прямые зависимости рабочего пространства: [`substrate-installer-domain`](../substrate-installer-domain/README.ru.md).
+- Зависимости сборки: Нет.
+- Зависимости разработки и тестов: Нет.
+- Ссылаются манифесты крейтов: [`substrate-installer-data`](../substrate-installer-data/README.ru.md), [`substrate-installer-archive`](../substrate-installer-archive/README.ru.md), [`substrate-installer-fs`](../substrate-installer-fs/README.ru.md), [`substrate-installer-http`](../substrate-installer-http/README.ru.md), [`substrate-installer-process`](../substrate-installer-process/README.ru.md).
 
 ## Лицензия
 

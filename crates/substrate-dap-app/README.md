@@ -38,12 +38,10 @@ assert_eq!(client.name(), "fake-dap");
 
 ## Depends on / used by
 
-Depends on [`substrate-dap-domain`](../substrate-dap-domain/README.md),
-[`substrate-framing`](../substrate-framing/README.md),
-[`substrate-lock`](../substrate-lock/README.md),
-[`substrate-run-app`](../substrate-run-app/README.md) and
-[`substrate-run-domain`](../substrate-run-domain/README.md). Used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md) and products.
+- Direct workspace dependencies: [`substrate-dap-domain`](../substrate-dap-domain/README.md), [`substrate-framing`](../substrate-framing/README.md), [`substrate-lock`](../substrate-lock/README.md), [`substrate-run-app`](../substrate-run-app/README.md), [`substrate-run-domain`](../substrate-run-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: [`substrate-message`](../substrate-message/README.md), [`substrate-process`](../substrate-process/README.md), [`substrate-run-process`](../substrate-run-process/README.md).
+- Referenced by workspace manifests: [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

@@ -29,10 +29,10 @@ assert!(DEFAULT_MAX_LINES > 0);
 
 ## Depends on / used by
 
-Depends on [`substrate-search-domain`](../substrate-search-domain/README.md) and
-[`substrate-message`](../substrate-message/README.md). Implemented by
-[`substrate-search-ignore`](../substrate-search-ignore/README.md); used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md), [`substrate-search-domain`](../substrate-search-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-search-ignore`](../substrate-search-ignore/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

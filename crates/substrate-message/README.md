@@ -33,10 +33,10 @@ assert_eq!(Message::verbatim("raw").to_string(), "raw");
 
 ## Depends on / used by
 
-Depends on nothing in the workspace. Used by
-every context's domain crate (each declares its templates
-with `messages!`), [`substrate-host-contract`](../substrate-host-contract/README.md)
-and [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: None.
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-dap-app`](../substrate-dap-app/README.md), [`substrate-dap-domain`](../substrate-dap-domain/README.md), [`substrate-git-app`](../substrate-git-app/README.md), [`substrate-dap-toml`](../substrate-dap-toml/README.md), [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-git-domain`](../substrate-git-domain/README.md), [`substrate-git-gitcli`](../substrate-git-gitcli/README.md), [`substrate-lsp-app`](../substrate-lsp-app/README.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.md), [`substrate-lsp-toml`](../substrate-lsp-toml/README.md), [`substrate-project-domain`](../substrate-project-domain/README.md), [`substrate-process`](../substrate-process/README.md), [`substrate-project-app`](../substrate-project-app/README.md), [`substrate-project-toml`](../substrate-project-toml/README.md), [`substrate-search-app`](../substrate-search-app/README.md), [`substrate-search-domain`](../substrate-search-domain/README.md), [`substrate-search-ignore`](../substrate-search-ignore/README.md), [`substrate-state-json`](../substrate-state-json/README.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

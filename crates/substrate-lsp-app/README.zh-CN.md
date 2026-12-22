@@ -27,11 +27,16 @@ assert_eq!(client.name(), "fake-ls");
 # Ok::<(), std::io::Error>(())
 ```
 
+## 0.7.0 候选源码
+
+0.7 候选源码中 `Client::initialize_with_features` 接受 `ClientFeatures`（语义标记、支持的客户端命令、资源创建）。旧 `initialize` 仍仅声明文本编辑。只有宿主能安全验证和应用时才启用资源创建。客户端声明折叠、格式化、code action/resolve 和导航，产品依服务器返回的能力启用。实际 rust-analyzer 测试与模拟流测试独立。
+
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-framing`](../substrate-framing/README.zh-CN.md), [`substrate-lock`](../substrate-lock/README.zh-CN.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.zh-CN.md), [`substrate-run-app`](../substrate-run-app/README.zh-CN.md), [`substrate-run-domain`](../substrate-run-domain/README.zh-CN.md).
-
-工作区内使用方：[`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-framing`](../substrate-framing/README.zh-CN.md), [`substrate-lock`](../substrate-lock/README.zh-CN.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.zh-CN.md), [`substrate-run-app`](../substrate-run-app/README.zh-CN.md), [`substrate-run-domain`](../substrate-run-domain/README.zh-CN.md).
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-run-process`](../substrate-run-process/README.zh-CN.md).
+- 引用此 crate 的工作区清单： [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

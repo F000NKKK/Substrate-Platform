@@ -26,11 +26,16 @@ assert!(names(SUBSTRATE).contains(&"git_status"));
 cargo run -p substrate-host-contract --all-features --bin substrate-messages
 ```
 
+## 0.7.0 候选源码
+
+候选版 `fs` 组包含用于审查后独占创建的 `file_create_workspace`。改变命令时同时生成 TypeScript 契约及权限；UI 不应假定旧宿主支持资源创建。能力在 LSP 初始化时协商。
+
 ## Crate 依赖关系
 
-直接工作区依赖：[`substrate-dap-domain`](../substrate-dap-domain/README.zh-CN.md), [`substrate-git-domain`](../substrate-git-domain/README.zh-CN.md), [`substrate-lsp-domain`](../substrate-lsp-domain/README.zh-CN.md), [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-process`](../substrate-process/README.zh-CN.md), [`substrate-project-domain`](../substrate-project-domain/README.zh-CN.md), [`substrate-search-domain`](../substrate-search-domain/README.zh-CN.md), [`substrate-state-json`](../substrate-state-json/README.zh-CN.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md), [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md).
-
-工作区内使用方：[`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
+- 直接工作区依赖： [`substrate-dap-domain`](../substrate-dap-domain/README.zh-CN.md)（可选）, [`substrate-git-domain`](../substrate-git-domain/README.zh-CN.md)（可选）, [`substrate-lsp-domain`](../substrate-lsp-domain/README.zh-CN.md)（可选）, [`substrate-search-domain`](../substrate-search-domain/README.zh-CN.md)（可选）, [`substrate-terminal-domain`](../substrate-terminal-domain/README.zh-CN.md)（可选）, [`substrate-workspace-fs`](../substrate-workspace-fs/README.zh-CN.md)（可选）, [`substrate-message`](../substrate-message/README.zh-CN.md), [`substrate-process`](../substrate-process/README.zh-CN.md), [`substrate-workspace-domain`](../substrate-workspace-domain/README.zh-CN.md), [`substrate-project-domain`](../substrate-project-domain/README.zh-CN.md)（可选）, [`substrate-state-json`](../substrate-state-json/README.zh-CN.md)（可选）.
+- 构建时工作区依赖： 无。
+- 开发与测试依赖： 无。
+- 引用此 crate 的工作区清单： [`tauri-plugin-substrate`](../../tauri-plugin/README.zh-CN.md).
 
 ## 许可证
 

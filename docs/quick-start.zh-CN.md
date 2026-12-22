@@ -9,7 +9,7 @@
 ```sh
 cargo +1.100.0 new substrate-demo
 cd substrate-demo
-cargo add substrate-run-app@0.1.0 substrate-run-domain@0.1.0 substrate-run-process@0.1.0
+cargo +1.100.0 add substrate-run-app@0.1.0 substrate-run-domain@0.1.0 substrate-run-process@0.1.0
 ```
 
 替换 `src/main.rs`：
@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 ```sh
-cargo run
+cargo +1.100.0 run
 ```
 
 示例启动 Cargo，将其输出逐行送到控制台，并检查退出状态。不需要 IDE、Tauri 或 JavaScript。
@@ -42,7 +42,7 @@ cargo run
 使用 Node.js 24 和 React 19。将对应发布标签的源代码克隆到产品旁边：
 
 ```sh
-git clone --branch v0.5.1 https://github.com/F000NKKK/Substrate-Platform.git
+git clone --branch v0.6.0 https://github.com/F000NKKK/Substrate-Platform.git
 npm ci --prefix Substrate-Platform/ui
 ```
 
@@ -58,6 +58,17 @@ UI 以源代码形式提供，产品的构建工具必须编译 TypeScript/TSX�
 
 如果使用 Tauri，请选择 [tauri-plugin-substrate](../tauri-plugin/README.md) 所需的 Cargo features。本机和 UI 共享命令与事件契约。产品声明自己的语言服务器和调试器配置，而不是为编辑器编写语言专有规则。
 
+对于 Tauri 2，在 `src-tauri/Cargo.toml` 中固定已发布的插件并启用所需 feature：
+
+```toml
+[dependencies]
+tauri-plugin-substrate = { version = "0.4.0", features = ["fs", "lsp", "state"] }
+```
+
+在 Tauri Builder 中注册 `.plugin(tauri_plugin_substrate::init())`，产品目录使用 `init_with(Options)`。在相应窗口 capability 中授予 `substrate:default`。UI 和宿主插件必须来自同一发布；开发功能应使用相同源代码提交和 path 依赖，不要将新 UI 与旧插件混用。参见[编辑器智能与宿主集成](editor-intelligence.zh-CN.md)。
+
 - [上下文图](context-map.zh-CN.md)
 - [安装器](installer.zh-CN.md)
-- [发布说明](releases/0.5.1.zh-CN.md)
+- [发布说明](releases/0.6.0.zh-CN.md)
+
+- [0.7.0 候选发布说明](releases/0.7.0.zh-CN.md)

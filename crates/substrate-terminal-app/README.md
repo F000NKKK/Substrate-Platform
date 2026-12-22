@@ -42,10 +42,10 @@ assert!(!shells.is_empty());
 
 ## Depends on / used by
 
-Depends on [`substrate-terminal-domain`](../substrate-terminal-domain/README.md)
-and [`substrate-lock`](../substrate-lock/README.md). Implemented by
-[`substrate-terminal-pty`](../substrate-terminal-pty/README.md); used by
-[`tauri-plugin-substrate`](../../tauri-plugin/README.md).
+- Direct workspace dependencies: [`substrate-lock`](../substrate-lock/README.md), [`substrate-terminal-domain`](../substrate-terminal-domain/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-terminal-pty`](../substrate-terminal-pty/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

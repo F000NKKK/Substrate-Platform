@@ -33,10 +33,10 @@ assert_eq!(text, "héllo");
 
 ## Depends on / used by
 
-Depends on [`substrate-message`](../substrate-message/README.md). Used by
-[`substrate-terminal-app`](../substrate-terminal-app/README.md),
-[`substrate-terminal-pty`](../substrate-terminal-pty/README.md), the plugin and
-products.
+- Direct workspace dependencies: [`substrate-message`](../substrate-message/README.md).
+- Build-time workspace dependencies: None.
+- Development and test dependencies: None.
+- Referenced by workspace manifests: [`substrate-host-contract`](../substrate-host-contract/README.md), [`substrate-terminal-pty`](../substrate-terminal-pty/README.md), [`substrate-terminal-app`](../substrate-terminal-app/README.md), [`tauri-plugin-substrate`](../../tauri-plugin/README.md).
 
 ## License
 

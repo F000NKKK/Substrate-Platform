@@ -64,3 +64,5 @@ and the React and egui renderers are separate presentation adapters.
   binary formats are product implementations of a text view.
 - The wire format the UI relies on (Tauri command names and argument names,
   event names and payloads) changes only together with `ui/`.
+
+The candidate's editor-intelligence context also owns negotiated navigation, code actions, annotation caching and preview presentation. The workspace context owns guarded replacement and exclusive creation; the host contract negotiates support before the analyzer returns file edits. See [Editor intelligence](editor-intelligence.md).
