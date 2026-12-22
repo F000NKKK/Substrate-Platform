@@ -32,6 +32,7 @@ import type { DeclarationSource } from "./documentationSymbol";
 import { fromLspSignatureHelp, type LspSignatureHelp } from "./lspSignature";
 import { invalidateLanguageSymbols, resolvedSymbolAt, showLanguageSymbols } from "./languageSymbols";
 import { lspSemanticRanges, semanticLegend } from "./semanticTokens";
+import { previewSemantic } from "./previewSemantic";
 import { activeLspSessions, type LspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
 import { hostFiles } from "../infra/host/hostFiles";
@@ -760,7 +761,8 @@ export function lspExtension(
           if(!creation&&!structural&&reviewedEdits.length<=1){await applyRenamePlan(reviewedEdits,current);return;}
           const valid=()=>current()&&(!creation||!getEditorView(creation.path));
           const created:RenameDocumentEdit|undefined=creation?{...diskRenameBuffer(view,creation.path,"",workspace!,1),uri:creation.uri,created:true,changes:[{from:0,to:0,insert:creation.contents}]}:undefined;
-          const preview=created?[...reviewedEdits,created]:reviewedEdits;
+          const preview=await previewSemantic(session,created?[...reviewedEdits,created]:reviewedEdits,valid);
+          if(!valid())throw new Error(t("Source changed; repeat the code action."));
           if(!openDockRename({view,placeholder:"",fixedName:creation?.path??path,caption:action.title,current:valid,onFinish:()=>{},
             async request(){if(!valid())throw new Error(t("Source changed; repeat the code action."));return preview;},
             async apply(reviewed){

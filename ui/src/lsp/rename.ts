@@ -30,8 +30,19 @@ export interface RenameDocumentEdit extends RenameBuffer {
   readonly uri: string;
   /** Preview-only resource creation; never passed to ordinary text replacement. */
   readonly created?: boolean;
+  /** Semantic tokens from an analyzer for the proposed complete source. */
+  readonly proposedSemantic?: readonly SymbolRange[];
   readonly changes: readonly { from: number; to: number; insert: string }[];
 }
+/** The same normalized full document used by the preview renderer and analyzer. */
+export function proposedDocument(edit:RenameDocumentEdit):Text {
+  let changed=edit.doc;
+  for(const change of [...edit.changes].reverse()){
+    changed=changed.replace(change.from,change.to,Text.of(change.insert.split(/\r\n|\r|\n/)));
+  }
+  return changed;
+}
+
 export interface RenamePreparation {
   readonly placeholder: string;
   readonly current?: () => boolean;

@@ -106,3 +106,43 @@ it("shows new file contents immediately and lexically highlights proposed source
     expect(group.querySelector(".sp-rename-change--created")).not.toBeNull();
   }finally{editor.destroy();}
 });
+
+it("shows enclosing original and proposed lines for a multiline insertion",()=>{
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({
+    doc:"interface Contract {}\nclass Reader {}",
+  })});
+  try {
+    const from=editor.state.doc.toString().indexOf("}");
+    const panel=renamePreview([{view:editor,doc:editor.state.doc,version:1,uri:uriFromPath("/work/Contract.ys"),changes:[{from,to:from,insert:"\n    i32 Read();\n"}]}],editor);
+    const old=panel.querySelectorAll(".sp-rename-diff-line")[0];
+    const proposed=panel.querySelectorAll(".sp-rename-diff-line")[1];
+    expect(old.querySelector("code")?.textContent).toBe("interface Contract {}");
+    expect(proposed.querySelector("code")?.textContent).toBe("interface Contract {\n    i32 Read();\n}");
+    expect(proposed.querySelector("ins")?.textContent).toBe("\n    i32 Read();\n");
+    expect(proposed.querySelector(".sp-rename-diff-number")?.textContent).toBe("+ 1\n  2\n  3");
+  }finally{editor.destroy();}
+});
+
+it("renders semantic roles supplied for a proposed file without recoloring keywords by name",()=>{
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({
+    doc:"interface Contract {}",
+  })});
+  try {
+    const host={read:async()=>"",replace:async()=>{}};
+    const proposed="interface IReader { i32 Measure(i32 value); }";
+    const panel=renamePreview([{
+      ...diskRenameBuffer(editor,"/work/IReader.ys","",host,1),uri:uriFromPath("/work/IReader.ys"),created:true,
+      changes:[{from:0,to:0,insert:proposed}],proposedSemantic:[
+        {from:10,to:17,kind:"type"},
+        {from:24,to:31,kind:"method"},
+        {from:36,to:41,kind:"parameter"},
+      ],
+    }],editor);
+    const marked=panel.querySelector("ins")!;
+    expect(marked.textContent).toBe(proposed);
+    const names=[...marked.querySelectorAll("span")].map(node=>[node.textContent,node.className]);
+    expect(names.some(([name,kind])=>name==="IReader"&&kind?.includes("type"))).toBe(true);
+    expect(names.some(([name,kind])=>name==="Measure"&&kind?.includes("method"))).toBe(true);
+    expect(names.some(([name,kind])=>name==="value"&&kind?.includes("parameter"))).toBe(true);
+  }finally{editor.destroy();}
+});

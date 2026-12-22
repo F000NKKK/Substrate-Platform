@@ -1,9 +1,10 @@
-import { Text } from "@codemirror/state";
+import { ChangeSet,Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
-import type { RenameDocumentEdit } from "./rename";
+import { proposedDocument,type RenameDocumentEdit } from "./rename";
 import { pathFromUri } from "./uri";
 import { sourceFragment, renamedSymbolClass, previewSource } from "./sourceFragment";
+import { languageSymbols } from "./languageSymbols";
 
 function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?: (edit: RenameDocumentEdit, from: number) => void) {
   const viewState=edit.view.state;
@@ -12,12 +13,15 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
   // declarations earn lexical highlighting without pretending that an
   // analyzer has already classified the not-yet-applied document.
   const insertions=edit.changes.map(change=>Text.of(change.insert.split(/\r\n|\r|\n/)));
-  let changed=edit.doc;
-  for(let i=edit.changes.length-1;i>=0;i--){
-    const change=edit.changes[i];
-    changed=changed.replace(change.from,change.to,insertions[i]);
-  }
-  const proposed=previewSource(viewState,changed);
+  const changed=proposedDocument(edit);
+  const beforeRanges=source?.semantic??(viewState.doc===edit.doc?viewState.field(languageSymbols,false)?.ranges:undefined)??[];
+  const mapping=ChangeSet.of(edit.changes.map((change,i)=>({...change,insert:insertions[i]})),edit.doc.length);
+  const retained=beforeRanges.flatMap(range=>{
+    if(edit.changes.some(change=>range.from<change.to&&range.to>change.from||
+      change.from===change.to&&range.from<change.from&&change.from<range.to))return [];
+    return [{...range,from:mapping.mapPos(range.from,1),to:mapping.mapPos(range.to,-1)}];
+  });
+  const proposed=previewSource(viewState,changed,edit.proposedSemantic??retained);
   let shift=0;
   for (const [i,change] of edit.changes.entries()) {
     const insertedFrom=change.from+shift,insertedTo=insertedFrom+insertions[i].length;
@@ -30,34 +34,37 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
       row.addEventListener("dblclick",()=>navigate(edit,change.from));
       row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();navigate(edit,change.from);}});
     }
-    const line = edit.doc.lineAt(change.from);
-    const withinLine = change.to <= line.to && !change.insert.includes("\n");
     const state = edit.view.state;
     const valid = !!source || state.doc === edit.doc;
-    function append(parent: HTMLElement, from: number, to: number) {
-      if (valid) parent.append(sourceFragment(state,from,to,source));
+    function append(parent: HTMLElement, from: number, to: number, next: boolean) {
+      if(next)parent.append(sourceFragment(state,from,to,proposed));
+      else if(valid)parent.append(sourceFragment(state,from,to,source));
       else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
     }
     const render = (replacement: string, added: boolean) => {
       const content = row.appendChild(document.createElement("div"));
       content.className = "sp-rename-diff-line";
+      const documentText=added?changed:edit.doc;
+      const from=added?insertedFrom:change.from,to=added?insertedTo:change.to;
+      // Show the actual enclosing lines even for a multiline insertion or
+      // removal. The added side uses the proposed document's own line numbers.
+      const first=documentText.lineAt(from),last=documentText.lineAt(to);
       const location = content.appendChild(document.createElement("span"));
       location.className = "sp-rename-diff-number";
-      location.textContent = (added ? "+ " : "− ") + line.number;
+      location.textContent=Array.from({length:last.number-first.number+1},(_,i)=>
+        (i===0?added?"+ ":"− ":"  ")+(first.number+i)).join("\n");
       const code = content.appendChild(document.createElement("code"));
-      // Theme selectors scope semantic roles, but editor layout styles must
-      // never size a preview row. Attach them to an inline token container.
       const tokens = code.appendChild(document.createElement("span"));
       tokens.className = "sp-rename-code-theme " + edit.view.themeClasses;
-      if (withinLine) append(tokens,line.from,change.from);
+      append(tokens,first.from,from,added);
       const marked = tokens.appendChild(document.createElement(added ? "ins" : "del"));
-      if (!added) append(marked,change.from,change.to);
+      if (!added) append(marked,from,to,false);
       else {
-        const role=valid && renamedSymbolClass(state,change.from,change.to,source);
+        const role=edit.proposedSemantic===undefined&&valid&&renamedSymbolClass(state,change.from,change.to,source);
         if (role) { const token=marked.appendChild(document.createElement("span"));token.className=role;token.textContent=replacement; }
-        else marked.append(sourceFragment(state,insertedFrom,insertedTo,proposed));
+        else append(marked,from,to,true);
       }
-      if (withinLine) append(tokens,change.to,line.to);
+      append(tokens,to,last.to,added);
     };
     if(!edit.created)render(edit.doc.sliceString(change.from, change.to), false);
     render(change.insert, true);
