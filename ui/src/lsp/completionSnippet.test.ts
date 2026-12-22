@@ -38,11 +38,15 @@ function selections(view: EditorView) {
 
 describe("LSP snippet completions", () => {
   it("orders stops by LSP rank rather than source position", () => {
-    expect(snippetTemplate("x(${2:second}, ${1:first})$0")).toBe("x(${2:second}, ${1:first})${3}");
-    expect(snippetTemplate("${9:name} = $9;")).toBe("${1:name} = ${1:name};${2}");
-    expect(snippetTemplate("plain text")).toBe("plain text${1}");
-    expect(snippetTemplate("fn f() { $0 }")).toBe("fn f() { ${1} }");
-    expect(snippetTemplate("\\${literal} $0")).toBe("$\\{literal} ${1}");
+    const render = (text: string) => {
+      const parsed = snippetTemplate(text)!;
+      return parsed.restore(parsed.template);
+    };
+    expect(render("x(${2:second}, ${1:first})$0")).toBe("x(${2:second}, ${1:first})${3}");
+    expect(render("${9:name} = $9;")).toBe("${1:name} = ${1:name};${2}");
+    expect(render("plain text")).toBe("plain text${1}");
+    expect(render("fn f() { $0 }")).toBe("fn f() { ${1} }");
+    expect(render("\\${literal} $0")).toBe("${literal} ${1}");
   });
 
   it("applies the import and snippet atomically, navigates $0 last, and undoes both", () => {

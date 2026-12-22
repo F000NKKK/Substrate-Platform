@@ -25,30 +25,53 @@ function readStop(text: string, at: number): { part: TabStop; end: number } | un
   for (end++; end < text.length; end++) {
     const char = text[end];
     if (char === "}") return { part: { stop, fallback }, end: end + 1 };
-    // Nested placeholders and marker escapes can be reparsed by
-    // CodeMirror after substituting defaults; reject this unsafe subset.
-    if (char === "\\" || char === "$" || char === "#" || char === "{" || char === "\r" || char === "\n") return undefined;
+    if (char === "\\") {
+      const next = escaped(text, end);
+      if (next === undefined) return undefined;
+      fallback += next;
+      end++;
+      continue;
+    }
+    // A nested placeholder requires a separate field tree.
+    if (char === "$" || char === "\r" || char === "\n") return undefined;
     fallback += char;
   }
   return undefined;
 }
 
-/** Protect only literal braces that CodeMirror could parse as a template
- * marker or unescape. Ordinary code block braces need no transformation. */
-function literalTemplate(text: string): string {
-  let result = "";
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i], previous = text[i - 1];
-    if ((char === "{" && (previous === "$" || previous === "#"))
-      || ((char === "{" || char === "}") && previous === "\\")) result += "\\";
-    result += char;
+export interface SnippetTemplate {
+  template: string;
+  restore: (text: string) => string;
+}
+
+/** CodeMirror computes field positions from its own template grammar.
+ * Protect literal metacharacters using same-width characters absent from
+ * both the source and snippet. Restore only inserted text before dispatch:
+ * field selections and effects keep their exact UTF-16 offsets. */
+function protectedCharacters(text: string, document: string) {
+  const values = ["\\", "$", "#", "{", "}"];
+  const used = new Set(text + document);
+  const encode = new Map<string, string>();
+  const decode = new Map<string, string>();
+  let point = 0xe000;
+  for (const value of values) {
+    while (point <= 0xf8ff && used.has(String.fromCharCode(point))) point++;
+    if (point > 0xf8ff) return undefined;
+    const token = String.fromCharCode(point++);
+    encode.set(value, token);
+    decode.set(token, value);
   }
-  return result;
+  return {
+    protect: (value: string) => value.replace(/[\\$#{}]/g, char => encode.get(char)!),
+    restore: (value: string) => Array.from(value, char => decode.get(char) ?? char).join(""),
+  };
 }
 
 /** Numbered tab stops and simple defaults, including repeated stops. LSP's
  * $0 is the final field, while CodeMirror orders numeric fields ascending. */
-export function snippetTemplate(text: string): string | undefined {
+export function snippetTemplate(text: string, document = ""): SnippetTemplate | undefined {
+  const protection = protectedCharacters(text, document);
+  if (!protection) return undefined;
   const parts: Part[] = [];
   const defaults = new Map<number, string>();
   const stops = new Set<number>();
@@ -90,15 +113,10 @@ export function snippetTemplate(text: string): string | undefined {
   if (stops.has(0)) ordered.push(0);
   const ranks = new Map(ordered.map((stop, index) => [stop, index + 1]));
   const template = parts.map(part => {
-    if (typeof part === "string") return literalTemplate(part);
+    if (typeof part === "string") return protection.protect(part);
     const rank = ranks.get(part.stop);
     const fallback = defaults.get(part.stop);
-    return "$" + "{" + rank + (fallback ? ":" + fallback : "") + "}";
+    return "$" + "{" + rank + (fallback ? ":" + protection.protect(fallback) : "") + "}";
   }).join("");
-  // Multiple escaped braces near a tab stop are not reliably mapped by
-  // CodeMirror's current field parser. Decline instead of selecting the
-  // wrong substring. Ordinary Rust/Yog blocks have no escaped braces.
-  if (template.split(/\r\n?|\n/).some(line =>
-    (line.match(/\\[{}]/g)?.length ?? 0) > 1 && /\$\{\d+/.test(line))) return undefined;
-  return template;
+  return { template, restore: protection.restore };
 }

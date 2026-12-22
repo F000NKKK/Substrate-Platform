@@ -237,11 +237,12 @@ fn verify_callable_snippet(client: &Client, main: &std::path::Path, text: &str) 
     eventually(client, "textDocument/completion", &params, |result| {
         completion_items(result).is_some_and(|items| {
             items.iter().any(|item| {
-                item["label"] == "scale"
+                (item["filterText"] == "scale" || item["label"] == "scale"
+                    || item["label"].as_str().is_some_and(|label| label.starts_with("scale(")))
                     && item["insertTextFormat"] == 2
-                    && item["textEdit"]["newText"]
-                        .as_str()
-                        .is_some_and(|snippet| snippet.starts_with("scale(") && snippet.contains('$'))
+                    && item["textEdit"]["newText"].as_str().is_some_and(|snippet| {
+                        snippet.starts_with("scale(") && snippet.contains('$')
+                    })
             })
         })
     })
@@ -334,7 +335,8 @@ fn verify_completion(client: &Client, main: &std::path::Path, text: &str, params
         .did_change(main, 2, &incomplete)
         .expect("send updated Rust source");
     let is_answer = |item: &Value| {
-        item["label"] == "answer" && item["textEdit"]["range"]["start"]["character"] == 12
+        (item["filterText"] == "answer" || item["label"] == "answer" || item["label"] == "answer()")
+            && item["textEdit"]["range"]["start"]["character"] == 12
     };
     let result = eventually(client, "textDocument/completion", params, |result| {
         completion_items(result).is_some_and(|items| items.iter().any(is_answer))

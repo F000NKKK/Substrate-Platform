@@ -259,11 +259,12 @@ export function toCompletions(
     if (left === undefined || right === undefined || left > cursor || right < cursor) continue;
     const insert = edit?.newText ?? item.insertText ?? item.label;
     if (typeof insert !== "string") continue;
-    const template = item.insertTextFormat === 2 ? snippetTemplate(insert) : undefined;
-    if (item.insertTextFormat === 2 && template === undefined) continue;
-    const applySnippet = template !== undefined ? snippet(template) : null;
     const extras = companionEdits(doc, item.additionalTextEdits, left, right);
     if (!extras) continue;
+    const template = item.insertTextFormat === 2
+      ? snippetTemplate(insert, doc.toString() + extras.map(edit => edit.insert).join("")) : undefined;
+    if (item.insertTextFormat === 2 && template === undefined) continue;
+    const applySnippet = template !== undefined ? snippet(template.template) : null;
     start = Math.min(start, left);
     const label = item.filterText ?? item.label;
     const kind = completionRole(item);
@@ -279,22 +280,31 @@ export function toCompletions(
       info: completionInfo(item, symbol, declaration, resolve, editor, sources),
       apply(view, completion) {
         if (view.state.doc !== doc || view.state.readOnly) return;
-        if (applySnippet) {
+        if (applySnippet && template) {
           // Instantiate after mapping the range through the companion edits.
-          // Commit both changes and the resulting field state together.
+          // Compose one ChangeSet; snippet field effects already refer to
+          // final coordinates and must not be remapped a second time.
           const before = view.state;
           const imports = before.changes(extras);
           const intermediate = before.update({ changes: imports,
             selection: { anchor: imports.mapPos(cursor, 1) }, filter: false }).state;
           applySnippet({ state: intermediate, dispatch(transaction) {
             if (view.state !== before || !transaction.docChanged) return;
-            const combined = before.update(
-              { changes: imports },
-              { changes: transaction.changes, selection: transaction.selection,
-                effects: transaction.effects, annotations: pickedCompletion.of(completion),
-                userEvent: "input.complete", scrollIntoView: transaction.scrollIntoView, sequential: true },
-            );
-            if (combined.newDoc.eq(transaction.newDoc) && combined.newSelection.eq(transaction.newSelection)) view.dispatch(combined);
+            const decoded: { from: number; to: number; insert: string }[] = [];
+            transaction.changes.iterChanges((from, to, _newFrom, _newTo, text) => {
+              decoded.push({ from, to, insert: template.restore(text.toString()) });
+            });
+            const restored = intermediate.changes(decoded);
+            const changes = imports.compose(restored);
+            const selection = transaction.newSelection;
+            const completionSpec = {
+              changes, selection, annotations: pickedCompletion.of(completion),
+              userEvent: "input.complete", scrollIntoView: transaction.scrollIntoView,
+            };
+            // Check filters before introducing position-sensitive effects.
+            const checked = before.update(completionSpec);
+            if (!checked.newDoc.eq(changes.apply(before.doc)) || !checked.newSelection.eq(selection)) return;
+            view.dispatch(before.update({ ...completionSpec, effects: transaction.effects, filter: false }));
           } }, completion, imports.mapPos(left, 1), imports.mapPos(right, -1));
           return;
         }
