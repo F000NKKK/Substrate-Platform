@@ -22,7 +22,7 @@ import { ContextMenu,useContextMenu,type ContextMenuItem } from "../../ContextMe
 import { pointRequest,type EditorPointRequest } from "./editorPointer";
 import { editorContextMenuItems } from "./editorContextMenu";
 import { codeActionMenu, closeCodeActionMenu, type CodeActionMenuState } from "../../../lsp/codeActionMenu";
-import { cancelCodeActions, showCodeActionsAt } from "../../../lsp/languageIntelligence";
+import { canCodeActions, cancelCodeActions, showCodeActionsAt } from "../../../lsp/languageIntelligence";
 import "./TextEditor.css";
 
 export interface TextEditorProps extends EditorProps {
@@ -264,9 +264,10 @@ export function TextEditor({
   }
   function openKeyboardMenu(event:KeyboardEvent){
     if(event.key==="Escape"&&viewRef.current){cancelCodeActions(viewRef.current);return;}
-    if(event.key!=="ContextMenu"&&!(event.key==="F10"&&event.shiftKey))return;
+    const quick=(event.ctrlKey||event.metaKey)&&event.key==="."&&!event.shiftKey&&!event.altKey;
+    if(!quick&&event.key!=="ContextMenu"&&!(event.key==="F10"&&event.shiftKey))return;
     const view=viewRef.current;
-    if(!view)return;
+    if(!view||quick&&canCodeActions(view))return;
     const pos=view.state.selection.main.head,coords=view.coordsAtPos(pos);
     if(!coords)return;
     event.preventDefault();event.stopPropagation();

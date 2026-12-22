@@ -29,9 +29,13 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     if(pos<from||pos>to)return;
     for(const fix of diagnostic.actions??[])fixes.push({label:fix.name,onSelect:action(()=>fix.apply(view,from,to))});
   });
+  const supported=canCodeActions(view);
+  const available=supported||fixes.length>0;
   const commands:ContextMenuItem[]=[
-    ...(fixes.length?[{label:t(canCodeActions(view)?"Diagnostic Fixes":"Quick Actions and Refactorings"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),submenu:fixes}]:[]),
-    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),shortcut:"Ctrl+.",submenu:quickActions??[{label:t("No available code actions."),disabled:true}],initiallyOpen:openQuickActions}]:[]),
+    ...(supported&&fixes.length?[{label:t("Diagnostic Fixes"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),submenu:fixes}]:[]),
+    {label:t("Quick Actions and Refactorings"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),shortcut:"Ctrl+.",disabled:!available,
+      submenu:supported?quickActions??[{label:t("No available code actions."),disabled:true}]:fixes,
+      initiallyOpen:available&&openQuickActions},
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
     {label:t("Go To Type Definition"),icon:createElement(IconLocate,{size:15}),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
     {label:t("Go To Implementation"),icon:createElement(IconPuzzle,{size:15}),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},

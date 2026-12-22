@@ -34,6 +34,7 @@ it("replaces the native menu, preserves a right-clicked selection, and runs edit
     await m.open(1);
     expect(m.view.state.selection.main.from).toBe(0);
     expect(m.view.state.selection.main.to).toBe(3);
+    expect(m.get("Quick Actions and Refactorings").disabled).toBe(true);
     expect(m.get("Go To Definition").disabled).toBe(true);
     expect(m.get("Go To Type Definition").disabled).toBe(true);
     expect(m.get("Go To Implementation").disabled).toBe(true);
@@ -149,5 +150,16 @@ it("does not replace a newer ordinary context menu with a late code action respo
     expect(m.get("Copy")).toBeDefined();
     expect(m.get("Late")).toBeUndefined();
     expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
+  }finally{await m.close();}
+});
+
+it("keeps the complete menu reachable through Ctrl+. without a ready analyzer",async()=>{
+  const m=await mount();
+  try{
+    m.view.coordsAtPos=vi.fn(()=>({left:35,right:36,top:15,bottom:29}));
+    await act(async()=>m.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown",{key:".",code:"Period",ctrlKey:true,bubbles:true,cancelable:true})));
+    expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
+    expect(m.get("Quick Actions and Refactorings").disabled).toBe(true);
+    expect(m.get("Copy")).toBeDefined();
   }finally{await m.close();}
 });
