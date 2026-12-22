@@ -13,7 +13,7 @@ repository = "https://github.com/F000NKKK/Substrate-Platform"
 workspace = true
 
 [dependencies]
-notify = "8"
+notify = "9"
 substrate-lock = { version = "0.1.0", path = "../substrate-lock" }
 substrate-message = { version = "0.1.0", path = "../substrate-message" }
 substrate-workspace-app = { version = "0.1.0", path = "../substrate-workspace-app" }
