@@ -69,4 +69,50 @@ describe("shared workspace symbol search", () => {
     reply([symbol()]);
     expect(await pending).toBeUndefined();
   });
+
+  it("does not dispatch superseded queued searches while a slow server is busy", async () => {
+    let finish!: (value: unknown) => void;
+    const request = vi.fn()
+      .mockImplementationOnce(() => new Promise<unknown>(resolve => { finish = resolve; }))
+      .mockResolvedValue([symbol()]);
+    const session = {
+      root: "/work", language: "rust", start: vi.fn(async () => ({ workspaceSymbolProvider: true })),
+      request: request as unknown as WorkspaceSymbolSession["request"],
+    };
+    const first = new AbortController();
+    const middle = new AbortController();
+    const newest = new AbortController();
+    const a = searchWorkspaceSymbols("/work", "r", [session], first.signal);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    first.abort();
+    const b = searchWorkspaceSymbols("/work", "re", [session], middle.signal);
+    middle.abort();
+    const c = searchWorkspaceSymbols("/work", "read", [session, session], newest.signal);
+    expect(request).toHaveBeenCalledTimes(1);
+    finish([symbol()]);
+    expect(await a).toBeUndefined();
+    expect(await b).toBeUndefined();
+    expect(await c).toMatchObject({ providers: 1, failed: 0, hits: [{ name: "Reader" }] });
+    expect(request.mock.calls).toEqual([["workspace/symbol", { query: "r" }], ["workspace/symbol", { query: "read" }]]);
+  });
+
+  it("throttles failed startup, but not a failed request or a replacement session", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100);
+    try {
+      const start = vi.fn().mockRejectedValueOnce(new Error("not installed")).mockResolvedValue({ workspaceSymbolProvider: true });
+      const request = vi.fn().mockRejectedValueOnce(new Error("busy")).mockResolvedValue([symbol()]);
+      const session = { root: "/work", language: "rust", start, request: request as unknown as WorkspaceSymbolSession["request"] };
+      const search = (target = session) => searchWorkspaceSymbols("/work", "read", [target], new AbortController().signal);
+      expect(await search()).toMatchObject({ failed: 1 });
+      expect(await search()).toMatchObject({ failed: 1 });
+      expect(start).toHaveBeenCalledTimes(1);
+      const replacement = { ...session, start: vi.fn().mockResolvedValue({ workspaceSymbolProvider: true }) };
+      expect(await search(replacement)).toMatchObject({ failed: 1 });
+      expect(await search(replacement)).toMatchObject({ providers: 1, failed: 0 });
+      expect(replacement.start).toHaveBeenCalledTimes(2);
+      clock.mockReturnValue(5100);
+      expect(await search()).toMatchObject({ providers: 1, failed: 0 });
+      expect(start).toHaveBeenCalledTimes(2);
+    } finally { clock.mockRestore(); }
+  });
 });

@@ -81,6 +81,52 @@ export function workspaceSymbolHits(root: string, language: string, response: un
   return result;
 }
 
+type SessionResponse = { supported?: boolean; failed?: boolean; hits?: WorkspaceSymbolHit[] };
+interface SearchQueue {
+  tail: Promise<SessionResponse>;
+  retryAfter: number;
+}
+const searchQueues = new WeakMap<WorkspaceSymbolSession, SearchQueue>();
+const START_RETRY_MS = 5_000;
+
+/** A slow indexer should not accumulate a workspace/symbol request for every
+ * keystroke. Serialize only symbol searches on this session, and check the
+ * caller's cancellation again just before starting or dispatching. Other
+ * LSP methods and other language servers remain independent. */
+function querySession(session: WorkspaceSymbolSession, root: string, query: string, signal: AbortSignal): Promise<SessionResponse> {
+  let queue = searchQueues.get(session);
+  if (!queue) {
+    queue = { tail: Promise.resolve({}), retryAfter: 0 };
+    searchQueues.set(session, queue);
+  }
+  const state = queue;
+  const task = state.tail.then(async (): Promise<SessionResponse> => {
+    if (signal.aborted) return {};
+    if (Date.now() < state.retryAfter) return { failed: true };
+    let caps: { workspaceSymbolProvider?: unknown } | null;
+    try {
+      caps = await session.start() as typeof caps;
+    } catch {
+      // Missing optional executables can otherwise produce a fresh startup
+      // error on every keystroke. A new session (e.g. after restart) is free
+      // to start immediately, and a request failure is never throttled.
+      state.retryAfter = Date.now() + START_RETRY_MS;
+      return { failed: true };
+    }
+    state.retryAfter = 0;
+    const provider = caps?.workspaceSymbolProvider;
+    if (signal.aborted || !(provider === true || (provider !== null && typeof provider === "object" && !Array.isArray(provider)))) return {};
+    try {
+      const response = await session.request<unknown>("workspace/symbol", { query });
+      return { supported: true, hits: workspaceSymbolHits(root, session.language, response) };
+    } catch {
+      return { failed: true };
+    }
+  });
+  state.tail = task;
+  return task;
+}
+
 /** Query only sessions belonging to this project and advertising the standard
  * workspaceSymbolProvider capability. One failing server must not hide the
  * results of another, and a superseded request cannot return stale results. */
@@ -89,18 +135,8 @@ export async function searchWorkspaceSymbols(
 ): Promise<WorkspaceSymbolSearchResult | undefined> {
   if (signal.aborted) return undefined;
   if (!query.trim()) return { providers: 0, failed: 0, hits: [] };
-  type Response = { supported?: boolean; failed?: boolean; hits?: WorkspaceSymbolHit[] };
-  const responses = await Promise.all(sessions.filter(session => session.root === root).map(async (session): Promise<Response> => {
-    try {
-      const caps = await session.start() as { workspaceSymbolProvider?: unknown } | null;
-      const provider = caps?.workspaceSymbolProvider;
-      if (signal.aborted || !(provider === true || (provider !== null && typeof provider === "object" && !Array.isArray(provider)))) return {};
-      const response = await session.request<unknown>("workspace/symbol", { query });
-      return { supported: true, hits: workspaceSymbolHits(root, session.language, response) };
-    } catch {
-      return { failed: true };
-    }
-  }));
+  const responses = await Promise.all([...new Set(sessions)].filter(session => session.root === root)
+    .map(session => querySession(session, root, query, signal)));
   if (signal.aborted) return undefined;
   const unique = new Map<string, WorkspaceSymbolHit>();
   for (const hit of responses.flatMap(response => response.hits ?? [])) {
