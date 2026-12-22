@@ -1,6 +1,7 @@
 import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState, Text } from "@codemirror/state";
+import { basicSetup } from "codemirror";
 import { EditorView } from "@codemirror/view";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(), emit: vi.fn(() => Promise.resolve()) }));
@@ -655,13 +656,22 @@ it("highlights only occurrences returned by the language server, not equal text"
   const { host } = fakeHost();
   vi.mocked(host.start).mockResolvedValue({ documentHighlightProvider: true });
   const position = (character: number) => ({ line: 0, character });
-  host.request = async <T,>(_root: string, _language: string, method: string) =>
-    (method === "textDocument/documentHighlight" ? [
+  let requests = 0;
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/documentHighlight") return null as T;
+    requests++;
+    return [
       { range: { start: position(0), end: position(6) }, kind: 3 },
       { range: { start: position(7), end: position(13) }, kind: 2 },
       { range: { start: position(90), end: position(100) } }, // invalid range
-    ] : null) as T;
-  const view = editor(host, "Reader Reader Reader");
+    ] as T;
+  };
+  const session = lspSession(host, "/w", "rust");
+  const parent = document.body.appendChild(document.createElement("div"));
+  const view = new EditorView({
+    state: EditorState.create({ doc: "Reader Reader Reader", extensions: [basicSetup, lspExtension(session, "/w/src/main.rs")] }),
+    parent,
+  });
   try {
     view.dispatch({ selection: { anchor: 2 } });
     await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(2));
@@ -669,7 +679,16 @@ it("highlights only occurrences returned by the language server, not equal text"
     expect(view.dom.querySelectorAll(".cm-lsp-highlight").item(1)?.textContent).toBe("Reader");
     view.dispatch({ selection: { anchor: 0, head: 6 } });
     expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(0);
-  } finally { view.destroy(); }
+    await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(2));
+    expect(view.dom.querySelectorAll(".cm-selectionMatch")).toHaveLength(0);
+    view.dispatch({ selection: { anchor: 6, head: 0 } });
+    await vi.waitFor(() => expect(view.dom.querySelectorAll(".cm-lsp-highlight")).toHaveLength(2));
+    const previous = requests;
+    view.dispatch({ selection: { anchor: 0, head: 3 } });
+    await vi.waitFor(() => expect(requests).toBeGreaterThan(previous));
+    await settle();
+    expect(view.dom.querySelectorAll(".cm-lsp-highlight,.cm-selectionMatch")).toHaveLength(0);
+  } finally { view.destroy(); parent.remove(); }
 });
 
 it("drops delayed occurrence results after the cursor moves", async () => {

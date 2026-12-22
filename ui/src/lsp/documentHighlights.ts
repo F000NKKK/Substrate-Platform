@@ -22,13 +22,18 @@ export const documentHighlights = StateField.define<DecorationSet>({
 
 /** Never clamp malformed server ranges to a different source character. */
 export function showDocumentHighlights(view: EditorView, result: readonly LspDocumentHighlight[] | null) {
-  const doc = view.state.doc;
+  const { doc, selection } = view.state;
   const marks = (result ?? []).flatMap(item => {
     const from = exactPositionOffset(doc, item?.range?.start);
     const to = exactPositionOffset(doc, item?.range?.end);
     if (from === undefined || to === undefined || from >= to) return [];
-    const kind = item.kind === 3 ? " cm-lsp-highlight-write" : "";
-    return [Decoration.mark({ class: "cm-lsp-highlight" + kind }).range(from, to)];
+    return [{ from, to, kind: item.kind }];
   });
-  view.dispatch({ effects: replaceHighlights.of(Decoration.set(marks, true)) });
+  // An arbitrary substring selection is not a symbol. Only display semantic
+  // matches for a nonempty selection when the server confirms its exact range.
+  const selected = selection.main;
+  const confirmed = selected.empty || marks.some(mark => mark.from === selected.from && mark.to === selected.to);
+  const decorations = confirmed ? marks.map(({ from, to, kind }) =>
+    Decoration.mark({ class: kind === 3 ? "cm-lsp-highlight cm-lsp-highlight-write" : "cm-lsp-highlight" }).range(from, to)) : [];
+  view.dispatch({ effects: replaceHighlights.of(Decoration.set(decorations, true)) });
 }

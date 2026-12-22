@@ -1,4 +1,5 @@
 import { indentUnit } from "@codemirror/language";
+import { highlightSelectionMatches } from "@codemirror/search";
 import { Prec, type Extension, type Text } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";
 import {
@@ -221,8 +222,9 @@ class DocumentSync {
     this.highlightTimer = undefined;
     if (this.stopped || !this.highlightSupported) return;
     const { doc, selection } = this.view.state;
-    if (selection.ranges.length !== 1 || !selection.main.empty) return;
-    const offset = selection.main.head;
+    if (selection.ranges.length !== 1) return;
+    if (doc.lineAt(selection.main.from).number !== doc.lineAt(selection.main.to).number) return;
+    const offset = selection.main.from;
     const current = () => !this.stopped && this.highlightEpoch === epoch
       && this.view.state.doc === doc && this.view.state.selection.eq(selection);
     this.highlightTimer = setTimeout(async () => {
@@ -483,7 +485,9 @@ export function lspExtension(
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
-  return [sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
+  // CodeMirror's basicSetup includes literal selection matching. An LSP
+  // document uses actual symbol occurrences instead, even for a selection.
+  return [highlightSelectionMatches({ maxMatches: 0 }), sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
     get complete() {
       if(capabilities.initialized&&!capabilities.completion)return undefined;
