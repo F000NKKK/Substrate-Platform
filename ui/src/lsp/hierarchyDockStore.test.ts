@@ -68,4 +68,53 @@ describe("hierarchy dock lifecycle", () => {
     setHierarchyExpanded(new Set([second.id]));
     expect(expand).toHaveBeenCalledTimes(1);
   });
+
+  it("debounces edits, keeps the dock identity and refreshes expanded roots using only fresh handles", async () => {
+    vi.useFakeTimers();
+    try {
+      const first = await root("first"), fresh = {...first, id: first.id + ":fresh", item: {...first.item, wire: {...first.item.wire, data: "new-server-handle"}}};
+      let notify = () => {}, live = true;
+      const oldExpand = vi.fn(async () => []), newExpand = vi.fn(async () => []);
+      const refresh = vi.fn(() => request([fresh], {expand: newExpand}));
+      const detach = vi.fn();
+      openDockHierarchy(request([first], {current: () => live, expand: oldExpand, refresh, subscribeRefresh: callback => {notify = callback; return detach;}}));
+      await vi.advanceTimersByTimeAsync(0);
+      const id = getDockHierarchy().id;
+      setHierarchyExpanded(new Set([first.id]));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(oldExpand).toHaveBeenCalledTimes(1);
+      live = false; notify();
+      await vi.advanceTimersByTimeAsync(200); notify();
+      await vi.advanceTimersByTimeAsync(379);
+      expect(refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(getDockHierarchy().id).toBe(id);
+      expect(getDockHierarchy().roots).toEqual([fresh]);
+      expect(getDockHierarchy().expanded.has(fresh.id)).toBe(true);
+      expect(newExpand).toHaveBeenCalledWith(fresh, expect.any(Function));
+      clearDockHierarchy(); expect(detach).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+  it("never publishes stale refresh replies and does not reopen a cleared pane", async () => {
+    vi.useFakeTimers();
+    try {
+      let notify = () => {}, oldLive = true, firstLive = true;
+      const initial = await root("initial"), latest = await root("latest"), late = deferred<HierarchyNode[]>();
+      let count = 0;
+      const refresh = vi.fn(() => ++count === 1 ? request([], {current: () => firstLive, prepare: () => late.promise}) : request([latest]));
+      const detach = vi.fn();
+      openDockHierarchy(request([initial], {current: () => oldLive, refresh, subscribeRefresh: callback => {notify = callback; return detach;}}));
+      await vi.advanceTimersByTimeAsync(0);
+      oldLive = false; notify(); await vi.advanceTimersByTimeAsync(380);
+      firstLive = false; notify(); await vi.advanceTimersByTimeAsync(380);
+      expect(getDockHierarchy().roots).toEqual([latest]);
+      late.resolve([initial]); await vi.advanceTimersByTimeAsync(0);
+      expect(getDockHierarchy().roots).toEqual([latest]);
+      notify(); clearDockHierarchy(); await vi.advanceTimersByTimeAsync(1000);
+      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(getDockHierarchy().request).toBeNull();
+      expect(detach).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
 });

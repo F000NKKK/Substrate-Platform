@@ -9,6 +9,8 @@ export interface DockHierarchyRequest {
   current(): boolean;
   prepare(current: () => boolean): Promise<HierarchyNode[] | undefined>;
   expand(node: HierarchyNode, current: () => boolean): Promise<HierarchyNode[] | undefined>;
+  subscribeRefresh?(notify: () => void): () => void;
+  refresh?(): DockHierarchyRequest | undefined;
 }
 export interface HierarchyBranch {
   readonly pending: boolean;
@@ -40,23 +42,73 @@ export function registerHierarchyDock(): () => void {
   let active = true;
   return () => { if (active) { active = false; if (!--hosts) clearDockHierarchy(); } };
 }
-export function clearDockHierarchy() { set(empty(++sequence)); }
-export function openDockHierarchy(request: DockHierarchyRequest): boolean {
-  if (!hierarchyDockAvailable()) return false;
-  const id = ++sequence;
+let unsubscribe: (() => void) | undefined;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+const REFRESH_DEBOUNCE_MS = 380;
+function stopRefresh() {
+  clearTimeout(refreshTimer); refreshTimer = undefined;
+  unsubscribe?.(); unsubscribe = undefined;
+}
+export function clearDockHierarchy() { stopRefresh(); set(empty(++sequence)); }
+
+function semanticKey(node: HierarchyNode): string {
+  const { sourceIdentity, name, kind, detail } = node.item;
+  return JSON.stringify([sourceIdentity, name, kind, detail]);
+}
+function restoredRoots(old: readonly HierarchyNode[], expanded: ReadonlySet<string>, fresh: readonly HierarchyNode[]): Set<string> {
+  // Match only unique, unchanged source identities, never replay old server data.
+  const keys = new Map<string, number>(), newKeys = new Map<string, number>();
+  for (const root of old) { const key = semanticKey(root); keys.set(key, (keys.get(key) ?? 0) + 1); }
+  for (const root of fresh) { const key = semanticKey(root); newKeys.set(key, (newKeys.get(key) ?? 0) + 1); }
+  const wanted = new Set(old.filter(root => expanded.has(root.id)).map(semanticKey));
+  return new Set(fresh.filter(root => {
+    const key = semanticKey(root);
+    return wanted.has(key) && keys.get(key) === 1 && newKeys.get(key) === 1 && !root.cycle;
+  }).map(root => root.id));
+}
+function prepare(id: number, request: DockHierarchyRequest, preserve: boolean) {
   const same = () => state.id === id && state.request === request;
   const current = () => same() && request.current();
-  set({ ...empty(id), request, pending: true });
+  const { roots, expanded, branches } = state;
+  set({ ...empty(id), request, pending: true, ...(preserve ? { roots, expanded, branches } : {}) });
   void (async () => {
     try {
-      const roots = await request.prepare(current);
+      const fresh = await request.prepare(current);
       if (!same()) return;
-      if (!current() || !roots) throw new Error(t("Source changed; reopen the hierarchy."));
-      set({ ...state, roots, pending: false });
+      if (!current() || !fresh) throw new Error(t("Source changed; reopen the hierarchy."));
+      const restored = preserve ? restoredRoots(roots, expanded, fresh) : new Set<string>();
+      set({ ...state, roots: fresh, expanded: restored, branches: new Map(), pending: false });
+      for (const rootId of restored) void expandNode(rootId);
     } catch (error) {
-      if (same()) set({ ...state, pending: false, error: errorText(error) });
+      if (same() && refreshTimer === undefined) set({ ...state, pending: false, error: errorText(error) });
     }
   })();
+}
+export function openDockHierarchy(request: DockHierarchyRequest): boolean {
+  if (!hierarchyDockAvailable()) return false;
+  stopRefresh();
+  const id = ++sequence;
+  if (request.subscribeRefresh && request.refresh) {
+    unsubscribe = request.subscribeRefresh(() => {
+      if (state.id !== id) return;
+      clearTimeout(refreshTimer);
+      // Old nodes immediately become non-navigable through request.current().
+      // Keep old root expansion intent until the next successful generation.
+      set({ ...state, pending: true, error: undefined });
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        if (state.id !== id) return;
+        const next = request.refresh?.();
+        if (!next) {
+          stopRefresh();
+          set({ ...state, pending: false, error: t("Source changed; reopen the hierarchy.") });
+          return;
+        }
+        prepare(id, next, true);
+      }, REFRESH_DEBOUNCE_MS);
+    });
+  }
+  prepare(id, request, false);
   return true;
 }
 function nodeWithId(id: string): HierarchyNode | undefined {
@@ -85,11 +137,11 @@ async function expandNode(nodeId: string) {
     if (!current() || !children) throw new Error(t("Source changed; reopen the hierarchy."));
     setBranch(nodeId, { pending: false, children });
   } catch (error) {
-    if (same()) setBranch(nodeId, { pending: false, error: errorText(error) });
+    if (same() && refreshTimer === undefined) setBranch(nodeId, { pending: false, error: errorText(error) });
   }
 }
 export function setHierarchyExpanded(ids: Set<string>) {
-  if (!state.request?.current()) return;
+  if (state.pending || !state.request?.current()) return;
   const added = [...ids].filter(id => !state.expanded.has(id));
   set({ ...state, expanded: new Set(ids) });
   for (const id of added) void expandNode(id);

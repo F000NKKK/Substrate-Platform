@@ -74,7 +74,7 @@ export function HierarchyPanel() {
   const request = hierarchy.request, stale = !!request && !request.current();
   const nodes = useMemo(() => treeNodes(hierarchy.roots, hierarchy.branches, t), [hierarchy.roots, hierarchy.branches, t]);
   const activate = (row: Row) => {
-    if (!request?.current() || getDockHierarchy().id !== hierarchy.id) return;
+    if (hierarchy.pending || !request?.current() || getDockHierarchy().id !== hierarchy.id || getDockHierarchy().request !== request) return;
     const location = "node" in row ? hierarchyLocation(row.node) : hierarchySiteLocation(row.site);
     const range = "node" in row ? row.node.item.selectionRange : row.site.range;
     const editor = getEditorView(location.path);
@@ -87,12 +87,13 @@ export function HierarchyPanel() {
     openFile(location);
   };
   const message = !request ? t("Choose a symbol to view its hierarchy.")
-    : stale ? t("Source changed; reopen the hierarchy.")
-    : hierarchy.error || (hierarchy.pending ? t("Loading…") : !nodes.length ? t("No hierarchy items.") : undefined);
-  return <section className="sp-hierarchy-panel">
+    : hierarchy.pending ? (nodes.length ? undefined : t("Loading…"))
+    : hierarchy.error || (stale ? t("Source changed; reopen the hierarchy.") : !nodes.length ? t("No hierarchy items.") : undefined);
+  return <section className="sp-hierarchy-panel" aria-busy={hierarchy.pending}>
     <Toolbar>
       <ToolbarLabel>{request ? directionLabel(request.direction, t) : t("Hierarchy")}</ToolbarLabel>
       <Spacer />
+      {hierarchy.pending && nodes.length > 0 && <ToolbarLabel>{t("Loading…")}</ToolbarLabel>}
       <ToolbarButton icon="trash" label="Clear All" disabled={!request} onClick={clearDockHierarchy} />
     </Toolbar>
     {message ? <div className="sp-hierarchy-message" role="status">{message}</div>
