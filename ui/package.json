@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bench": "vitest bench --run",
-    "test:layout": "node e2e/layout.mjs"
+    "test:layout": "node e2e/layout.mjs",
+    "test:document-outline": "node e2e/documentOutline.mjs"
   },
   "peerDependencies": {
     "react": "^19",
@@ -55,6 +56,7 @@
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
     "typescript": "~7.0.2",
+    "vite": "8.4.2",
     "vitest": "^5.1.2"
   }
 }
