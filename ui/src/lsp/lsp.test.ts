@@ -221,6 +221,17 @@ describe("convert", () => {
     expect(toOpenRequest([{ targetUri: "file:///w/lib.rs", targetRange: range }])).toEqual({ path: "/w/lib.rs", line: 5, column: 3 });
     expect(toOpenRequest(null)).toBeUndefined();
   });
+
+  it("ignores malformed and non-file definition targets without losing a valid target", () => {
+    const range = { start: { line: 4, character: 2 }, end: { line: 4, character: 6 } };
+    expect(toOpenRequest([
+      { uri: "file:///w/bad.rs", range: { ...range, start: { line: -1, character: 2 } } },
+      { uri: "https://example.com/a", range },
+      { uri: "file:///w/good.rs", range },
+    ])).toEqual({ path: "/w/good.rs", line: 5, column: 3 });
+    expect(toOpenRequest({ uri: "file:///w/bad.rs", range: { ...range, start: { line: 4, character: 9 } } })).toBeUndefined();
+    expect(toOpenRequest({ uri: "file:///w/bad.rs" } as Parameters<typeof toOpenRequest>[0])).toBeUndefined();
+  });
 });
 
 describe("languageFor", () => {
@@ -733,6 +744,40 @@ it("does not navigate on a definition reply from an edited buffer", async () => 
     finish({ uri: "file:///w/old.rs", range: { start: {line: 0, character: 0}, end: {line: 0, character: 6} } });
     await settle();
     expect(opened).toEqual([]);
+  } finally { stop(); view.destroy(); }
+});
+
+it("only follows the newest F12 reply and ignores navigation after the cursor moves", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ definitionProvider: true });
+  const replies: ((value: unknown) => void)[] = [];
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    if (method !== "textDocument/definition") return null as T;
+    return new Promise<T>(resolve => { replies.push(value => resolve(value as T)); });
+  };
+  const view = editor(host, "Reader Other");
+  const opened: FileOpenRequest[] = [];
+  const stop = onOpenFileRequest(request => opened.push(request));
+  const result = (name: string) => ({ uri: "file:///w/" + name + ".rs", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } } });
+  const f12 = () => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", bubbles: true }));
+  try {
+    view.dispatch({ selection: { anchor: 2 } });
+    f12();
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    f12();
+    await vi.waitFor(() => expect(replies).toHaveLength(2));
+    replies[1](result("new"));
+    await vi.waitFor(() => expect(opened).toEqual([{ path: "/w/new.rs", line: 1, column: 1 }]));
+    replies[0](result("old"));
+    await settle();
+    expect(opened).toHaveLength(1);
+
+    f12();
+    await vi.waitFor(() => expect(replies).toHaveLength(3));
+    view.dispatch({ selection: { anchor: 9 } });
+    replies[2](result("late"));
+    await settle();
+    expect(opened).toHaveLength(1);
   } finally { stop(); view.destroy(); }
 });
 

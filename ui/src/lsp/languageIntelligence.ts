@@ -242,7 +242,11 @@ export async function formatLanguageDocument(view: EditorView, selection=false):
   }
 }
 
+// A slow reply must never steal the cursor after another navigation request.
+const definitionRequests = new WeakMap<EditorView, object>();
 export function goToDefinition(view: EditorView, position = view.state.selection.main.head, keyboard = true): boolean {
+  const request = {};
+  definitionRequests.set(view, request);
   const cached = symbolDefinitionAt(view, position, keyboard);
   if (cached) {
     applyDefinition(view, cached);
@@ -250,12 +254,15 @@ export function goToDefinition(view: EditorView, position = view.state.selection
   }
   const registrations = view.state.facet(registry);
   if (!registrations.some(({ provider }) => provider.definition)) return false;
-  const doc = view.state.doc;
+  const { doc, selection } = view.state;
   const input = { view, offset: position, text: doc.toString() };
+  const current = () => definitionRequests.get(view) === request && view.state.doc === doc
+    && view.state.selection.eq(selection) && view.dom.isConnected && view.state.facet(registry) === registrations;
   void (async () => {
     for (const { provider } of registrations) {
+      if (!current()) return;
       const result = await provider.definition?.(input).catch(() => undefined);
-      if (view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations) return;
+      if (!current()) return;
       if (result) {
         applyDefinition(view, result);
         return;

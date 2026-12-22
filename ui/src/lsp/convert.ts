@@ -309,22 +309,34 @@ export function toCompletions(
 
 export type LspDefinition = LspLocation | LspLocation[] | LspLocationLink[] | null;
 
-/** A single unambiguous definition pointing at an existing offset in this document. */
-export function localDefinitionOffset(result: LspDefinition, uri: string, doc: Text): number | undefined {
-  const target = Array.isArray(result) ? (result.length === 1 ? result[0] : undefined) : result;
-  if (!target) return;
-  if ("targetUri" in target) {
-    if (target.targetUri === uri) return exactPositionOffset(doc, (target.targetSelectionRange ?? target.targetRange).start);
-  } else if (target.uri === uri) return exactPositionOffset(doc, target.range.start);
+/** Reject malformed protocol targets instead of navigating to invalid offsets.
+ * File existence and UTF-16 boundaries are checked wherever source is loaded. */
+function definitionTarget(raw: unknown): { uri: string; range: LspRange } | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const target = raw as Partial<LspLocation & LspLocationLink>;
+  const uri = target.targetUri ?? target.uri;
+  const range = target.targetSelectionRange ?? target.targetRange ?? target.range;
+  if (typeof uri !== "string" || !range?.start || !range.end) return undefined;
+  const { start, end } = range;
+  if (![start.line, start.character, end.line, end.character].every(value =>
+    Number.isSafeInteger(value) && value >= 0 && value < Number.MAX_SAFE_INTEGER)
+    || end.line < start.line || (end.line === start.line && end.character < start.character)) return undefined;
+  return { uri, range };
 }
 
-/** Where a `definition` answer points — its first target — as an "open this file" request. */
+/** A single unambiguous definition pointing at an existing offset in this document. */
+export function localDefinitionOffset(result: LspDefinition, uri: string, doc: Text): number | undefined {
+  const target = definitionTarget(Array.isArray(result) ? (result.length === 1 ? result[0] : undefined) : result);
+  return target?.uri === uri ? exactPositionOffset(doc, target.range.start) : undefined;
+}
+
+/** Where a definition answer points: the first valid file target. */
 export function toOpenRequest(result: LspDefinition): FileOpenRequest | undefined {
-  const first = Array.isArray(result) ? result[0] : result;
-  if (!first) return undefined;
-  const uri = "targetUri" in first ? first.targetUri : first.uri;
-  const range = "targetUri" in first ? (first.targetSelectionRange ?? first.targetRange) : first.range;
-  const path = pathFromUri(uri);
-  if (path === undefined) return undefined;
-  return { path, line: range.start.line + 1, column: range.start.character + 1 };
+  for (const raw of Array.isArray(result) ? result : [result]) {
+    const target = definitionTarget(raw);
+    if (!target) continue;
+    const path = pathFromUri(target.uri);
+    if (path !== undefined) return { path, line: target.range.start.line + 1, column: target.range.start.character + 1 };
+  }
+  return undefined;
 }
