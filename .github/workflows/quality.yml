@@ -40,6 +40,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      # Packaging verifies the minimal default build; independently optional
+      # LSP and filesystem commands must also compile without each other.
+      - name: Check minimal and independent Tauri plugin features
+        run: |
+          cargo check --locked -p tauri-plugin-substrate --no-default-features
+          cargo check --locked -p tauri-plugin-substrate --no-default-features --features fs
+          cargo check --locked -p tauri-plugin-substrate --no-default-features --features lsp
       - name: Craftbook policy and dependency checks
         uses: F000NKKK/Craftbook@v2.0.0-rc9
         with:
