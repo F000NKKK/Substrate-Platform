@@ -639,7 +639,9 @@ fn rust_analyzer_extracts_module_and_generates_trait_plain_text() {
             },
         )
         .expect("initialize with resource support");
-    client.did_open(&main, "rust", 1, text).expect("open fixture");
+    client
+        .did_open(&main, "rust", 1, text)
+        .expect("open fixture");
     verify_module_resource_edit(&client, &main, text);
     verify_generated_trait(&client, &main);
     client.shutdown();
