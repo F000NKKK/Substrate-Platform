@@ -270,6 +270,29 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("reviews structural same-file contracts before applying",async()=>{
+    const source="class Probe {}";
+    const {host}=fakeHost({"textDocument/codeAction":[{
+      title:"Extract interface IProbe",kind:"refactor.extract.interface",edit:{changes:{"file:///w/src/main.rs":[
+        {range:{start:{line:0,character:11},end:{line:0,character:11}},newText:" : IProbe"},
+        {range:{start:{line:0,character:source.length},end:{line:0,character:source.length}},newText:"\ninterface IProbe {}"},
+      ]}},
+    }]});
+    vi.mocked(host.start).mockResolvedValue({codeActionProvider:true});
+    const dispose=registerRenameDock(),view=editor(host,source);
+    try {
+      await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
+      showCodeActions(view);
+      await vi.waitFor(()=>expect(view.state.field(codeActionMenu)?.items[0]?.label).toBe("Extract interface IProbe"));
+      view.state.field(codeActionMenu)?.items[0]?.onSelect?.();
+      await vi.waitFor(()=>expect(getDockRename().edits).toHaveLength(1));
+      expect(view.state.doc.toString()).toBe(source);
+      expect(getDockRename().request?.caption).toBe("Extract interface IProbe");
+      expect(await applyDockRename()).toBe(true);
+      expect(view.state.doc.toString()).toBe("class Probe : IProbe {}\ninterface IProbe {}");
+    }finally{cancelDockRename();dispose();view.destroy();}
+  });
+
   it.each(["apply","collision","cancel","stale"] as const)("previews a new resource before %s",async(mode)=>{
     const source="mod child { pub fn f() {} }";
     const uri="file:///w/src/main.rs",newUri="file:///w/src/child.rs";

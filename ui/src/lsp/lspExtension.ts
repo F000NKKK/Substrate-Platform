@@ -753,18 +753,22 @@ export function lspExtension(
           };
           const edits=await requestWorkspaceRename(session,view,snapshots,current,checkedQuery,workspace);
           if(!edits?.length&&!creation)throw new Error(t("The language server did not return code action edits."));
-          if(!creation){await applyRenamePlan(edits??[],current);return;}
-          const valid=()=>current()&&!getEditorView(creation.path);
-          const created:RenameDocumentEdit={...diskRenameBuffer(view,creation.path,"",workspace!,1),uri:creation.uri,created:true,changes:[{from:0,to:0,insert:creation.contents}]};
-          const preview=[...(edits??[]),created];
-          if(!openDockRename({view,placeholder:"",fixedName:creation.path,caption:action.title,current:valid,onFinish:()=>{},
+          const reviewedEdits=edits??[];
+          // Structural contracts and multi-file edits deserve the same
+          // explicit review as creation; simple local assists remain immediate.
+          const structural=action.kind==="refactor.extract.interface"||action.kind==="refactor.rewrite.pullMemberUp";
+          if(!creation&&!structural&&reviewedEdits.length<=1){await applyRenamePlan(reviewedEdits,current);return;}
+          const valid=()=>current()&&(!creation||!getEditorView(creation.path));
+          const created:RenameDocumentEdit|undefined=creation?{...diskRenameBuffer(view,creation.path,"",workspace!,1),uri:creation.uri,created:true,changes:[{from:0,to:0,insert:creation.contents}]}:undefined;
+          const preview=created?[...reviewedEdits,created]:reviewedEdits;
+          if(!openDockRename({view,placeholder:"",fixedName:creation?.path??path,caption:action.title,current:valid,onFinish:()=>{},
             async request(){if(!valid())throw new Error(t("Source changed; repeat the code action."));return preview;},
             async apply(reviewed){
               if(reviewed!==preview||!valid()||!await confirmed())throw new Error(t("Source changed; repeat the code action."));
-              await applyRenamePlan(reviewed.filter(edit=>!edit.created),valid,async()=>{
+              await applyRenamePlan(reviewed.filter(edit=>!edit.created),valid,creation?async()=>{
                 if(getEditorView(creation.path))throw new Error(t("Source changed; repeat the code action."));
                 await workspace!.create!(creation.path,creation.contents);
-              });
+              }:undefined);
             },
           }))throw new Error(t("Rename contains unsupported or stale file changes."));
           await previewDockRename();

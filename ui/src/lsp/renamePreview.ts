@@ -1,3 +1,4 @@
+import { Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
 import type { RenameDocumentEdit } from "./rename";
@@ -7,9 +8,22 @@ import { sourceFragment, renamedSymbolClass, previewSource } from "./sourceFragm
 function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?: (edit: RenameDocumentEdit, from: number) => void) {
   const viewState=edit.view.state;
   const source=edit.disk?previewSource(viewState,edit.doc,edit.disk.semantic):undefined;
-  for (const change of edit.changes) {
+  // Parse the proposed complete source once per expanded file. New
+  // declarations earn lexical highlighting without pretending that an
+  // analyzer has already classified the not-yet-applied document.
+  const insertions=edit.changes.map(change=>Text.of(change.insert.split(/\r\n|\r|\n/)));
+  let changed=edit.doc;
+  for(let i=edit.changes.length-1;i>=0;i--){
+    const change=edit.changes[i];
+    changed=changed.replace(change.from,change.to,insertions[i]);
+  }
+  const proposed=previewSource(viewState,changed);
+  let shift=0;
+  for (const [i,change] of edit.changes.entries()) {
+    const insertedFrom=change.from+shift,insertedTo=insertedFrom+insertions[i].length;
+    shift+=insertions[i].length-(change.to-change.from);
     const row = parent.appendChild(document.createElement("div"));
-    row.className = "sp-rename-change";
+    row.className = edit.created ? "sp-rename-change sp-rename-change--created" : "sp-rename-change";
     if(navigate&&!edit.created){
       row.tabIndex=0;
       row.setAttribute("role","button");
@@ -41,7 +55,7 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
       else {
         const role=valid && renamedSymbolClass(state,change.from,change.to,source);
         if (role) { const token=marked.appendChild(document.createElement("span"));token.className=role;token.textContent=replacement; }
-        else marked.textContent=replacement;
+        else marked.append(sourceFragment(state,insertedFrom,insertedTo,proposed));
       }
       if (withinLine) append(tokens,change.to,line.to);
     };
@@ -99,7 +113,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
       renderChanges(edit,section,navigate);
     };
     section.addEventListener("toggle",reveal);
-    section.open = index === 0;
+    section.open = index === 0 || edit.created === true;
     reveal();
   }
   return panel;

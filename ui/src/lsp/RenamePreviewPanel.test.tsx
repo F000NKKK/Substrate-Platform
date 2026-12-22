@@ -1,5 +1,9 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { rust } from "@codemirror/lang-rust";
+import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { diskRenameBuffer } from "./rename";
+import { renamePreview } from "./renamePreview";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { expect,it } from "vitest";
@@ -81,4 +85,24 @@ it("places expand and collapse in the dock header without a separate controls st
     await act(async()=>collapse.click());
     expect(groups.map(group=>group.open)).toEqual([false,false]);
   } finally { await act(async()=>root.unmount());editor.destroy();container.remove(); }
+});
+
+it("shows new file contents immediately and lexically highlights proposed source",()=>{
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({
+    doc:"mod child { pub fn greet() -> u32 { 42 } }",
+    extensions:[rust(),syntaxHighlighting(defaultHighlightStyle)],
+  })});
+  try {
+    const host={read:async()=>"",replace:async()=>{}};
+    const panel=renamePreview([
+      {view:editor,doc:editor.state.doc,version:1,uri:uriFromPath("/work/main.rs"),changes:[{from:0,to:editor.state.doc.length,insert:"mod child;"}]},
+      {...diskRenameBuffer(editor,"/work/child.rs","",host,1),uri:uriFromPath("/work/child.rs"),created:true,changes:[{from:0,to:0,insert:"pub fn greet() -> u32 { 42 }\n"}]},
+    ],editor);
+    const group=[...panel.querySelectorAll<HTMLDetailsElement>(".sp-rename-file-group")].find(node=>node.querySelector(".sp-rename-file-storage")?.textContent==="New File")!;
+    expect(group.open).toBe(true);
+    expect(group.querySelector("ins")?.textContent).toBe("pub fn greet() -> u32 { 42 }\n");
+    expect(group.querySelector("ins span")).not.toBeNull();
+    expect(group.querySelector("del")).toBeNull();
+    expect(group.querySelector(".sp-rename-change--created")).not.toBeNull();
+  }finally{editor.destroy();}
 });

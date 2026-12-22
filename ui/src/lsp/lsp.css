@@ -486,6 +486,7 @@
 .sp-rename-dock-results { container-type: inline-size; }
 @container (min-width: 720px) {
   .sp-rename-dock-results .sp-rename-change { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-space-md); }
+  .sp-rename-dock-results .sp-rename-change--created { grid-template-columns: minmax(0, 1fr); }
 }
 .sp-rename-code-theme { display: inline !important; background: transparent !important; font: inherit !important; }
 .sp-rename-file-storage {
