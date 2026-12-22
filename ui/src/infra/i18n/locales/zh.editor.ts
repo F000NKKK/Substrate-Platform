@@ -90,6 +90,8 @@ registerTranslations(ZH, {
 registerTranslations(ZH, {
   "Quick Actions and Refactorings": "快速操作和重构",
   "Go To Definition": "转到定义",
+  "Go To Type Definition": "转到类型定义",
+  "Go To Implementation": "转到实现",
   "Complete Word": "完成单词",
   "Parameter Info": "参数信息",
   "Format Document": "格式化文档",

@@ -53,7 +53,9 @@ export function FindResultsPanel() {
   if (results.replaced) {
     summary = t("Total replaced: {total}  Matching files: {files}", { total: results.replacedTotal, files: results.replaced.length });
   } else if (results.references && !results.running && !results.error) {
-    summary = t("References: {count}  Matching files: {files}", { count: results.references.count, files: results.files.length });
+    summary = results.references.kind === "locations"
+      ? t("Locations: {count}  Matching files: {files}", { count: results.references.count, files: results.files.length })
+      : t("References: {count}  Matching files: {files}", { count: results.references.count, files: results.files.length });
   } else if (results.summary) {
     const s = results.summary;
     summary = t("Matching lines: {lines}  Matching files: {files}  Total files searched: {searched}", {

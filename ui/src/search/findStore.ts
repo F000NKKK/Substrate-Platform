@@ -75,7 +75,7 @@ export interface FindResultsState {
   replacedTotal: number;
   error: string | null;
   /** Semantic location results, rather than a text-search summary. */
-  references: { id: number; count: number } | null;
+  references: { id: number; count: number; kind?: "locations" } | null;
 }
 
 export interface ReferenceHit extends FindHit {
@@ -179,12 +179,12 @@ export function showReplaceResults(caption: string, root: string | null, summary
 
 /** A semantic search shares the existing results panel and cancellation/order
  * semantics, but never claims a text match or an unknown number of files scanned. */
-export function beginReferenceSearch(caption: string): { id: number; signal: AbortSignal } {
+export function beginReferenceSearch(caption: string, kind?: "locations"): { id: number; signal: AbortSignal } {
   cancelFind();
   const id = nextSearchId++;
   currentSearch = id;
   referenceAbort = new AbortController();
-  set({ ...EMPTY, caption, running: true, references: { id, count: 0 } });
+  set({ ...EMPTY, caption, running: true, references: { id, count: 0, ...(kind ? { kind } : {}) } });
   return { id, signal: referenceAbort.signal };
 }
 
@@ -202,7 +202,7 @@ export function completeReferenceSearch(id: number, root: string | null, hits: r
   }
   const groups = [...files.values()].sort((a,b) => a.relPath.localeCompare(b.relPath));
   for (const file of groups) file.hits.sort((a,b) => a.line-b.line || a.column-b.column);
-  set({ running: false, files: groups, references: { id, count: hits.length } });
+  set({ running: false, files: groups, references: { id, count: hits.length, ...(state.references?.kind ? { kind: state.references.kind } : {}) } });
 }
 
 export function failReferenceSearch(id: number, error: string): void {

@@ -96,6 +96,8 @@ registerTranslations(RU, { "The image could not be loaded: {error}": "Не уд�
 registerTranslations(RU, {
   "Quick Actions and Refactorings": "Быстрые действия и рефакторинг",
   "Go To Definition": "Перейти к определению",
+  "Go To Type Definition": "Перейти к определению типа",
+  "Go To Implementation": "Перейти к реализации",
   "Complete Word": "Завершить слово",
   "Parameter Info": "Сведения о параметрах",
   "Format Document": "Форматировать документ",

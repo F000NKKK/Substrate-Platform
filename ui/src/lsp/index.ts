@@ -10,7 +10,7 @@ export { uriFromPath, pathFromUri } from "./uri";
 
 export { hoverDocumentation } from "./hoverDocumentation";
 export { documentationLanguageAliases } from "./documentationCode";
-export { languageIntelligence, languageCompletionSource, canFindReferences, findReferences, canRenameSymbol, renameSymbol } from "./languageIntelligence";
+export { languageIntelligence, languageCompletionSource, canFindReferences, findReferences, canRenameSymbol, renameSymbol, canGoToTypeDefinition, canGoToImplementation, goToTypeDefinition, goToImplementation } from "./languageIntelligence";
 export type { LanguageIntelligenceProvider, LanguageRequest, CompletionRequest, ReferenceRequest } from "./languageIntelligence";
 export { completionSymbolIcon, languageSymbolTheme, languageSymbols, showLanguageSymbols, symbolDocumentationAt } from "./languageSymbols";
 export type { SymbolRange, SymbolRole } from "./languageSymbols";

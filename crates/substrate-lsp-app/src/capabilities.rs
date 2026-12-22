@@ -32,6 +32,8 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
                 },
             },
             "definition": { "linkSupport": true },
+            "typeDefinition": { "linkSupport": true },
+            "implementation": { "linkSupport": true },
             "references": {},
             "documentHighlight": {},
             "codeLens": { "dynamicRegistration": false },

@@ -1271,3 +1271,54 @@ it("reports server messages and progress once per active workspace, even while O
   expect(getOutputBuffer(events.ideOutput)).toHaveLength(4);
   clearOutputBuffer(events.ideOutput);
 });
+
+it("navigates to a server-provided type and shows all implementations without jumping to an arbitrary one", async () => {
+  const { host } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ definitionProvider: true, typeDefinitionProvider: true, implementationProvider: true });
+  const range = (line: number, character: number) => ({ start: { line, character }, end: { line, character: character + 6 } });
+  const type = { targetUri: "file:///other/type.rs", targetRange: range(1, 0), targetSelectionRange: range(1, 3) };
+  const implementations = [
+    { uri: "file:///w/src/main.rs", range: range(0, 0) },
+    { uri: "file:///other/impl.rs", range: range(4, 2) },
+    { uri: "file:///other/impl.rs", range: range(4, 2) },
+  ];
+  const methods: string[] = [];
+  host.request = async <T,>(_root: string, _language: string, method: string) => {
+    methods.push(method);
+    return (method === "textDocument/typeDefinition" ? [type] : method === "textDocument/implementation" ? implementations : null) as T;
+  };
+  const { goToTypeDefinition, goToImplementation, canGoToImplementation } = await import("./languageIntelligence");
+  const { getFindResults, clearFindResults } = await import("../search/findStore");
+  const view = editor(host, "Reader");
+  const opened: FileOpenRequest[] = [];
+  const stop = onOpenFileRequest(request => opened.push(request));
+  try {
+    await settle();
+    expect(canGoToImplementation(view)).toBe(true);
+    expect(goToTypeDefinition(view, 2)).toBe(true);
+    await vi.waitFor(() => expect(opened).toEqual([{ path: "/other/type.rs", line: 2, column: 4 }]));
+    expect(goToImplementation(view, 2)).toBe(true);
+    await vi.waitFor(() => expect(getFindResults().references?.count).toBe(2));
+    expect(getFindResults().references?.kind).toBe("locations");
+    expect(getFindResults().files.find(f => f.path === "/w/src/main.rs")?.hits[0]).toMatchObject({ line: 1, column: 1, text: "Reader", ranges: [[0, 6]] });
+    expect(getFindResults().files.find(f => f.path === "/other/impl.rs")?.hits[0]).toMatchObject({ line: 5, column: 3 });
+    expect(opened).toHaveLength(1);
+    expect(methods).toContain("textDocument/typeDefinition");
+    expect(methods).toContain("textDocument/implementation");
+  } finally { stop(); clearFindResults(); view.destroy(); }
+});
+
+it("does not request unadvertised navigation capabilities", async () => {
+  const { host, calls } = fakeHost();
+  const view = editor(host, "Reader");
+  const { canGoToTypeDefinition, canGoToImplementation, goToTypeDefinition, goToImplementation } = await import("./languageIntelligence");
+  try {
+    await vi.waitFor(() => expect(calls.some(call => call.startsWith("didOpen"))).toBe(true));
+    expect(canGoToTypeDefinition(view)).toBe(false);
+    expect(canGoToImplementation(view)).toBe(false);
+    expect(goToTypeDefinition(view)).toBe(false);
+    expect(goToImplementation(view)).toBe(false);
+    expect(calls).not.toContain("request textDocument/typeDefinition");
+    expect(calls).not.toContain("request textDocument/implementation");
+  } finally { view.destroy(); }
+});

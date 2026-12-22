@@ -32,6 +32,7 @@ registerTranslations(ZH, {
   "Rename applied · Edits: {count} · Files: {files}": "已重命名 · 更改：{count} · 文件：{files}",
   "Find All References": "查找所有引用",
   "References to {symbol}": "对 {symbol} 的引用",
+  "Locations: {count}  Matching files: {files}": "位置：{count}，匹配文件：{files}",
   "References: {count}  Matching files: {files}": "引用：{count}，匹配文件：{files}",
   "Source changed; repeat the reference search.": "源代码已更改，请重新查找引用。",
   "The language server did not return references.": "语言服务器未返回引用。",

@@ -36,6 +36,7 @@ registerTranslations(RU, {
   "Rename applied · Edits: {count} · Files: {files}": "Переименовано · Изменений: {count} · Файлов: {files}",
   "Find All References": "Найти все ссылки",
   "References to {symbol}": "Ссылки на {symbol}",
+  "Locations: {count}  Matching files: {files}": "Расположений: {count}  Файлов: {files}",
   "References: {count}  Matching files: {files}": "Ссылок: {count}  Файлов: {files}",
   "Source changed; repeat the reference search.": "Исходный код изменился; повторите поиск ссылок.",
   "The language server did not return references.": "Языковой сервер не вернул ссылки.",

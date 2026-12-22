@@ -35,6 +35,8 @@ it("replaces the native menu, preserves a right-clicked selection, and runs edit
     expect(m.view.state.selection.main.from).toBe(0);
     expect(m.view.state.selection.main.to).toBe(3);
     expect(m.get("Go To Definition").disabled).toBe(true);
+    expect(m.get("Go To Type Definition").disabled).toBe(true);
+    expect(m.get("Go To Implementation").disabled).toBe(true);
     expect(m.get("Copy").disabled).toBe(false);
     await act(async()=>m.get("Copy").click());
     expect(copied).toHaveBeenCalledWith("one");
@@ -49,16 +51,22 @@ it("replaces the native menu, preserves a right-clicked selection, and runs edit
 
 it("uses the current analyzer's capabilities and appends host actions",async()=>{
   const definition=vi.fn(async()=>({from:0,to:3}));
+  const typeDefinition=vi.fn(async()=>({from:4,to:7}));
   const format=vi.fn(async()=>[{from:0,to:3,insert:"ONE"}]);
   const host=vi.fn();
-  const m=await mount({extensions:[languageIntelligence({definition,format})],contextMenu:()=>[{label:"Host action",onSelect:host}]});
+  const m=await mount({extensions:[languageIntelligence({definition,typeDefinition,format})],contextMenu:()=>[{label:"Host action",onSelect:host}]});
   try{
     await m.open(5);
     expect(m.get("Go To Definition").disabled).toBe(false);
+    expect(m.get("Go To Type Definition").disabled).toBe(false);
+    expect(m.get("Go To Implementation").disabled).toBe(true);
     expect(m.get("Find All References").disabled).toBe(true);
     expect(m.get("Format Document").disabled).toBe(false);
     await act(async()=>m.get("Go To Definition").click());
     expect(definition).toHaveBeenCalledWith(expect.objectContaining({offset:5}));
+    await m.open(1);
+    await act(async()=>m.get("Go To Type Definition").click());
+    expect(typeDefinition).toHaveBeenCalledWith(expect.objectContaining({offset:1}));
     await m.open(1);
     await act(async()=>m.get("Format Document").click());
     expect(m.view.state.doc.toString()).toBe("ONE two");

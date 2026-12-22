@@ -46,7 +46,7 @@ export interface LanguageHover {
   source?: DeclarationSource;
 }
 
-export type LanguageDefinition = { open: FileOpenRequest } | { from: number; to: number };
+export type LanguageDefinition = { open: FileOpenRequest } | { from: number; to: number } | { locations: { root: string; hits: ReferenceHit[] }; caption: string };
 
 export interface LanguageIntelligenceProvider {
   /** Character sequences that request completion even without an identifier. */
@@ -56,6 +56,8 @@ export interface LanguageIntelligenceProvider {
   signatures?(request: SignatureRequest): Promise<LanguageSignature | null>;
   hover?(request: LanguageRequest): Promise<LanguageHover | null>;
   definition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  typeDefinition?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
+  implementation?(request: LanguageRequest): Promise<LanguageDefinition | undefined>;
   prepareRename?(request: LanguageRequest): Promise<RenamePreparation | null>;
   documentSymbols?: DocumentSymbolProvider;
   references?(request: ReferenceRequest): Promise<{ root: string; hits: ReferenceHit[] } | undefined>;
@@ -107,7 +109,10 @@ function completionSource(providers: (state: EditorState) => Providers) {
 
 function applyDefinition(view: EditorView, definition: LanguageDefinition) {
   if ("open" in definition) openFile(definition.open);
-  else view.dispatch({
+  else if ("locations" in definition) {
+    const { id } = beginReferenceSearch(definition.caption, "locations");
+    completeReferenceSearch(id, definition.locations.root, definition.locations.hits);
+  } else view.dispatch({
     selection: { anchor: definition.from, head: definition.to },
     effects: EditorView.scrollIntoView(definition.from, { y: "center" }),
   });
@@ -244,16 +249,31 @@ export async function formatLanguageDocument(view: EditorView, selection=false):
 
 // A slow reply must never steal the cursor after another navigation request.
 const definitionRequests = new WeakMap<EditorView, object>();
+type NavigationKind = "definition" | "typeDefinition" | "implementation";
+export function canGoToTypeDefinition(view: EditorView): boolean {
+  return view.state.facet(registry).some(({ provider }) => !!provider.typeDefinition);
+}
+export function canGoToImplementation(view: EditorView): boolean {
+  return view.state.facet(registry).some(({ provider }) => !!provider.implementation);
+}
+export const goToTypeDefinition = (view: EditorView, position = view.state.selection.main.head): boolean =>
+  navigate(view, "typeDefinition", position);
+export const goToImplementation = (view: EditorView, position = view.state.selection.main.head): boolean =>
+  navigate(view, "implementation", position);
 export function goToDefinition(view: EditorView, position = view.state.selection.main.head, keyboard = true): boolean {
+  return navigate(view, "definition", position, keyboard);
+}
+
+function navigate(view: EditorView, kind: NavigationKind, position: number, keyboard = true): boolean {
   const request = {};
   definitionRequests.set(view, request);
-  const cached = symbolDefinitionAt(view, position, keyboard);
+  const cached = kind === "definition" ? symbolDefinitionAt(view, position, keyboard) : undefined;
   if (cached) {
     applyDefinition(view, cached);
     return true;
   }
   const registrations = view.state.facet(registry);
-  if (!registrations.some(({ provider }) => provider.definition)) return false;
+  if (!registrations.some(({ provider }) => provider[kind])) return false;
   const { doc, selection } = view.state;
   const input = { view, offset: position, text: doc.toString() };
   const current = () => definitionRequests.get(view) === request && view.state.doc === doc
@@ -261,7 +281,7 @@ export function goToDefinition(view: EditorView, position = view.state.selection
   void (async () => {
     for (const { provider } of registrations) {
       if (!current()) return;
-      const result = await provider.definition?.(input).catch(() => undefined);
+      const result = await provider[kind]?.(input).catch(() => undefined);
       if (!current()) return;
       if (result) {
         applyDefinition(view, result);
@@ -325,6 +345,7 @@ function sharedLanguageIntelligence(): Extension {
       { key: "F2", run: renameSymbol },
       { key: "Mod-r Mod-r", run: renameSymbol },
       { key: "F12", run: (view) => goToDefinition(view) },
+      { key: "Mod-F12", run: goToImplementation },
       { key: "Shift-F12", run: findReferences },
       { key: "Shift-Alt-f", run: view => {
         if(!canFormat(view))return false;

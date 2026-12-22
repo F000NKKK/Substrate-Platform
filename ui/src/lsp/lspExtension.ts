@@ -8,6 +8,7 @@ import {
   toCompletions,
   toOffset,
   toOpenRequest,
+  definitionLocations,
   toPosition,
   type LspCompletionItem,
   type LspCompletionResult,
@@ -329,6 +330,8 @@ function serverCapabilities(value: unknown) {
   const caps = value as {
     completionProvider?: { triggerCharacters?: unknown; resolveProvider?: boolean };
     definitionProvider?: unknown;
+    typeDefinitionProvider?: unknown;
+    implementationProvider?: unknown;
     documentSymbolProvider?: unknown;
     documentFormattingProvider?: unknown;
     documentRangeFormattingProvider?: unknown;
@@ -346,6 +349,8 @@ function serverCapabilities(value: unknown) {
     canResolve: caps?.completionProvider?.resolveProvider === true,
     signatures: !!caps?.signatureHelpProvider,
     definitions: !!caps?.definitionProvider,
+    typeDefinitions: !!caps?.typeDefinitionProvider,
+    implementations: !!caps?.implementationProvider,
     references: !!caps?.referencesProvider,
     rename: !!caps?.renameProvider,
     prepareRename: typeof caps?.renameProvider === "object" && caps.renameProvider.prepareProvider === true,
@@ -485,6 +490,35 @@ export function lspExtension(
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
+  type Navigation = "definition" | "typeDefinition" | "implementation";
+  const capability = (kind: Navigation) => kind === "definition" ? capabilities.definitions
+    : kind === "typeDefinition" ? capabilities.typeDefinitions : capabilities.implementations;
+  const navigator = (kind: Navigation) => {
+    if (capabilities.initialized && !capability(kind)) return undefined;
+    return async ({ view, offset }: import("./languageIntelligence").LanguageRequest): Promise<import("./languageIntelligence").LanguageDefinition | undefined> => {
+      const doc = view.state.doc;
+      if (!await ready(view) || !capability(kind) || view.state.doc !== doc) return undefined;
+      const result = await session.request<LspDefinition>("textDocument/" + kind, at(view, path, offset));
+      if (view.state.doc !== doc) return undefined;
+      const locations = definitionLocations(result);
+      if (locations.length <= 1) {
+        const open = toOpenRequest(locations);
+        return open ? { open } : undefined;
+      }
+      const root = session.root.replace(/\\/g, "/").replace(/\/$/, "");
+      const buffers = new Map([...sessionViews.get(session) ?? []].map(([editor, entry]) => [pathFromUri(entry.uri), editor.state.doc.toString()]));
+      const hits = await referenceHits(locations, async file => {
+        const buffer = buffers.get(file);
+        if (buffer !== undefined) return buffer;
+        const normalized = file.replace(/\\/g, "/");
+        if (!normalized.startsWith(root + "/") || normalized.split("/").includes("..")) return undefined;
+        return hostFiles.read(file);
+      });
+      const caption = kind === "implementation" ? t("Go To Implementation") : kind === "typeDefinition" ? t("Go To Type Definition") : t("Go To Definition");
+      return view.state.doc === doc ? { locations: { root: session.root, hits }, caption } : undefined;
+    };
+  };
+
   // CodeMirror's basicSetup includes literal selection matching. An LSP
   // document uses actual symbol occurrences instead, even for a selection.
   return [highlightSelectionMatches({ maxMatches: 0 }), sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
@@ -615,18 +649,8 @@ export function lspExtension(
         return edits?.[0]?.changes??[];
       };
     },
-    get definition() {
-      if(capabilities.initialized&&!capabilities.definitions)return undefined;
-      return async ({ view, offset }:import("./languageIntelligence").LanguageRequest) => {
-      const doc = view.state.doc;
-      if (!await ready(view) || !capabilities.definitions || view.state.doc !== doc) return undefined;
-      const result = await session.request<LspDefinition>(
-        "textDocument/definition", at(view, path, offset),
-      );
-      if (view.state.doc !== doc) return undefined;
-      const open = toOpenRequest(result);
-      return open ? { open } : undefined;
-      };
-    },
+    get definition() { return navigator("definition"); },
+    get typeDefinition() { return navigator("typeDefinition"); },
+    get implementation() { return navigator("implementation"); },
   }, { shiftClick }))];
 }

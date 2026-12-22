@@ -330,13 +330,27 @@ export function localDefinitionOffset(result: LspDefinition, uri: string, doc: T
   return target?.uri === uri ? exactPositionOffset(doc, target.range.start) : undefined;
 }
 
-/** Where a definition answer points: the first valid file target. */
-export function toOpenRequest(result: LspDefinition): FileOpenRequest | undefined {
+/** Normalize Location and LocationLink answers without inventing a target.
+ * Keep declaration selection ranges, deduplicate identical destinations. */
+export function definitionLocations(result: LspDefinition): LspLocation[] {
+  const seen = new Set<string>();
+  const locations: LspLocation[] = [];
   for (const raw of Array.isArray(result) ? result : [result]) {
     const target = definitionTarget(raw);
     if (!target) continue;
     const path = pathFromUri(target.uri);
-    if (path !== undefined) return { path, line: target.range.start.line + 1, column: target.range.start.character + 1 };
+    if (path === undefined) continue;
+    const { line, character } = target.range.start;
+    const key = JSON.stringify([path, line, character]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    locations.push(target);
   }
-  return undefined;
+  return locations;
+}
+
+export function toOpenRequest(result: LspDefinition): FileOpenRequest | undefined {
+  const first = definitionLocations(result)[0];
+  const path = first && pathFromUri(first.uri);
+  return path && first ? { path, line: first.range.start.line + 1, column: first.range.start.character + 1 } : undefined;
 }
