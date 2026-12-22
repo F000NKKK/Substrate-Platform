@@ -1293,8 +1293,7 @@ it("navigates to a server-provided type and shows all implementations without ju
   const opened: FileOpenRequest[] = [];
   const stop = onOpenFileRequest(request => opened.push(request));
   try {
-    await settle();
-    expect(canGoToImplementation(view)).toBe(true);
+    await vi.waitFor(() => expect(canGoToImplementation(view)).toBe(true));
     expect(goToTypeDefinition(view, 2)).toBe(true);
     await vi.waitFor(() => expect(opened).toEqual([{ path: "/other/type.rs", line: 2, column: 4 }]));
     expect(goToImplementation(view, 2)).toBe(true);

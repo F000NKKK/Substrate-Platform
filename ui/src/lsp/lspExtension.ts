@@ -494,7 +494,7 @@ export function lspExtension(
   const capability = (kind: Navigation) => kind === "definition" ? capabilities.definitions
     : kind === "typeDefinition" ? capabilities.typeDefinitions : capabilities.implementations;
   const navigator = (kind: Navigation) => {
-    if (capabilities.initialized && !capability(kind)) return undefined;
+    if (!capability(kind) && (kind !== "definition" || capabilities.initialized)) return undefined;
     return async ({ view, offset }: import("./languageIntelligence").LanguageRequest): Promise<import("./languageIntelligence").LanguageDefinition | undefined> => {
       const doc = view.state.doc;
       if (!await ready(view) || !capability(kind) || view.state.doc !== doc) return undefined;

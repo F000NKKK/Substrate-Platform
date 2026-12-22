@@ -238,9 +238,12 @@ fn verify_type_and_implementations(
         has_target_line(result, uri, 8)
     })
     .expect("rust-analyzer locates the inferred variable type");
-    eventually(client, "textDocument/implementation", trait_name, |result| {
-        has_target_line(result, uri, 10) && has_target_line(result, uri, 11)
-    })
+    eventually(
+        client,
+        "textDocument/implementation",
+        trait_name,
+        |result| has_target_line(result, uri, 10) && has_target_line(result, uri, 11),
+    )
     .expect("rust-analyzer returns both actual implementations");
 }
 
