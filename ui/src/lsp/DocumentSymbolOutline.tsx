@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Text } from "@codemirror/state";
+import type { EditorSelection, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getEditorView, useEditorView } from "../widgets/Editor/registry/editorRegistry";
 import { Tree, type TreeNode } from "../widgets/Tree";
@@ -19,6 +19,20 @@ interface Snapshot {
 
 function branchIds(nodes: TreeNode<DocumentSymbol>[]): string[] {
   return nodes.flatMap(node => node.children ? [node.id, ...branchIds(node.children)] : []);
+}
+
+/** Follow the innermost server-declared range visible in the tree. Collapsed
+ * branches remain collapsed, and positions between declarations select none. */
+function currentNode(nodes: TreeNode<DocumentSymbol>[], expanded: Set<string>, head: number): TreeNode<DocumentSymbol> | undefined {
+  let best: TreeNode<DocumentSymbol> | undefined;
+  for (const node of nodes) {
+    const { from, to } = node.data;
+    if (head < from || head >= to) continue;
+    const candidate = node.children && expanded.has(node.id)
+      ? currentNode(node.children, expanded, head) ?? node : node;
+    if (!best || candidate.data.to - candidate.data.from < best.data.to - best.data.from) best = candidate;
+  }
+  return best;
 }
 
 function symbolLabel(symbol: DocumentSymbol) {
@@ -60,6 +74,7 @@ export function DocumentSymbolOutline({ path }: { path?: string | null }) {
   const provider = view && documentSymbolProvider(view);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [expansion, setExpansion] = useState<{ view: EditorView; collapsed: Set<string> }>();
+  const [manualSelection, setManualSelection] = useState<{ snapshot: Snapshot; selection: EditorSelection; ids: Set<string> }>();
 
   useEffect(() => {
     if (!view || !doc || !provider) return;
@@ -82,7 +97,18 @@ export function DocumentSymbolOutline({ path }: { path?: string | null }) {
   const nodes = useMemo(() => treeNodes(result?.symbols ?? []), [result]);
   const branches = useMemo(() => branchIds(nodes), [nodes]);
   const collapsed = expansion?.view === view ? expansion?.collapsed : undefined;
-  const expanded = new Set(branches.filter(id => !collapsed?.has(id)));
+  const expanded = useMemo(() => new Set(branches.filter(id => !collapsed?.has(id))), [branches, collapsed]);
+  const selection = view?.state.selection;
+  const head = selection?.main.head;
+  const currentId = useMemo(() => head === undefined ? undefined : currentNode(nodes, expanded, head)?.id,
+    [nodes, expanded, head]);
+  // The tree is still independently navigable. A click or keyboard selection
+  // lasts until the editor selection or its document-symbol snapshot changes.
+  const manual = !!manualSelection && manualSelection.snapshot === result && manualSelection.selection === selection;
+  const selectedIds = useMemo(() => manual ? manualSelection.ids : new Set(currentId ? [currentId] : []),
+    [manual, manualSelection, currentId]);
+  const reveal = useMemo(() => !manual && currentId ? { id: currentId } : null,
+    [manual, currentId, view]);
   const message = !view ? t("Open a text document to see its structure.")
     : !provider ? t("Document symbols are not supported.")
     : !result ? t("Loading…")
@@ -91,9 +117,15 @@ export function DocumentSymbolOutline({ path }: { path?: string | null }) {
     : !nodes.length ? t("No document symbols.") : undefined;
   return <div className="sp-document-symbol-outline">
     {message ? <div className="sp-document-symbol-message" role="status">{message}</div>
-      : <Tree key={path} nodes={nodes} expandedIds={expanded}
+      : <Tree key={path} nodes={nodes} expandedIds={expanded} selectedIds={selectedIds} reveal={reveal}
+        onSelectionChange={ids => {
+          if (result && selection) setManualSelection({ snapshot: result, selection, ids });
+        }}
         onExpandedChange={ids => {
-          if (view) setExpansion({ view, collapsed: new Set(branches.filter(id => !ids.has(id))) });
+          if (view) {
+            setExpansion({ view, collapsed: new Set(branches.filter(id => !ids.has(id))) });
+            setManualSelection(undefined);
+          }
         }}
         renderIcon={node => <SymbolIcon kind={documentSymbolIcon(node.data.kind)} />}
         onActivate={({ data }) => {

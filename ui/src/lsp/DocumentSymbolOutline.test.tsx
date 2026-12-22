@@ -124,3 +124,58 @@ it("renders an authored signature once and activates the selected overload", asy
     unregister(); editor.destroy(); await session.stop(); parent.remove();
   }
 });
+
+it("follows the innermost visible symbol without another request or stealing tree selection", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const source = "Outer { First {} Second {} }\n\nLast {}";
+  const first = { name: "First", kind: 12, range: range(8, 16), selectionRange: range(8, 13) };
+  const second = { name: "Second", kind: 12, range: range(17, 26), selectionRange: range(17, 23) };
+  const last = { name: "Last", kind: 12,
+    range: { start: { line: 2, character: 0 }, end: { line: 2, character: 7 } },
+    selectionRange: { start: { line: 2, character: 0 }, end: { line: 2, character: 4 } } };
+  const wire = [{ name: "Outer", kind: 12, range: range(0, 28), selectionRange: range(0, 5), children: [first, second] }, last];
+  const request = vi.fn(async (_method: string) => wire);
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
+    request: async <T,>(_root: string, _language: string, method: string) =>
+      (method === "textDocument/documentSymbol" ? await request(method) : null) as T,
+    notify: async () => {}, didOpen: async () => {}, didClose: async () => {}, didChange: async () => {},
+    didSave: async () => {}, stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const path = "/w/follow", session = new LspSession(host, "/w", "generic");
+  const parent = document.body.appendChild(document.createElement("div")), mount = createRoot(parent);
+  const editor = new EditorView({
+    parent: document.body.appendChild(document.createElement("div")),
+    state: EditorState.create({ doc: source, extensions: [lspExtension(session, path),
+      EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) notifyEditorUpdate(); })] }),
+  });
+  const unregister = registerEditorView(path, editor);
+  const selected = () => [...parent.querySelectorAll(".sp-tree-row[data-selected]")].map(row => row.textContent);
+  const move = async (head: number) => act(async () => editor.dispatch({ selection: { anchor: head } }));
+  try {
+    await act(async () => mount.render(<DocumentSymbolOutline path={path} />));
+    await act(async () => { await settle(); });
+    expect(selected()).toEqual(["Outer"]);
+    await move(11);
+    expect(selected()).toEqual(["First"]);
+    await move(21);
+    expect(selected()).toEqual(["Second"]);
+    const rows = [...parent.querySelectorAll<HTMLElement>(".sp-tree-row")];
+    await act(async () => rows[1].click());
+    expect(selected()).toEqual(["First"]);
+    expect(editor.state.selection.main.head).toBe(21);
+    await move(22);
+    expect(selected()).toEqual(["Second"]);
+    await act(async () => (rows[0].querySelector(".sp-tree-chevron") as HTMLElement).click());
+    expect(selected()).toEqual(["Outer"]);
+    expect(rows[0].getAttribute("aria-expanded")).toBe("false");
+    await move(29);
+    expect(selected()).toEqual([]);
+    await move(source.indexOf("Last") + 2);
+    expect(selected()).toEqual(["Last"]);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => mount.unmount());
+    unregister(); const editorParent = editor.dom.parentElement; editor.destroy(); editorParent?.remove(); await session.stop(); parent.remove();
+  }
+});
