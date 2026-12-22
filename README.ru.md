@@ -263,3 +263,5 @@ npm --prefix ui test
 **[⬆ Наверх](#top)**
 
 </div>
+
+Кандидат [Substrate 0.6.0](docs/releases/0.6.0.ru.md) описывает ещё не опубликованные изменения master.

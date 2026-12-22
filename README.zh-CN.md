@@ -233,3 +233,5 @@ Rust 1.100 工具链由 `rust-toolchain.toml` 固定。
 **[⬆ 返回顶部](#top)**
 
 </div>
+
+[Substrate 0.6.0 候选版](docs/releases/0.6.0.zh-CN.md) 说明 master 上待发布的变更。

@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-domain.svg)](https://crates.io/crates/substrate-lsp-domain) [![docs.rs](https://docs.rs/substrate-lsp-domain/badge.svg)](https://docs.rs/substrate-lsp-domain)
 
 ```sh
-cargo add substrate-lsp-domain@0.2.0
+cargo add substrate-lsp-domain@0.3.0
 ```
 
 Language servers' vocabulary: the languages a product knows and the server each

@@ -20,6 +20,9 @@ try {
     const page = await browser.newPage({ viewport: { width, height } });
     try {
       await page.goto(new URL("e2e/document-outline.html", base).href);
+      const title = page.locator(".sp-panel-surface-title");
+      assert.equal(await title.textContent(), "Document structure");
+      assert.equal(await title.evaluate(node => getComputedStyle(node).textTransform), "none");
       const rows = page.locator(".sp-tree-row");
       await rows.nth(4).waitFor();
       const labels = await rows.locator(".sp-document-symbol-label").allTextContents();

@@ -11,7 +11,7 @@ parse_languages читает TOML-каталог языков продукта �
 ## Установка
 
 ```sh
-cargo add substrate-lsp-toml@0.2.0
+cargo add substrate-lsp-toml@0.3.0
 ```
 
 ## Пример использования

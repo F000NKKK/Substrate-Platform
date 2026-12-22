@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/substrate-lsp-toml.svg)](https://crates.io/crates/substrate-lsp-toml) [![docs.rs](https://docs.rs/substrate-lsp-toml/badge.svg)](https://docs.rs/substrate-lsp-toml)
 
 ```sh
-cargo add substrate-lsp-toml@0.2.0
+cargo add substrate-lsp-toml@0.3.0
 ```
 
 Reads a product's list of languages and their language servers from TOML

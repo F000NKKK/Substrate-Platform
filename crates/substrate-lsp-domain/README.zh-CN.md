@@ -11,7 +11,7 @@
 ## 安装
 
 ```sh
-cargo add substrate-lsp-domain@0.2.0
+cargo add substrate-lsp-domain@0.3.0
 ```
 
 ## 使用示例

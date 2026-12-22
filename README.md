@@ -226,7 +226,7 @@ npm ci --prefix Substrate-Platform/ui
 ```
 
 For a runnable Rust example and UI setup, see [Quick Start](docs/quick-start.md).
-Read the [0.5.2 release notes](docs/releases/0.5.2.md) for the language-intelligence and publication changes.
+Read the [0.5.2 release notes](docs/releases/0.5.2.md) for the language-intelligence and publication changes. The [0.6.0 candidate notes](docs/releases/0.6.0.md) describe changes on master awaiting publication.
 
 ## 🛠️ Development
 

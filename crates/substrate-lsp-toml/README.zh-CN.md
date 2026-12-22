@@ -11,7 +11,7 @@ parse_languages 将产品的 TOML 语言目录转换为 Languages：[language.<i
 ## 安装
 
 ```sh
-cargo add substrate-lsp-toml@0.2.0
+cargo add substrate-lsp-toml@0.3.0
 ```
 
 ## 使用示例

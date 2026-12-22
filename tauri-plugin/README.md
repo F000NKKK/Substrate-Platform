@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/tauri-plugin-substrate.svg)](https://crates.io/crates/tauri-plugin-substrate) [![docs.rs](https://docs.rs/tauri-plugin-substrate/badge.svg)](https://docs.rs/tauri-plugin-substrate)
 
 ```sh
-cargo add tauri-plugin-substrate@0.3.2
+cargo add tauri-plugin-substrate@0.4.0
 ```
 
 Substrate Platform's host side as a Tauri plugin: the workspace boundary,
