@@ -110,6 +110,9 @@ it("uses the same standard context menu for dynamic quick actions and Ctrl+.",as
     expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
     expect(document.querySelector(".sp-code-action-menu")).toBeNull();
     expect(m.get("Copy")).toBeDefined();
+    expect(m.get("Quick Actions and Refactorings").querySelector("svg.sp-quick-action-icon")).not.toBeNull();
+    expect(m.get("Extract Variable").querySelector("svg[data-code-action-icon=\"refactor.extract\"]")).not.toBeNull();
+    expect(m.get("Fix it").querySelector("svg[data-code-action-icon=\"quickfix\"]")).not.toBeNull();
     expect(document.querySelectorAll(".sp-contextmenu-submenu")).toHaveLength(1);
     expect(actions).toHaveBeenCalledWith(expect.objectContaining({from:0,to:3}));
     expect(document.activeElement).toBe(m.get("Fix it"));

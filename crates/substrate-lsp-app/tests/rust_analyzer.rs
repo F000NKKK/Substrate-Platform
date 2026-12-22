@@ -536,14 +536,14 @@ fn resolve_assist(client: &Client, uri: &str, line: u32, character: u32, title: 
     .expect("real assist offered");
     let action = result
         .as_array()
-        .unwrap()
+        .expect("code action list")
         .iter()
         .find(|item| item["title"] == title)
-        .unwrap();
+        .expect("matching requested assist");
     let resolved = if action["edit"].is_null() {
         client
             .request("codeAction/resolve", action.clone())
-            .unwrap()
+            .expect("resolve the assist")
     } else {
         action.clone()
     };
@@ -561,11 +561,11 @@ fn verify_module_resource_edit(client: &Client, main: &std::path::Path, text: &s
     let create = changes
         .iter()
         .position(|op| op["kind"] == "create" && op["uri"] == new_uri)
-        .unwrap();
+        .expect("create operation");
     let add = changes
         .iter()
         .position(|op| op["textDocument"]["uri"] == new_uri)
-        .unwrap();
+        .expect("text edit for created file");
     assert!(create < add, "{edit}");
     let new_text = &changes[add]["edits"][0];
     assert!(new_text["insertTextFormat"].is_null() || new_text["insertTextFormat"] == 1);
@@ -574,33 +574,35 @@ fn verify_module_resource_edit(client: &Client, main: &std::path::Path, text: &s
     assert!(
         new_text["newText"]
             .as_str()
-            .unwrap()
+            .expect("new file source")
             .contains("pub fn greet()")
     );
     let source = changes
         .iter()
         .find(|op| op["textDocument"]["uri"] == main_uri)
-        .unwrap();
+        .expect("source edit");
     assert_eq!(apply_formatting(text, &source["edits"]), "pub mod child;\n");
 }
 
 fn verify_generated_trait(client: &Client, main: &std::path::Path) {
     let trait_source = "struct Foo;\nimpl Foo { fn add(&self, x: u32) -> u32 { x + 1 } }\n";
-    client.did_change(main, 2, trait_source).unwrap();
+    client
+        .did_change(main, 2, trait_source)
+        .expect("update source for trait extraction");
     let main_uri = uri::from_path(main);
     let edit = resolve_assist(client, &main_uri, 1, 6, "Generate trait from impl");
     let source = edit["documentChanges"]
         .as_array()
-        .unwrap()
+        .expect("trait workspace edits")
         .iter()
         .find(|op| op["textDocument"]["uri"] == main_uri)
-        .unwrap();
+        .expect("trait source document edit");
     assert!(
         source["edits"]
             .as_array()
-            .unwrap()
+            .expect("trait text edits")
             .iter()
-            .all(|edit| edit["insertTextFormat"].is_null() || edit["insertTextFormat"] == 1)
+            .all(|change| change["insertTextFormat"].is_null() || change["insertTextFormat"] == 1)
     );
     let output = apply_formatting(trait_source, &source["edits"]);
     assert!(
@@ -615,17 +617,18 @@ fn verify_generated_trait(client: &Client, main: &std::path::Path) {
 #[ignore = "needs rust-analyzer"]
 fn rust_analyzer_extracts_module_and_generates_trait_plain_text() {
     let dir = std::env::temp_dir().join(format!("substrate-resource-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::create_dir_all(dir.join("src")).expect("create fixture directory");
     std::fs::write(
         dir.join("Cargo.toml"),
         "[package]\nname = \"resource_probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
     )
-    .unwrap();
+    .expect("write fixture manifest");
     let main = dir.join("src/lib.rs");
     let text = "pub mod child { pub fn greet() -> u32 { 42 } }\n";
-    std::fs::write(&main, text).unwrap();
+    std::fs::write(&main, text).expect("write fixture source");
     let server = ServerDefinition::new("rust-analyzer");
-    let client = Client::start(&SystemLauncher, &server, &dir, LogSink::new(), |_| {}).unwrap();
+    let client = Client::start(&SystemLauncher, &server, &dir, LogSink::new(), |_| {})
+        .expect("start rust-analyzer");
     client
         .initialize_with_features(
             &dir,
@@ -635,8 +638,8 @@ fn rust_analyzer_extracts_module_and_generates_trait_plain_text() {
                 ..Default::default()
             },
         )
-        .unwrap();
-    client.did_open(&main, "rust", 1, text).unwrap();
+        .expect("initialize with resource support");
+    client.did_open(&main, "rust", 1, text).expect("open fixture");
     verify_module_resource_edit(&client, &main, text);
     verify_generated_trait(&client, &main);
     client.shutdown();

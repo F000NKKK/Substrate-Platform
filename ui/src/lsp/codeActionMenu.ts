@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { StateEffect, StateField } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { IconCheck, IconCode } from "../infra/icons";
+import { IconCode, IconExtract, IconFormat, IconInline, IconLightbulb, IconReplace } from "../infra/icons";
 import { errorText, t } from "../infra/i18n";
 import { reportError } from "../output/reportError";
 import type { ContextMenuItem } from "../widgets/ContextMenu";
@@ -24,11 +24,21 @@ export const codeActionMenu = StateField.define<CodeActionMenuState | null>({
 export function closeCodeActionMenu(view: EditorView) {
   if (view.state.field(codeActionMenu, false)) view.dispatch({ effects: setMenu.of(null) });
 }
+function actionIcon(kind: string | undefined) {
+  // Standard LSP kind prefixes, not language-specific action titles.
+  if (kind === "quickfix" || kind?.startsWith("quickfix.")) return IconLightbulb;
+  if (kind === "refactor.extract" || kind?.startsWith("refactor.extract.")) return IconExtract;
+  if (kind === "refactor.inline" || kind?.startsWith("refactor.inline.")) return IconInline;
+  if (kind === "refactor.rewrite" || kind?.startsWith("refactor.rewrite.")) return IconReplace;
+  if (kind === "source" || kind?.startsWith("source.")) return IconFormat;
+  return IconCode;
+}
+
 export function openCodeActionMenu(view: EditorView, offset: number, actions: readonly LanguageCodeAction[], current: () => boolean, anchor?: {x:number;y:number}, pending = false) {
   if (!current()) return;
   const items = [...actions].sort((a,b) => Number(!!b.preferred) - Number(!!a.preferred)).map((action): ContextMenuItem => ({
     label: action.title,
-    icon: createElement(action.preferred ? IconCheck : IconCode, { size: 15 }),
+    icon: createElement(actionIcon(action.kind), { size: 15, 'data-code-action-icon': action.kind ?? 'unknown' }),
     onSelect: () => {
       const valid = current();
       closeCodeActionMenu(view);

@@ -74,3 +74,8 @@ export { IconReplace } from "./IconReplace";
 export { IconReplaceAll } from "./IconReplaceAll";
 export { IconCut } from "./IconCut";
 export { IconClipboard } from "./IconClipboard";
+export { IconLightbulb } from "./IconLightbulb";
+export { IconExtract } from "./IconExtract";
+export { IconInline } from "./IconInline";
+export { IconHierarchy } from "./IconHierarchy";
+export { IconRenameSymbol } from "./IconRenameSymbol";

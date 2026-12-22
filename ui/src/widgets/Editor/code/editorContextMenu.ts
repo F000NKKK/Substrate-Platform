@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { IconArrowRight,IconClipboard,IconComment,IconCut,IconFiles,IconFormat,IconInfo,IconLink,IconRedo,IconReplace,IconSearch,IconTrash,IconUndo } from "../../../infra/icons";
+import { IconAlphabetical,IconArrowDown,IconArrowLeft,IconArrowRight,IconArrowUp,IconClipboard,IconCode,IconComment,IconCut,IconFiles,IconFormat,IconHierarchy,IconInfo,IconLightbulb,IconLink,IconLocate,IconPuzzle,IconRenameSymbol,IconRedo,IconReplace,IconSearch,IconTrash,IconUndo } from "../../../infra/icons";
 import { startCompletion } from "@codemirror/autocomplete";
 import { forEachDiagnostic } from "@codemirror/lint";
 import { runScopeHandlers, type EditorView } from "@codemirror/view";
@@ -30,30 +30,30 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     for(const fix of diagnostic.actions??[])fixes.push({label:fix.name,onSelect:action(()=>fix.apply(view,from,to))});
   });
   const commands:ContextMenuItem[]=[
-    ...(fixes.length?[{label:t(canCodeActions(view)?"Diagnostic Fixes":"Quick Actions and Refactorings"),submenu:fixes}]:[]),
-    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),shortcut:"Ctrl+.",submenu:quickActions??[{label:t("No available code actions."),disabled:true}],initiallyOpen:openQuickActions}]:[]),
+    ...(fixes.length?[{label:t(canCodeActions(view)?"Diagnostic Fixes":"Quick Actions and Refactorings"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),submenu:fixes}]:[]),
+    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),icon:createElement(IconLightbulb,{size:15,className:"sp-quick-action-icon"}),shortcut:"Ctrl+.",submenu:quickActions??[{label:t("No available code actions."),disabled:true}],initiallyOpen:openQuickActions}]:[]),
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
-    {label:t("Go To Type Definition"),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
-    {label:t("Go To Implementation"),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},
-    {label:t("Call Hierarchy"),disabled:!canShowHierarchy(view,"callers")&&!canShowHierarchy(view,"callees"),submenu:[
-      {label:t("Incoming Calls"),disabled:!canShowHierarchy(view,"callers"),onSelect:action(()=>{showHierarchy(view,"callers",pos);})},
-      {label:t("Outgoing Calls"),disabled:!canShowHierarchy(view,"callees"),onSelect:action(()=>{showHierarchy(view,"callees",pos);})},
+    {label:t("Go To Type Definition"),icon:createElement(IconLocate,{size:15}),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
+    {label:t("Go To Implementation"),icon:createElement(IconPuzzle,{size:15}),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},
+    {label:t("Call Hierarchy"),icon:createElement(IconHierarchy,{size:15}),disabled:!canShowHierarchy(view,"callers")&&!canShowHierarchy(view,"callees"),submenu:[
+      {label:t("Incoming Calls"),icon:createElement(IconArrowLeft,{size:15}),disabled:!canShowHierarchy(view,"callers"),onSelect:action(()=>{showHierarchy(view,"callers",pos);})},
+      {label:t("Outgoing Calls"),icon:createElement(IconArrowRight,{size:15}),disabled:!canShowHierarchy(view,"callees"),onSelect:action(()=>{showHierarchy(view,"callees",pos);})},
     ]},
-    {label:t("Type Hierarchy"),disabled:!canShowHierarchy(view,"supertypes")&&!canShowHierarchy(view,"subtypes"),submenu:[
-      {label:t("Supertypes"),disabled:!canShowHierarchy(view,"supertypes"),onSelect:action(()=>{showHierarchy(view,"supertypes",pos);})},
-      {label:t("Subtypes"),disabled:!canShowHierarchy(view,"subtypes"),onSelect:action(()=>{showHierarchy(view,"subtypes",pos);})},
+    {label:t("Type Hierarchy"),icon:createElement(IconHierarchy,{size:15}),disabled:!canShowHierarchy(view,"supertypes")&&!canShowHierarchy(view,"subtypes"),submenu:[
+      {label:t("Supertypes"),icon:createElement(IconArrowUp,{size:15}),disabled:!canShowHierarchy(view,"supertypes"),onSelect:action(()=>{showHierarchy(view,"supertypes",pos);})},
+      {label:t("Subtypes"),icon:createElement(IconArrowDown,{size:15}),disabled:!canShowHierarchy(view,"subtypes"),onSelect:action(()=>{showHierarchy(view,"subtypes",pos);})},
     ]},
     {label:t("Find All References"),icon:createElement(IconLink,{size:15}),shortcut:"Shift+F12",disabled:!canFindReferences(view),onSelect:action(()=>{findReferences(view,pos);})},
-    {label:t("Rename Symbol"),shortcut:"F2",disabled:!canRenameSymbol(view),onSelect:action(()=>{renameSymbol(view,pos);})},
-    {label:t("Complete Word"),shortcut:"Ctrl+Space",separatorBefore:true,disabled:!canComplete(view),onSelect:action(()=>{startCompletion(view);})},
+    {label:t("Rename Symbol"),icon:createElement(IconRenameSymbol,{size:15}),shortcut:"F2",disabled:!canRenameSymbol(view),onSelect:action(()=>{renameSymbol(view,pos);})},
+    {label:t("Complete Word"),icon:createElement(IconCode,{size:15}),shortcut:"Ctrl+Space",separatorBefore:true,disabled:!canComplete(view),onSelect:action(()=>{startCompletion(view);})},
     {label:t("Parameter Info"),icon:createElement(IconInfo,{size:15}),shortcut:"Ctrl+Shift+Space",disabled:!canShowSignature(view),onSelect:action(()=>{
       runScopeHandlers(view,new KeyboardEvent("keydown",{key:" ",code:"Space",ctrlKey:true,shiftKey:true}),"editor");
     })},
     {label:t("Format Document"),icon:createElement(IconFormat,{size:15}),shortcut:"Shift+Alt+F",disabled:!canFormat(view),onSelect:action(()=>formatLanguageDocument(view))},
     {label:t("Format Selection"),icon:createElement(IconFormat,{size:15}),disabled:!selected||!canFormat(view,true),onSelect:action(()=>formatLanguageDocument(view,true))},
     {label:t("Comment Selection"),icon:createElement(IconComment,{size:15}),shortcut:"Ctrl+K Ctrl+C",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorCommentSelection(view))},
-    {label:t("Uncomment Selection"),shortcut:"Ctrl+K Ctrl+U",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorUncommentSelection(view))},
-    {label:t("Go To Line"),shortcut:"Ctrl+G",separatorBefore:true,onSelect:action(()=>editorGoToLine(view))},
+    {label:t("Uncomment Selection"),icon:createElement(IconComment,{size:15}),shortcut:"Ctrl+K Ctrl+U",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorUncommentSelection(view))},
+    {label:t("Go To Line"),icon:createElement(IconLocate,{size:15}),shortcut:"Ctrl+G",separatorBefore:true,onSelect:action(()=>editorGoToLine(view))},
     {label:t("Find..."),icon:createElement(IconSearch,{size:15}),shortcut:"Ctrl+F",onSelect:action(()=>editorFind(view))},
     {label:t("Replace..."),icon:createElement(IconReplace,{size:15}),shortcut:"Ctrl+H",disabled:readOnly,onSelect:action(()=>editorReplace(view))},
     ...hostItems.map((item,i)=>i===0?{...item,separatorBefore:true}:item),
@@ -63,10 +63,10 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     {label:t("Copy"),icon:createElement(IconFiles,{size:15}),shortcut:"Ctrl+C",disabled:!selected,onSelect:action(()=>editorCopy(view))},
     {label:t("Paste"),icon:createElement(IconClipboard,{size:15}),shortcut:"Ctrl+V",disabled:readOnly,onSelect:action(()=>editorPaste(view))},
     {label:t("Delete"),icon:createElement(IconTrash,{size:15}),shortcut:"Delete",disabled:readOnly||!selected,onSelect:action(()=>{view.dispatch(view.state.replaceSelection(""),{userEvent:"delete.selection"});})},
-    {label:t("Select All"),shortcut:"Ctrl+A",onSelect:action(()=>editorSelectAll(view))},
-    {label:t("Change Case"),disabled:readOnly||!selected,submenu:[
-      {label:t("Uppercase"),shortcut:"Ctrl+Shift+U",onSelect:action(()=>editorChangeCase(view,true))},
-      {label:t("Lowercase"),shortcut:"Ctrl+U",onSelect:action(()=>editorChangeCase(view,false))},
+    {label:t("Select All"),icon:createElement(IconFiles,{size:15}),shortcut:"Ctrl+A",onSelect:action(()=>editorSelectAll(view))},
+    {label:t("Change Case"),icon:createElement(IconAlphabetical,{size:15}),disabled:readOnly||!selected,submenu:[
+      {label:t("Uppercase"),icon:createElement(IconAlphabetical,{size:15}),shortcut:"Ctrl+Shift+U",onSelect:action(()=>editorChangeCase(view,true))},
+      {label:t("Lowercase"),icon:createElement(IconAlphabetical,{size:15}),shortcut:"Ctrl+U",onSelect:action(()=>editorChangeCase(view,false))},
     ]},
   ];
   return commands;
