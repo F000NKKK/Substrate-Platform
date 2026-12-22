@@ -140,8 +140,12 @@ fn prepare(replacements: Vec<TextReplacement>) -> Result<Vec<Pending>, TextBatch
         }
         let original = stage(path, item.expected.as_bytes(), Some(metadata.permissions()))
             .map_err(|e| error(path, e))?;
-        let updated = stage(path, item.replacement.as_bytes(), Some(metadata.permissions()))
-            .map_err(|e| error(path, e))?;
+        let updated = stage(
+            path,
+            item.replacement.as_bytes(),
+            Some(metadata.permissions()),
+        )
+        .map_err(|e| error(path, e))?;
         staged.push(Pending {
             item,
             original,
@@ -291,7 +295,10 @@ mod tests {
             (first.join().unwrap(), second.join().unwrap())
         });
         assert_ne!(first.is_ok(), second.is_ok());
-        assert_eq!(fs::read_to_string(&path).unwrap(), if first.is_ok() { "first" } else { "second" });
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            if first.is_ok() { "first" } else { "second" }
+        );
         assert_eq!(dir.file_count(), 1);
     }
 
@@ -304,7 +311,12 @@ mod tests {
         fs::write(&target, "original").unwrap();
         std::os::unix::fs::symlink(&target, &path).unwrap();
         assert!(create_text_new(&path, "wrong").is_err());
-        assert!(fs::symlink_metadata(&path).unwrap().file_type().is_symlink());
+        assert!(
+            fs::symlink_metadata(&path)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
         assert_eq!(fs::read_to_string(target).unwrap(), "original");
         assert_eq!(dir.file_count(), 2);
     }

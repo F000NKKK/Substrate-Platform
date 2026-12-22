@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use substrate_message::Message;
 use substrate_workspace_app::Boundary;
 use substrate_workspace_domain::WorkspaceError;
-use substrate_workspace_fs::{FsError, TextReplacement, create_text_new, read_text, replace_text_batch};
+use substrate_workspace_fs::{
+    FsError, TextReplacement, create_text_new, read_text, replace_text_batch,
+};
 
 /// A project-scoped file, resolving symlinks and checking the selected root.
 fn project_file(boundary: &Boundary, root: &Path, path: &Path) -> Result<PathBuf, Message> {
@@ -84,13 +86,22 @@ pub(super) fn checked_text_create(
     };
     boundary.check(root)?;
     boundary.check(path)?;
-    if path.components().any(|part| matches!(part, std::path::Component::ParentDir | std::path::Component::CurDir)) {
+    if path.components().any(|part| {
+        matches!(
+            part,
+            std::path::Component::ParentDir | std::path::Component::CurDir
+        )
+    }) {
         return Err(outside().into());
     }
-    let canonical_root = root.canonicalize().map_err(|error| FsError::io(root, error))?;
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| FsError::io(root, error))?;
     let parent = path.parent().ok_or_else(outside)?;
     let name = path.file_name().ok_or_else(outside)?;
-    let parent = parent.canonicalize().map_err(|error| FsError::io(parent, error))?;
+    let parent = parent
+        .canonicalize()
+        .map_err(|error| FsError::io(parent, error))?;
     if !canonical_root.is_dir() || !parent.is_dir() || !parent.starts_with(&canonical_root) {
         return Err(outside().into());
     }
@@ -158,7 +169,15 @@ mod tests {
         workspace.allow(other.path()).unwrap();
         let link = project.path().join("linked");
         std::os::unix::fs::symlink(other.path(), &link).unwrap();
-        assert!(checked_text_create(&workspace.boundary(), project.path(), &link.join("child.rs"), "wrong").is_err());
+        assert!(
+            checked_text_create(
+                &workspace.boundary(),
+                project.path(),
+                &link.join("child.rs"),
+                "wrong"
+            )
+            .is_err()
+        );
         assert!(!other.path().join("child.rs").exists());
     }
 

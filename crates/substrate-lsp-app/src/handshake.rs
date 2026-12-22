@@ -55,7 +55,8 @@ impl Client {
             "capabilities": capabilities::client(semantic_tokens, client_commands),
         });
         if resource_create {
-            params["capabilities"]["workspace"]["workspaceEdit"]["resourceOperations"] = json!(["create"]);
+            params["capabilities"]["workspace"]["workspaceEdit"]["resourceOperations"] =
+                json!(["create"]);
         }
         if let Some(options) = initialization_options {
             params["initializationOptions"] = options;

@@ -77,7 +77,14 @@ pub(crate) async fn lsp_start<R: Runtime>(
     let slot = servers.slot(&root, &language)?;
     blocking(move || {
         slot.start(&language, || {
-            launch(&app, &definition, &root, &language, semantic_tokens, resource_create.unwrap_or(false) && cfg!(feature = "fs"))
+            launch(
+                &app,
+                &definition,
+                &root,
+                &language,
+                semantic_tokens,
+                resource_create.unwrap_or(false) && cfg!(feature = "fs"),
+            )
         })
     })
     .await
@@ -162,7 +169,10 @@ fn launch<R: Runtime>(
 /// to an arbitrary LSP provider capability or to a language name.
 fn host_capabilities(mut capabilities: Value, resource_create: bool) -> Value {
     if let Some(object) = capabilities.as_object_mut() {
-        object.insert("_substrateResourceCreate".into(), Value::Bool(resource_create));
+        object.insert(
+            "_substrateResourceCreate".into(),
+            Value::Bool(resource_create),
+        );
     }
     capabilities
 }
