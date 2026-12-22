@@ -56,7 +56,30 @@ try {
       await expectSelected(labels[4]);
       await page.waitForTimeout(250); // a mistaken debounce would have refetched by now
       assert.equal((await page.evaluate(() => window.outlineProbe.state())).requests, 1);
-      console.log(`ok ${width}x${height}: exact signatures, cursor sync, focus, collapse, one symbol request`);
+      // Editing keeps the same visible tree and refuses old locations until
+      // the new server snapshot arrives. Collapse state must survive refresh.
+      await move(7, 16);
+      await expectSelected(labels[2]);
+      await page.evaluate(() => window.outlineProbe.insertPrefix());
+      const outline = page.locator(".sp-document-symbol-outline");
+      await page.waitForFunction(() => window.outlineProbe.state().pending);
+      assert.equal(await outline.getAttribute("aria-busy"), "true");
+      assert.deepEqual(await rows.locator(".sp-document-symbol-label").allTextContents(), labels);
+      await expectSelected(labels[2]);
+      const shiftedHead = (await page.evaluate(() => window.outlineProbe.state())).head;
+      await rows.nth(1).dblclick();
+      assert.equal((await page.evaluate(() => window.outlineProbe.state())).head, shiftedHead);
+      if (shots) await page.screenshot({ animations: "disabled", path: join(shots, `outline-refresh-${width}x${height}.png`) });
+      await page.evaluate(() => window.outlineProbe.releaseRefresh());
+      await page.waitForFunction(() => !document.querySelector(".sp-document-symbol-outline[aria-busy]"));
+      await expectSelected(labels[2]);
+      assert.equal(await rows.nth(2).getAttribute("aria-expanded"), "false");
+      assert.equal((await page.evaluate(() => window.outlineProbe.state())).requests, 2);
+      await rows.nth(1).dblclick();
+      const expectedHead = await page.evaluate(() => window.outlineProbe.state().head);
+      // A prepended newline shifts the selection of the first function by 1.
+      assert.equal(expectedHead, "\nmod example {\n    fn compute".length);
+      console.log(`ok ${width}x${height}: signatures, cursor, focus, collapse, stale navigation guard and refresh`);
     } finally { await page.close(); }
   }
 } finally {

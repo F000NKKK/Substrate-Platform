@@ -30,3 +30,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.sp-document-symbol-outline[aria-busy="true"] .sp-tree {
+  opacity: 0.65;
+}
+.sp-document-symbol-outline[aria-busy="true"] .sp-tree-row {
+  cursor: progress;
+}
+.sp-document-symbol-refreshing {
+  position: sticky;
+  bottom: 0;
+  padding: var(--sp-space-xs) var(--sp-space-sm);
+  background: var(--sp-surface-1);
+  color: var(--sp-text-faint);
+  font-size: var(--sp-font-size);
+}

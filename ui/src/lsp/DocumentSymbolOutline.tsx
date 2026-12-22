@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EditorSelection, Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getEditorView, useEditorView } from "../widgets/Editor/registry/editorRegistry";
@@ -92,30 +92,40 @@ export function DocumentSymbolOutline({ path }: { path?: string | null }) {
     }, 160);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [path, view, doc, provider]);
-  const result = snapshot?.view === view && snapshot?.doc === doc && snapshot?.provider === provider
-    ? snapshot : undefined;
-  const nodes = useMemo(() => treeNodes(result?.symbols ?? []), [result]);
+  // Keep the last tree mounted during edits in the same editor and provider.
+  // Its old ranges may be shown, but never used for navigation.
+  const display = snapshot?.view === view && snapshot?.provider === provider ? snapshot : undefined;
+  const result = display?.doc === doc ? display : undefined;
+  const nodes = useMemo(() => treeNodes(display?.symbols ?? []), [display]);
+  const refreshing = !!view && !!provider && !result && nodes.length > 0;
   const branches = useMemo(() => branchIds(nodes), [nodes]);
   const collapsed = expansion?.view === view ? expansion?.collapsed : undefined;
   const expanded = useMemo(() => new Set(branches.filter(id => !collapsed?.has(id))), [branches, collapsed]);
   const selection = view?.state.selection;
-  const head = selection?.main.head;
+  const head = result ? selection?.main.head : undefined;
   const currentId = useMemo(() => head === undefined ? undefined : currentNode(nodes, expanded, head)?.id,
     [nodes, expanded, head]);
   // The tree is still independently navigable. A click or keyboard selection
   // lasts until the editor selection or its document-symbol snapshot changes.
   const manual = !!manualSelection && manualSelection.snapshot === result && manualSelection.selection === selection;
-  const selectedIds = useMemo(() => manual ? manualSelection.ids : new Set(currentId ? [currentId] : []),
-    [manual, manualSelection, currentId]);
+  const lastSelection = useRef<{ snapshot: Snapshot; ids: Set<string> } | undefined>(undefined);
+  const selectedIds = useMemo(() => {
+    if (refreshing && lastSelection.current && lastSelection.current.snapshot === display) return lastSelection.current.ids;
+    return manual ? manualSelection.ids : new Set(currentId ? [currentId] : []);
+  }, [refreshing, display, manual, manualSelection, currentId]);
+  useEffect(() => {
+    if (result) lastSelection.current = { snapshot: result, ids: selectedIds };
+  }, [result, selectedIds]);
   const reveal = useMemo(() => !manual && currentId ? { id: currentId } : null,
     [manual, currentId, view]);
   const message = !view ? t("Open a text document to see its structure.")
     : !provider ? t("Document symbols are not supported.")
+    : refreshing ? undefined
     : !result ? t("Loading…")
     : result.failed ? t("The language server did not return document symbols.")
     : !result.symbols ? t("Document symbols are not supported.")
     : !nodes.length ? t("No document symbols.") : undefined;
-  return <div className="sp-document-symbol-outline">
+  return <div className="sp-document-symbol-outline" aria-busy={refreshing || undefined}>
     {message ? <div className="sp-document-symbol-message" role="status">{message}</div>
       : <Tree key={path} nodes={nodes} expandedIds={expanded} selectedIds={selectedIds} reveal={reveal}
         onSelectionChange={ids => {
@@ -134,5 +144,6 @@ export function DocumentSymbolOutline({ path }: { path?: string | null }) {
             effects: EditorView.scrollIntoView(data.selectionFrom, { y: "center" }) });
           view.focus();
         }} />}
+    {refreshing && <div className="sp-document-symbol-refreshing" role="status">{t("Loading…")}</div>}
   </div>;
 }

@@ -38,7 +38,15 @@ const method = (line: number, endLine: number, indent: number, name: string) => 
   range: range(line, indent, endLine, lines[endLine].length),
   selectionRange: range(line, indent + 3, line, indent + 3 + name.length),
 });
-const symbols = [{
+interface FixtureSymbol {
+  name: string;
+  kind: number;
+  detail?: string;
+  range: ReturnType<typeof range>;
+  selectionRange: ReturnType<typeof range>;
+  children?: FixtureSymbol[];
+}
+const symbols: FixtureSymbol[] = [{
   name: "example", kind: 2, range: range(0, 0, 9, 1), selectionRange: range(0, 4, 0, 11),
   children: [
     method(1, 3, 4, "compute"),
@@ -46,14 +54,27 @@ const symbols = [{
       children: [method(5, 7, 8, "compute")] },
   ],
 }, method(11, 11, 0, "last")];
+function shiftSymbol(symbol: FixtureSymbol): FixtureSymbol {
+  const shift = (r: ReturnType<typeof range>) => range(r.start.line + 1, r.start.character, r.end.line + 1, r.end.character);
+  return { ...symbol, range: shift(symbol.range), selectionRange: shift(symbol.selectionRange),
+    children: symbol.children?.map(shiftSymbol) };
+}
 let requests = 0;
+let releaseRefresh: (() => void) | undefined;
 const empty = async () => {};
 const host: LspHost = {
   languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
   request: async <T,>(_root: string, _language: string, command: string) => {
     if (command !== "textDocument/documentSymbol") return null as T;
     requests++;
-    return symbols as T;
+    if (requests === 1) return symbols as T;
+    // Keep an edit refresh pending so the browser can exercise stale rows.
+    return await new Promise<T>(resolve => {
+      releaseRefresh = () => {
+        releaseRefresh = undefined;
+        resolve(symbols.map(shiftSymbol) as T);
+      };
+    });
   },
   notify: empty, didOpen: empty, didClose: empty, didChange: empty, didSave: empty,
   stop: empty, onNotification: async () => () => {}, onOutput: async () => () => {},
@@ -73,7 +94,9 @@ createRoot(document.getElementById("root")!).render(
               view.dispatch({ selection: { anchor: view.state.doc.line(line).from + column } });
               view.focus();
             },
-            state: () => ({ requests, focused: view.hasFocus, head: view.state.selection.main.head }),
+            insertPrefix: () => view.dispatch({ changes: { from: 0, insert: "\n" } }),
+            releaseRefresh: () => releaseRefresh?.(),
+            state: () => ({ requests, focused: view.hasFocus, head: view.state.selection.main.head, pending: !!releaseRefresh }),
           } });
         }} />
       <PanelSurface panelId="outline" title="Document structure" pinned={true} onTogglePin={() => {}} onClose={() => {}}>

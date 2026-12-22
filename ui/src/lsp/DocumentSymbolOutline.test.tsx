@@ -179,3 +179,61 @@ it("follows the innermost visible symbol without another request or stealing tre
     unregister(); const editorParent = editor.dom.parentElement; editor.destroy(); editorParent?.remove(); await session.stop(); parent.remove();
   }
 });
+
+it("retains a stale tree during edits but never activates stale ranges", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let resolveRefresh!: (items: unknown) => void;
+  let requests = 0;
+  const wire = {
+    name: "Outer", kind: 12, range: range(0, 17), selectionRange: range(0, 5),
+    children: [symbol("Inner", 8)],
+  };
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
+    request: async <T,>(_root: string, _language: string, method: string) => {
+      if (method !== "textDocument/documentSymbol") return null as T;
+      if (++requests === 1) return [wire] as T;
+      return await new Promise<unknown>(resolve => { resolveRefresh = resolve; }) as T;
+    },
+    notify: async () => {}, didOpen: async () => {}, didClose: async () => {}, didChange: async () => {},
+    didSave: async () => {}, stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const path = "/w/refresh", session = new LspSession(host, "/w", "generic");
+  const parent = document.body.appendChild(document.createElement("div")), mount = createRoot(parent);
+  const editor = new EditorView({
+    state: EditorState.create({ doc: "Outer { Inner }  ", extensions: [lspExtension(session, path),
+      EditorView.updateListener.of(u => { if (u.selectionSet || u.docChanged) notifyEditorUpdate(); })] }),
+  });
+  const unregister = registerEditorView(path, editor);
+  const selected = () => parent.querySelector(".sp-tree-row[data-selected]")?.textContent;
+  try {
+    await act(async () => mount.render(<DocumentSymbolOutline path={path} />));
+    await act(async () => { await settle(); });
+    await act(async () => editor.dispatch({ selection: { anchor: 10 } }));
+    const outer = parent.querySelector<HTMLElement>(".sp-tree-row")!;
+    await act(async () => (outer.querySelector(".sp-tree-chevron") as HTMLElement).click());
+    expect(selected()).toBe("Outer");
+    await act(async () => editor.dispatch({ changes: { from: 0, insert: "  " } }));
+    expect(parent.querySelector(".sp-tree-row")).toBe(outer);
+    expect(parent.querySelector(".sp-document-symbol-outline")?.getAttribute("aria-busy")).toBe("true");
+    expect(selected()).toBe("Outer");
+    expect(outer.getAttribute("aria-expanded")).toBe("false");
+    const head = editor.state.selection.main.head;
+    await act(async () => outer.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(editor.state.selection.main.head).toBe(head);
+    await act(async () => { await settle(); });
+    expect(requests).toBe(2);
+    const fresh = { ...wire, range: range(2, 19), selectionRange: range(2, 7), children: [symbol("Inner", 10)] };
+    await act(async () => { resolveRefresh([fresh]); await Promise.resolve(); });
+    expect(parent.querySelector(".sp-document-symbol-outline")?.hasAttribute("aria-busy")).toBe(false);
+    expect(parent.querySelector(".sp-tree-row")).toBe(outer);
+    expect(outer.getAttribute("aria-expanded")).toBe("false");
+    expect(selected()).toBe("Outer");
+    await act(async () => outer.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(editor.state.selection.main.from).toBe(2);
+    expect(editor.state.selection.main.to).toBe(7);
+  } finally {
+    await act(async () => mount.unmount());
+    unregister(); editor.destroy(); await session.stop(); parent.remove();
+  }
+});
