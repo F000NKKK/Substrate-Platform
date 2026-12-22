@@ -1,12 +1,12 @@
 {
-  "expected_sha": "f185b548e8177a6548f1d7ccc64bb4d242601e90",
+  "expected_sha": "0fcf1a659f22138642b14033f0bc43a58e50d008",
   "packages": [
-    "substrate-lsp-domain",
-    "substrate-lsp-toml",
+    "substrate-workspace-fs",
+    "substrate-installer-archive",
     "substrate-lsp-app",
     "substrate-host-contract",
     "tauri-plugin-substrate"
   ],
   "publish": true,
-  "platform_version": "0.6.0"
+  "platform_version": "0.7.0"
 }
