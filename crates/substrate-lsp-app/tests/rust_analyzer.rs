@@ -100,7 +100,9 @@ fn verify_editor_assists(client: &Client, main: &std::path::Path, text: &str) {
         "fn main() { answer(); }",
         "fn main() {\n    let inferred = 41_u32;\n    let _ = inferred;\n}",
     );
-    client.did_change(main, 5, &source).unwrap();
+    client
+        .did_change(main, 5, &source)
+        .expect("send multiline Rust source");
     let uri = uri::from_path(main);
     eventually(
         client,
@@ -142,11 +144,11 @@ fn verify_explicit_type_action(client: &Client, uri: &str) {
     let action = actions
         .as_array()
         .and_then(|items| items.iter().find(|action| annotates(action)))
-        .unwrap();
+        .expect("explicit type action admitted by the predicate");
     let resolved = if action["edit"].is_null() {
         client
             .request("codeAction/resolve", action.clone())
-            .unwrap()
+            .expect("resolve the explicit type action")
     } else {
         action.clone()
     };
