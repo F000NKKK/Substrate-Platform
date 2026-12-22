@@ -110,7 +110,9 @@ fn verify_editor_assists(client: &Client, main: &std::path::Path, text: &str) {
             result.as_array().is_some_and(|ranges| {
                 ranges.iter().any(|range| {
                     range["startLine"] == 2
-                        && range["endLine"].as_u64().is_some_and(|line| (4..=5).contains(&line))
+                        && range["endLine"]
+                            .as_u64()
+                            .is_some_and(|line| (4..=5).contains(&line))
                 })
             })
         },
@@ -142,7 +144,9 @@ fn verify_explicit_type_action(client: &Client, uri: &str) {
         .and_then(|items| items.iter().find(|action| annotates(action)))
         .unwrap();
     let resolved = if action["edit"].is_null() {
-        client.request("codeAction/resolve", action.clone()).unwrap()
+        client
+            .request("codeAction/resolve", action.clone())
+            .unwrap()
     } else {
         action.clone()
     };
