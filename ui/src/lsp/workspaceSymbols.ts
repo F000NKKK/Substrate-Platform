@@ -1,4 +1,5 @@
 import type { LspSession } from "./lspSession";
+import { confirmedWorkspaceDocuments } from "./lspExtension";
 import { pathFromUri } from "./uri";
 import type { LspPosition, LspRange } from "./convert";
 
@@ -117,8 +118,10 @@ function querySession(session: WorkspaceSymbolSession, root: string, query: stri
     const provider = caps?.workspaceSymbolProvider;
     if (signal.aborted || !(provider === true || (provider !== null && typeof provider === "object" && !Array.isArray(provider)))) return {};
     try {
+      const current = await confirmedWorkspaceDocuments(session as LspSession, signal);
+      if (!current) return { supported: true };
       const response = await session.request<unknown>("workspace/symbol", { query });
-      return { supported: true, hits: workspaceSymbolHits(root, session.language, response) };
+      return current() ? { supported: true, hits: workspaceSymbolHits(root, session.language, response) } : { supported: true };
     } catch {
       return { failed: true };
     }

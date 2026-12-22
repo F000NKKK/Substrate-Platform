@@ -1450,3 +1450,43 @@ it("keeps mapped semantic paint but not stale analyzer metadata during an edit a
     expect(positions()).toEqual([]);
   } finally { view.destroy(); }
 });
+
+it("rejects diagnostics from dirty and previously closed document revisions", async () => {
+  const { host } = fakeHost();
+  const session = lspSession(host, "/w", "rust");
+  const path = "/w/src/diagnostics.rs";
+  const first=session.nextDocumentVersion(path);
+  await session.didOpen(path,first,"broken");
+  expect(session.acceptsDiagnostics(path,first)).toBe(true);
+  session.invalidateDiagnostics(path,first+1);
+  expect(session.acceptsDiagnostics(path,first)).toBe(false);
+  expect(session.acceptsDiagnostics(path)).toBe(false);
+  const second=session.nextDocumentVersion(path);
+  await session.didChange(path,second,"fixed");
+  expect(session.acceptsDiagnostics(path,first)).toBe(false);
+  expect(session.acceptsDiagnostics(path,second)).toBe(true);
+  const reopened=session.nextDocumentVersion(path);
+  await session.didOpen(path,reopened,"new tab");
+  await session.didClose(path,second); // old view completes its close after reopening
+  expect(session.documentVersion(path)).toBe(reopened);
+  expect(host.didClose).toHaveBeenCalledTimes(1); // replacement closed the old protocol document
+  expect(session.acceptsDiagnostics(path,second)).toBe(false);
+  await session.didClose(path,reopened);
+  expect(session.acceptsDiagnostics(path,reopened)).toBe(false);
+});
+it("flushes unsaved open text before project declaration search", async () => {
+  const {host,calls}=fakeHost({"workspace/symbol":[]});
+  vi.mocked(host.start).mockResolvedValue({workspaceSymbolProvider:true});
+  const view=editor(host,"fn old_name() {}");
+  try {
+    await vi.waitFor(()=>expect(host.didOpen).toHaveBeenCalledTimes(1));
+    view.dispatch({changes:{from:3,to:11,insert:"new_name"}});
+    const {searchWorkspaceSymbols}=await import("./workspaceSymbols");
+    const result=await searchWorkspaceSymbols("/w","new_name",[lspSession(host,"/w","rust")],new AbortController().signal);
+    expect(result?.providers).toBe(1);
+    const changed=calls.findIndex(x=>x.startsWith("didChange"));
+    expect(changed).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf("request workspace/symbol")).toBeGreaterThan(changed);
+    expect(host.didChange).toHaveBeenCalledWith("/w","rust","/w/src/main.rs",2,"fn new_name() {}");
+  } finally {view.destroy();}
+});

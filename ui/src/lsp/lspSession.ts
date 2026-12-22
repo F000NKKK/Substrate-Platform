@@ -32,6 +32,9 @@ export class LspSession {
   private readonly inlayHintRefresh = new Set<() => void>();
   clientCommands: Readonly<Record<string, ClientAction>> = {};
   private readonly documentVersions = new Map<string, number>();
+  private readonly versionClock = new Map<string, number>();
+  private readonly diagnosticMinimum = new Map<string, number>();
+  private readonly documentJobs = new Map<string, Promise<void>>();
   private readonly progressTitles = new Map<string | number, string>();
   private temporaryDocuments?: Promise<void>;
 
@@ -99,31 +102,61 @@ export class LspSession {
     }
   }
 
+  /** Serialize a path across editor lifetimes as well as within a single view. */
+  private documentOperation(path:string, action:()=>Promise<void>):Promise<void> {
+    const key=canonicalPath(path), previous=this.documentJobs.get(key)??Promise.resolve();
+    const next=previous.catch(()=>{}).then(action);
+    this.documentJobs.set(key,next);
+    void next.finally(()=>{if(this.documentJobs.get(key)===next)this.documentJobs.delete(key);}).catch(()=>{});
+    return next;
+  }
+
   async didOpen(path: string, version: number, text: string): Promise<void> {
-    await this.start();
-    while(this.temporaryDocuments) await this.temporaryDocuments;
-    if (this.closing) throw new Error("Language server session closed");
-    this.documentVersions.set(canonicalPath(path), version);
-    await this.observe(this.host.didOpen(this.root, this.language, path, version, text));
+    return this.documentOperation(path,async()=>{
+      await this.start();
+      while(this.temporaryDocuments) await this.temporaryDocuments;
+      if (this.closing) throw new Error("Language server session closed");
+      const key = canonicalPath(path), previous=this.documentVersions.get(key);
+      if (previous!==undefined && previous>=version) return;
+      // A replacement editor may mount before the old editor's queued close.
+      // Close the old protocol document first; the old close then sees the new version and is ignored.
+      if(previous!==undefined) await this.observe(this.host.didClose(this.root,this.language,path));
+      this.versionClock.set(key, Math.max(version,this.versionClock.get(key)??0));
+      this.documentVersions.set(key, version);
+      await this.observe(this.host.didOpen(this.root, this.language, path, version, text));
+    });
   }
 
   async didChange(path: string, version: number, text: string): Promise<void> {
-    while(this.temporaryDocuments) await this.temporaryDocuments;
-    if (this.closing) return;
-    this.documentVersions.set(canonicalPath(path), version);
-    return this.observe(this.host.didChange(this.root, this.language, path, version, text));
+    return this.documentOperation(path,async()=>{
+      while(this.temporaryDocuments) await this.temporaryDocuments;
+      if (this.closing) return;
+      const key = canonicalPath(path), current=this.documentVersions.get(key);
+      if(current===undefined || current>=version) return;
+      this.versionClock.set(key, Math.max(version,this.versionClock.get(key)??0));
+      this.documentVersions.set(key, version);
+      await this.observe(this.host.didChange(this.root, this.language, path, version, text));
+    });
   }
 
   async didSave(path: string): Promise<void> {
-    while(this.temporaryDocuments) await this.temporaryDocuments;
-    if(this.closing)return;
-    return this.observe(this.host.didSave(this.root, this.language, path));
+    return this.documentOperation(path,async()=>{
+      while(this.temporaryDocuments) await this.temporaryDocuments;
+      if(this.closing || !this.documentVersions.has(canonicalPath(path)))return;
+      await this.observe(this.host.didSave(this.root, this.language, path));
+    });
   }
 
-  async didClose(path: string): Promise<void> {
-    while(this.temporaryDocuments) await this.temporaryDocuments;
-    this.documentVersions.delete(canonicalPath(path));
-    await this.observe(this.host.didClose(this.root, this.language, path));
+  async didClose(path: string, expectedVersion?: number): Promise<void> {
+    return this.documentOperation(path,async()=>{
+      while(this.temporaryDocuments) await this.temporaryDocuments;
+      const key=canonicalPath(path), current=this.documentVersions.get(key);
+      if(current===undefined || expectedVersion!==undefined && current!==expectedVersion)return;
+      this.documentVersions.delete(key);
+      this.diagnosticMinimum.delete(key);
+      setDiagnostics(diagnosticsKey(this.host,this.root,this.language,key),[]);
+      if(!this.closing)await this.observe(this.host.didClose(this.root, this.language, path));
+    });
   }
 
   /** For closed-file refactors, give the server the exact disk snapshots
@@ -181,11 +214,27 @@ export class LspSession {
     return this.documentVersions.get(canonicalPath(path));
   }
 
-  /** Ignore versioned results for a different revision of an open document.
-   * Unversioned diagnostics and diagnostics for unopened files remain valid LSP. */
+  /** Versions remain monotonic even when the same file is closed and reopened. */
+  nextDocumentVersion(path:string):number {
+    const key=canonicalPath(path), next=(this.versionClock.get(key)??0)+1;
+    this.versionClock.set(key,next);
+    return next;
+  }
+
+  /** A local edit makes the previously sent text stale before debounce expires. */
+  invalidateDiagnostics(path:string, nextVersion:number) {
+    const key=canonicalPath(path);
+    this.diagnosticMinimum.set(key,Math.max(nextVersion,this.diagnosticMinimum.get(key)??0));
+    setDiagnostics(diagnosticsKey(this.host,this.root,this.language,key),[]);
+  }
+
+  /** Reject stale versioned diagnostics and all notifications for dirty unsent text. */
   acceptsDiagnostics(path: string, version?: number): boolean {
-    const current = this.documentVersions.get(path);
-    return !this.closing && (version === undefined || current === undefined || version === current);
+    const key=canonicalPath(path);
+    const current=this.documentVersions.get(key), last=this.versionClock.get(key), minimum=this.diagnosticMinimum.get(key);
+    if(this.closing || minimum!==undefined && (current??0)<minimum) return false;
+    if(current===undefined) return version===undefined || last===undefined || version>last;
+    return version===undefined || version===current;
   }
 
   /** Subscribe a document view to the same diagnostics that reach the Error List. */
@@ -248,6 +297,8 @@ export class LspSession {
     this.codeLensRefresh.clear();
     this.inlayHintRefresh.clear();
     this.documentVersions.clear();
+    this.versionClock.clear();
+    this.diagnosticMinimum.clear();
     this.progressTitles.clear();
     const started = this.started;
     const previous = closingSessions.get(key);

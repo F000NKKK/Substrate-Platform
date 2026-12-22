@@ -75,6 +75,16 @@ function registerSessionView(session: LspSession, view: EditorView, path: string
   hierarchyChanged(session);
   return { entry, dispose: () => { if (views.get(view) === entry) { views.delete(view); hierarchyChanged(session); } } };
 }
+/** Snapshot and flush all open documents before querying project-wide symbols.
+ * Callers must also fence the result against the returned revision guard. */
+export async function confirmedWorkspaceDocuments(session: LspSession, signal: AbortSignal): Promise<(() => boolean) | undefined> {
+  const editors = [...sessionViews.get(session) ?? []].map(([view,entry])=>({view,entry,doc:view.state.doc}));
+  const current = () => !signal.aborted && (sessionViews.get(session)?.size ?? 0) === editors.length
+    && editors.every(({view,entry,doc})=>view.dom.isConnected && view.state.doc===doc && sessionViews.get(session)?.get(view)===entry);
+  return current() && (await Promise.all(editors.map(({entry})=>entry.flush()))).every(Boolean) && current()
+    ? current : undefined;
+}
+
 function semanticStates(session: LspSession) {
   return [...(sessionViews.get(session) ?? [])].flatMap(([view, entry]) =>
     entry.semanticDoc === view.state.doc ? [view.state] : []);
@@ -126,6 +136,8 @@ class DocumentSync {
     private readonly view: EditorView,
     private readonly onCapabilities: (value: unknown) => void,
   ) {
+    this.version = session.nextDocumentVersion(path);
+    session.invalidateDiagnostics(path,this.version);
     const registration = registerSessionView(session, view, path, () => this.invalidateSibling(), () => this.flushConfirmed());
     this.sessionView = registration.entry;
     this.hints = new InlayHintController(session, path, view, () => this.flushConfirmed());
@@ -169,6 +181,9 @@ class DocumentSync {
     if (!update.docChanged) return;
     hierarchyChanged(this.session, update);
     this.diagnosticSnapshot=undefined;
+    this.session.invalidateDiagnostics(this.path,this.version+1);
+    const changedDoc=update.state.doc;
+    queueMicrotask(()=>{if(!this.stopped&&this.view.state.doc===changedDoc&&!this.diagnosticSnapshot)syncDiagnostics(this.view,[]);});
     this.scheduleFolding(CHANGE_DEBOUNCE_MS + 80);
     this.invalidateLenses(CHANGE_DEBOUNCE_MS + 80);
     this.semanticEpoch++;
@@ -189,7 +204,8 @@ class DocumentSync {
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
       this.timer = undefined;
-      const version = ++this.version;
+      const version = this.session.nextDocumentVersion(this.path);
+      this.version = version;
       const doc = this.view.state.doc;
       this.queue = this.queue.then(async () => {
         if (await this.opened) {
@@ -399,8 +415,11 @@ class DocumentSync {
     this.stopRefresh();
     this.stopLensRefresh();
     this.stopView();
-    void this.flush().then((opened) => {
-      if (opened) return this.session.didClose(this.path).then(() => this.invalidateSiblings()).catch(() => {});
+    // Do not allocate a newer version for discarded unsent text after a new view opens.
+    clearTimeout(this.timer);
+    this.timer=undefined;
+    void this.queue.then(async()=>{
+      if(await this.opened)await this.session.didClose(this.path,this.version).then(()=>this.invalidateSiblings()).catch(()=>{});
     });
   }
 }
