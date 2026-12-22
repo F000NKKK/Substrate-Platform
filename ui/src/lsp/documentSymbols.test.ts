@@ -40,3 +40,22 @@ describe("LSP document symbol normalization", () => {
     expect(documentSymbols(doc, uri, null)).toEqual([]);
   });
 });
+
+it("merges only a source-backed signature at its exact UTF-16 name selection", () => {
+  const source = "😀 Compute Compute(Compute input)";
+  const doc = EditorState.create({ doc: source }).doc;
+  const name = "Compute";
+  const from = source.indexOf(name, source.indexOf(name) + 1);
+  const selected = range(0, from, from + name.length);
+  const full = { name, kind: 12, range: range(0, 0, source.length), selectionRange: selected };
+  const signature = source.slice(3);
+  const variants = documentSymbols(doc, uri, [
+    { ...full, detail: signature },
+    { ...full, detail: "Compute(Other input)" },
+    { ...full, detail: "Compute" },
+    { ...full, containerName: "Compute", location: { uri, range: selected } },
+    // The selection has to be the symbol name, not merely a range nearby.
+    { ...full, detail: signature, selectionRange: range(0, 3, 5) },
+  ]);
+  expect(variants.map(s => s.detailNameOffset)).toEqual([8, undefined, 0, undefined, undefined]);
+});

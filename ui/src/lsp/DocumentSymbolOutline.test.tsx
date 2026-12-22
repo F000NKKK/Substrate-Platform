@@ -87,3 +87,40 @@ it("does not request document symbols from a server without the capability", asy
     expect(request).not.toHaveBeenCalled();
   } finally { view.destroy(); await session.stop(); }
 });
+
+it("renders an authored signature once and activates the selected overload", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const first = "i32 Compute(i32 value)", second = "i32 Compute(i32 left, i32 right)";
+  const source = first + "\n" + second;
+  const wire = [first, second].map((detail, line) => ({
+    name: "Compute", kind: 12, detail, tags: line === 1 ? [1] : [],
+    range: { start: { line, character: 0 }, end: { line, character: detail.length } },
+    selectionRange: { start: { line, character: 4 }, end: { line, character: 11 } },
+  }));
+  const host: LspHost = {
+    languages: async () => [], start: async () => ({ documentSymbolProvider: true }),
+    request: async <T,>(_root: string, _language: string, method: string) =>
+      (method === "textDocument/documentSymbol" ? wire : null) as T,
+    notify: async () => {}, didOpen: async () => {}, didClose: async () => {}, didChange: async () => {},
+    didSave: async () => {}, stop: async () => {}, onNotification: async () => () => {}, onOutput: async () => () => {},
+  };
+  const path = "/w/signatures", session = new LspSession(host, "/w", "generic");
+  const parent = document.body.appendChild(document.createElement("div")), mount = createRoot(parent);
+  const editor = new EditorView({ state: EditorState.create({ doc: source, extensions: lspExtension(session, path) }) });
+  const unregister = registerEditorView(path, editor);
+  try {
+    await act(async () => mount.render(<DocumentSymbolOutline path={path} />));
+    await act(async () => { await settle(); });
+    const rows = [...parent.querySelectorAll<HTMLElement>(".sp-tree-row")];
+    const labels = rows.map(row => row.querySelector(".sp-document-symbol-label")!);
+    expect(labels.map(label => label.textContent)).toEqual([first, second]);
+    expect(labels.map(label => label.getAttribute("title"))).toEqual([first, second]);
+    expect(labels[1].querySelector("[data-deprecated]")?.textContent).toBe("Compute");
+    await act(async () => rows[1].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(editor.state.selection.main.from).toBe(first.length + 1 + 4);
+    expect(editor.state.selection.main.to).toBe(first.length + 1 + 11);
+  } finally {
+    await act(async () => mount.unmount());
+    unregister(); editor.destroy(); await session.stop(); parent.remove();
+  }
+});

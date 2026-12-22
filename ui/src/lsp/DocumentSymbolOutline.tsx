@@ -21,6 +21,20 @@ function branchIds(nodes: TreeNode<DocumentSymbol>[]): string[] {
   return nodes.flatMap(node => node.children ? [node.id, ...branchIds(node.children)] : []);
 }
 
+function symbolLabel(symbol: DocumentSymbol) {
+  const name = <span data-deprecated={symbol.deprecated || undefined}>{symbol.name}</span>;
+  const offset = symbol.detailNameOffset;
+  return <span className="sp-document-symbol-label" title={symbol.detail}>
+    {symbol.detail && offset !== undefined
+      ? <span className="sp-document-symbol-signature">
+        <span className="sp-document-symbol-detail">{symbol.detail.slice(0, offset)}</span>
+        {name}
+        <span className="sp-document-symbol-detail">{symbol.detail.slice(offset + symbol.name.length)}</span>
+      </span>
+      : <>{name}{symbol.detail && <span className="sp-document-symbol-detail">{symbol.detail}</span>}</>}
+  </span>;
+}
+
 function treeNodes(symbols: readonly DocumentSymbol[], parent = ""): TreeNode<DocumentSymbol>[] {
   const occurrences = new Map<string, number>();
   return symbols.map(symbol => {
@@ -30,10 +44,7 @@ function treeNodes(symbols: readonly DocumentSymbol[], parent = ""): TreeNode<Do
     const id = parent + "/" + key + ":" + occurrence;
     return {
       id, text: symbol.name, data: symbol,
-      label: <span className="sp-document-symbol-label" title={symbol.detail}>
-        <span data-deprecated={symbol.deprecated || undefined}>{symbol.name}</span>
-        {symbol.detail && <span className="sp-document-symbol-detail">{symbol.detail}</span>}
-      </span>,
+      label: symbolLabel(symbol),
       openable: true,
       ...(symbol.children.length ? { children: treeNodes(symbol.children, id) } : {}),
     };

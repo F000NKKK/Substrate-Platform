@@ -24,3 +24,9 @@
   text-overflow: ellipsis;
   color: var(--sp-text-faint);
 }
+
+.sp-document-symbol-signature {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

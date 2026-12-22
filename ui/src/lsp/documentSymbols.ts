@@ -7,6 +7,8 @@ import { pathFromUri, uriFromPath } from "./uri";
 export interface DocumentSymbol {
   readonly name: string;
   readonly detail?: string;
+  /** UTF-16 offset of the exact selected name in an authored detail. */
+  readonly detailNameOffset?: number;
   /** Standard LSP SymbolKind number, preserved even for unknown kinds. */
   readonly kind: number;
   readonly deprecated: boolean;
@@ -38,6 +40,25 @@ function offsets(doc: Text, range: LspRange | undefined) {
   return from === undefined || to === undefined || from > to ? undefined : { from, to };
 }
 
+/** A full authored signature may repeat the name in the outline. Only merge
+ * it when the detail actually matches the document around its selection;
+ * opaque server descriptions and flat container names remain separate. */
+function authoredNameOffset(doc: Text, detail: string, name: string,
+  range: { from: number; to: number }, selection: { from: number; to: number }): number | undefined {
+  if (doc.sliceString(selection.from, selection.to) !== name || detail.length < name.length) return undefined;
+  const from = Math.max(range.from, selection.to - detail.length);
+  const to = Math.min(range.to, selection.from + detail.length);
+  const text = doc.sliceString(from, to);
+  let result: number | undefined;
+  for (let at = text.indexOf(detail); at >= 0; at = text.indexOf(detail, at + 1)) {
+    const offset = selection.from - from - at;
+    if (offset < 0 || detail.slice(offset, offset + name.length) !== name) continue;
+    if (result !== undefined) return undefined;
+    result = offset;
+  }
+  return result;
+}
+
 /** Normalize both standard response shapes. A flat SymbolInformation list
  * stays flat: a container's name alone cannot identify its declaration. */
 export function documentSymbols(doc: Text, uri: string, value: unknown): DocumentSymbol[] {
@@ -58,9 +79,12 @@ export function documentSymbols(doc: Text, uri: string, value: unknown): Documen
       const selection = offsets(doc, flat ? item.location?.range : item.selectionRange);
       if (!range || !selection || selection.from < range.from || selection.to > range.to ||
           (parent && (range.from < parent.from || range.to > parent.to))) continue;
-      const detail = flat ? item.containerName : item.detail;
+      const rawDetail = flat ? item.containerName : item.detail;
+      const detail = typeof rawDetail === "string" ? rawDetail : undefined;
+      const detailNameOffset = !flat && detail
+        ? authoredNameOffset(doc, detail, item.name, range, selection) : undefined;
       result.push({
-        name: item.name, detail: typeof detail === "string" ? detail : undefined, kind: item.kind,
+        name: item.name, detail, detailNameOffset, kind: item.kind,
         deprecated: item.deprecated === true || (Array.isArray(item.tags) && item.tags.includes(1)),
         ...range, selectionFrom: selection.from, selectionTo: selection.to,
         children: !flat && Array.isArray(item.children) ? visit(item.children, range) : [],
