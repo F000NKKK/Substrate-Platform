@@ -64,3 +64,6 @@
 .sp-document-symbol-label .sp-hl {
   white-space: nowrap;
 }
+.sp-document-symbol-label .sp-hl-match {
+  color: var(--sp-text);
+}
