@@ -42,22 +42,28 @@ export function useViewportPosition(anchor: ViewportAnchor | null, options: UseV
   useLayoutEffect(() => {
     const el = ref.current;
     if (!anchor || !el) return;
-    const rect = el.getBoundingClientRect();
-
-    let left: number;
-    let top: number;
-    if (isRect(anchor)) {
-      const fitsRight = anchor.right + rect.width + margin <= window.innerWidth;
-      left = flip && !fitsRight ? Math.max(margin, anchor.left - rect.width) : anchor.right;
-      top = anchor.top;
-    } else {
-      left = anchor.x;
-      top = anchor.y;
+    function place() {
+      if (!el || !anchor) return;
+      const rect = el.getBoundingClientRect();
+      let left: number;
+      let top: number;
+      if (isRect(anchor)) {
+        const fitsRight = anchor.right + rect.width + margin <= window.innerWidth;
+        left = flip && !fitsRight ? Math.max(margin, anchor.left - rect.width) : anchor.right;
+        top = anchor.top;
+      } else {
+        left = anchor.x;
+        top = anchor.y;
+      }
+      const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+      const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+      const next = { left: Math.max(margin,Math.min(left,maxLeft)), top: Math.max(margin,Math.min(top,maxTop)) };
+      setPos(previous => previous.left === next.left && previous.top === next.top ? previous : next);
     }
-
-    const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
-    setPos({ left: Math.min(left, maxLeft), top: Math.min(top, maxTop) });
+    place();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : undefined;
+    observer?.observe(el);
+    return () => observer?.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchorKey, margin, flip]);
 

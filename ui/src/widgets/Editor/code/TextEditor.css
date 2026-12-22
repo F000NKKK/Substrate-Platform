@@ -65,12 +65,10 @@
    ours, the content the host's. */
 .sp-hover-tip {
   max-width: min(640px, 80vw);
-  max-height: 360px;
+  max-height: min(360px,calc(100vh - 2 * var(--sp-space-md)));
   overflow: auto;
   background: var(--sp-surface-2);
-  border: 1px solid var(--sp-border-strong);
-  border-radius: var(--sp-radius-md);
-  box-shadow: var(--sp-shadow-md);
+
   font-family: var(--sp-font-ui);
   font-size: var(--sp-font-size-sm);
   color: var(--sp-text);

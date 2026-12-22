@@ -1,6 +1,6 @@
 import { act,createElement } from "react";
 import { createRoot } from "react-dom/client";
-import type { EditorView } from "@codemirror/view";
+import { runScopeHandlers, type EditorView } from "@codemirror/view";
 import { expect,it,vi } from "vitest";
 import { ThemeProvider } from "../../../infra/theme";
 import { languageIntelligence } from "../../../lsp/languageIntelligence";
@@ -92,5 +92,52 @@ it("supports keyboard context menu and disables mutations in a read-only documen
     expect(document.activeElement).not.toBe(focused);
     await act(async()=>window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
     expect(document.querySelector(".sp-contextmenu")).toBeNull();
+  }finally{await m.close();}
+});
+
+it("uses the same standard context menu for dynamic quick actions and Ctrl+.",async()=>{
+  const extract=vi.fn(async()=>{}),fix=vi.fn(async()=>{});
+  const actions=vi.fn(async()=>[
+    {title:"Extract Variable",kind:"refactor.extract",apply:extract},
+    {title:"Fix it",kind:"quickfix",preferred:true,apply:fix},
+  ]);
+  const m=await mount({extensions:[languageIntelligence({codeActions:actions})]});
+  try{
+    m.view.coordsAtPos=vi.fn(()=>({left:35,right:36,top:15,bottom:29}));
+    m.view.dispatch({selection:{anchor:0,head:3}});
+    await m.open(1);
+    await act(async()=>m.get("Quick Actions and Refactorings").click());
+    expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
+    expect(document.querySelector(".sp-code-action-menu")).toBeNull();
+    expect(m.get("Copy")).toBeUndefined();
+    expect(actions).toHaveBeenCalledWith(expect.objectContaining({from:0,to:3}));
+    expect(document.activeElement).toBe(m.get("Fix it"));
+    await act(async()=>document.activeElement?.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true})));
+    expect(document.activeElement).toBe(m.get("Extract Variable"));
+    await act(async()=>m.get("Extract Variable").click());
+    expect(extract).toHaveBeenCalledOnce();
+    expect(document.querySelector(".sp-contextmenu")).toBeNull();
+    await act(async()=>{runScopeHandlers(m.view,new KeyboardEvent("keydown",{key:".",code:"Period",ctrlKey:true,bubbles:true,cancelable:true}),"editor");});
+    expect(m.get("Extract Variable")).toBeDefined();
+    await act(async()=>window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
+    expect(document.querySelector(".sp-contextmenu")).toBeNull();
+    expect(fix).not.toHaveBeenCalled();
+  }finally{await m.close();}
+});
+
+it("does not replace a newer ordinary context menu with a late code action response",async()=>{
+  let finish!: (value: {title:string;kind:string;apply:()=>Promise<void>}[])=>void;
+  const actions=vi.fn(()=>new Promise<{title:string;kind:string;apply:()=>Promise<void>}[]>(resolve=>{finish=resolve;}));
+  const m=await mount({extensions:[languageIntelligence({codeActions:actions})]});
+  try{
+    m.view.coordsAtPos=vi.fn(()=>({left:35,right:36,top:15,bottom:29}));
+    await m.open(1);
+    await act(async()=>m.get("Quick Actions and Refactorings").click());
+    expect(actions).toHaveBeenCalledOnce();
+    await m.open(5);
+    await act(async()=>finish([{title:"Late",kind:"quickfix",apply:async()=>{}}]));
+    expect(m.get("Copy")).toBeDefined();
+    expect(m.get("Late")).toBeUndefined();
+    expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
   }finally{await m.close();}
 });

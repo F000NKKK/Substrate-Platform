@@ -5,7 +5,7 @@ import { forEachDiagnostic } from "@codemirror/lint";
 import { runScopeHandlers, type EditorView } from "@codemirror/view";
 import { t } from "../../../infra/i18n";
 import { reportError } from "../../../output/reportError";
-import { canShowHierarchy, showHierarchy, canCodeActions, showCodeActions, canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
+import { canShowHierarchy, showHierarchy, canCodeActions, showCodeActionsAt, canComplete, canFindReferences, canFormat, canGoToDefinition, canGoToTypeDefinition, canGoToImplementation, canRenameSymbol, canShowSignature, findReferences, formatLanguageDocument, goToDefinition, goToTypeDefinition, goToImplementation, renameSymbol } from "../../../lsp/languageIntelligence";
 import type { ContextMenuItem } from "../../ContextMenu";
 import {
   editorCanRedo,editorCanToggleComment,editorCanUndo,editorChangeCase,editorCommentSelection,editorCopy,
@@ -16,7 +16,7 @@ import {
 /** Shared Visual Studio-style text editor commands. The product can add
  * debugger or other document actions; language operations derive solely
  * from the current registered analyzer's capabilities. */
-export function editorContextMenuItems(view:EditorView,pos:number,hostItems:ContextMenuItem[]=[]):ContextMenuItem[]{
+export function editorContextMenuItems(view:EditorView,pos:number,hostItems:ContextMenuItem[]=[],anchor?:{x:number;y:number}):ContextMenuItem[]{
   const doc=view.state.doc,readOnly=view.state.readOnly,selected=editorHasSelection(view);
   const action=(run:()=>void|Promise<void>)=>()=>{
     if(!view.dom.isConnected||view.state.doc!==doc)return;
@@ -31,7 +31,7 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
   });
   const commands:ContextMenuItem[]=[
     ...(fixes.length?[{label:t(canCodeActions(view)?"Diagnostic Fixes":"Quick Actions and Refactorings"),submenu:fixes}]:[]),
-    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),shortcut:"Ctrl+.",onSelect:action(()=>{showCodeActions(view,pos);})}]:[]),
+    ...(canCodeActions(view)?[{label:t("Quick Actions and Refactorings"),shortcut:"Ctrl+.",onSelect:action(()=>{showCodeActionsAt(view,pos,anchor);})}]:[]),
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
     {label:t("Go To Type Definition"),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
     {label:t("Go To Implementation"),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},

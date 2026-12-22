@@ -1,3 +1,4 @@
+import { codeActionMenu } from "./codeActionMenu";
 import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState, StateEffect, Text } from "@codemirror/state";
@@ -286,8 +287,8 @@ describe("lspExtension", () => {
       await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
       notify({root:"/w",language:"rust",method:"textDocument/publishDiagnostics",params:{uri:"file:///w/src/main.rs",version:1,diagnostics:[diagnostic]}});
       expect(showCodeActions(view)).toBe(true);
-      await vi.waitFor(()=>expect(view.dom.querySelector(".sp-code-action-menu button")?.textContent).toBe("Fix it"));
-      (view.dom.querySelector(".sp-code-action-menu button") as HTMLButtonElement).click();
+      await vi.waitFor(()=>expect(view.state.field(codeActionMenu)?.items.map(item=>item.label)).toEqual(["Fix it"]));
+      view.state.field(codeActionMenu)?.items[0]?.onSelect?.();
       await vi.waitFor(()=>expect(view.state.doc.toString()).toBe("good"));
       expect(request.mock.calls.some(([, , method])=>method==="workspace/executeCommand")).toBe(false);
     }finally{view.destroy();}

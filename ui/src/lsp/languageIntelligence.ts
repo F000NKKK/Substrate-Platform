@@ -227,12 +227,17 @@ export function renameSymbol(view: EditorView, offset = view.state.selection.mai
 
 /** Common editor actions consume the registered providers, never language IDs. */
 const actionRequests=new WeakMap<EditorView,object>();
+export function cancelCodeActions(view: EditorView) { actionRequests.delete(view); closeCodeActionMenu(view); }
 export function canCodeActions(view:EditorView):boolean {
   return !view.state.readOnly&&view.state.facet(registry).some(({provider})=>!!provider.codeActions);
 }
 export function showCodeActions(view:EditorView,offset=view.state.selection.main.head):boolean {
+  return showCodeActionsAt(view, offset);
+}
+export function showCodeActionsAt(view:EditorView,offset:number,anchor?:{x:number;y:number}):boolean {
   if(!canCodeActions(view)||inlineRenameActive(view)||pendingRenames.has(view))return false;
   closeCodeActionMenu(view);
+  const startedFocused = view.hasFocus;
   const request={}, {doc,selection}=view.state,registrations=view.state.facet(registry);
   actionRequests.set(view,request);
   const current=()=>actionRequests.get(view)===request&&view.state.doc===doc&&view.state.selection.eq(selection)&&view.dom.isConnected&&!view.state.readOnly&&view.state.facet(registry)===registrations;
@@ -243,10 +248,10 @@ export function showCodeActions(view:EditorView,offset=view.state.selection.main
       for(const {provider} of registrations){
         if(!current())return;
         const actions=await provider.codeActions?.(input);
-        if(!current())return;
-        if(actions?.length){openCodeActionMenu(view,offset,actions,current);return;}
+        if(!current() || (startedFocused && !view.hasFocus))return;
+        if(actions?.length){openCodeActionMenu(view,offset,actions,current,anchor);return;}
       }
-      if(current())await messageDialog({title:t("Quick Actions and Refactorings"),message:t("No available code actions.")});
+      if(current() && (!startedFocused || view.hasFocus))openCodeActionMenu(view,offset,[],current,anchor);
     }catch(error){if(current())reportError(errorText(error));}
   })();
   return true;

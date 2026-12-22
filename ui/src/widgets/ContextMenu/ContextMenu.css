@@ -1,102 +1,57 @@
-.sp-contextmenu {
+.sp-contextmenu,
+.sp-contextmenu-submenu {
   position: fixed;
-  z-index: 200;
-  min-width: 160px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(160px, calc(100vw - 2 * var(--sp-space-xs)));
+  max-width: min(36rem, calc(100vw - 2 * var(--sp-space-xs)));
+  max-height: calc(100vh - 2 * var(--sp-space-sm));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-border-strong) transparent;
   padding: var(--sp-space-xs);
-  background: var(--sp-surface-glass);
-  backdrop-filter: blur(var(--sp-blur));
-  -webkit-backdrop-filter: blur(var(--sp-blur));
+  background: var(--sp-surface-2);
+  color: var(--sp-text);
   border: 1px solid var(--sp-border-strong);
-  border-radius: var(--sp-radius-xs);
+  border-radius: var(--sp-radius-sm);
   box-shadow: var(--sp-shadow-md);
 }
-
+.sp-contextmenu { z-index: 200; }
+.sp-contextmenu-submenu { z-index: 201; }
 .sp-contextmenu--anchor {
   position: absolute;
   top: 100%;
   left: 0;
-  margin-top: 2px;
+  margin-top: var(--sp-space-2xs);
   z-index: 100;
 }
-
-.sp-contextmenu-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-space-2xs);
+.sp-contextmenu-list { display:flex; flex-direction:column; gap:0; min-width:0; }
+.sp-contextmenu-itemwrap { position:relative; min-width:0; }
+.sp-contextmenu-separator { height:1px; margin:var(--sp-space-xs) var(--sp-space-2xs); background:var(--sp-border); }
+.sp-contextmenu-list .sp-tab--list {
+  box-sizing:border-box;
+  min-width:0;
+  min-height:var(--sp-control-height);
+  padding:var(--sp-space-2xs) var(--sp-space-sm);
+  color:var(--sp-text);
+  font-size:var(--sp-font-size);
+  line-height:1.4;
+  border-radius:var(--sp-radius-xs);
 }
-
-.sp-contextmenu-itemwrap {
-  position: relative;
+.sp-contextmenu-list .sp-tab--list:not(:disabled):hover { background:var(--sp-surface-3); }
+.sp-contextmenu-list .sp-tab--list:not(:disabled):is(:focus-visible,[data-menu-keyboard-active]) {
+  background:var(--sp-surface-3);
+  outline:1px solid var(--sp-accent);
+  outline-offset:-1px;
+  box-shadow:none;
 }
-
-.sp-contextmenu-item--destructive {
-  color: var(--sp-danger);
-}
-
-.sp-contextmenu-separator {
-  height: 1px;
-  margin: var(--sp-space-xs) 2px;
-  background: var(--sp-border);
-}
-
-.sp-contextmenu-icon {
-  display: inline-flex;
-  width: 18px;
-  min-width: 18px;
-  height: 16px;
-  align-items: center;
-  justify-content: center;
-  color: currentColor;
-}
-
-.sp-contextmenu-label {
-  flex: 1;
-  text-align: left;
-}
-
-.sp-contextmenu-shortcut {
-  flex: 0 0 auto;
-  margin-left: var(--sp-space-md);
-  color: var(--sp-text-faint);
-  font-size: 0.85em;
-}
-
-.sp-contextmenu-chevron {
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
-/* Portaled to `document.body` and mounted/unmounted by React (hover or click on
-   the trigger row) — no `:hover`/`:focus-within` CSS visibility toggle here,
-   since a portaled node is no longer a DOM descendant of its trigger and those
-   selectors could never match it. */
-.sp-contextmenu-submenu {
-  position: fixed;
-  z-index: 201;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-space-2xs);
-  min-width: 160px;
-  padding: var(--sp-space-xs);
-  background: var(--sp-surface-glass);
-  backdrop-filter: blur(var(--sp-blur));
-  -webkit-backdrop-filter: blur(var(--sp-blur));
-  border: 1px solid var(--sp-border-strong);
-  border-radius: var(--sp-radius-xs);
-  box-shadow: var(--sp-shadow-md);
-}
-
-.sp-contextmenu:not(.sp-contextmenu--anchor), .sp-contextmenu-submenu {
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-}
-
-.sp-contextmenu-list .sp-tab--list { color: var(--sp-text); }
-.sp-contextmenu-list .sp-tab--list:disabled { color: var(--sp-text-faint); cursor: default; }
-.sp-contextmenu-list .sp-tab--list:disabled .sp-contextmenu-shortcut { color: var(--sp-text-faint); }
-.sp-contextmenu-list .sp-tab--list:disabled:hover { background: transparent; }
-.sp-contextmenu-list .sp-tab--list:focus-visible { background: var(--sp-surface-2); box-shadow: none; }
-.sp-contextmenu-list .sp-tab-label { display: flex; align-items: center; gap: var(--sp-space-sm); flex: 1; min-width: 0; }
-.sp-contextmenu-shortcut { margin-left: auto; padding-left: var(--sp-space-md); text-align: right; }
-
-.sp-contextmenu-list .sp-tab--list[data-menu-keyboard-active] { background: var(--sp-surface-2); }
+.sp-contextmenu-list .sp-tab--list.sp-contextmenu-item--destructive:not(:disabled) { color:var(--sp-danger); }
+.sp-contextmenu-list .sp-tab--list:disabled { color:var(--sp-text-faint); cursor:default; }
+.sp-contextmenu-list .sp-tab--list:disabled:hover { background:transparent; }
+.sp-contextmenu-list .sp-tab--list:disabled .sp-contextmenu-shortcut { color:var(--sp-text-faint); }
+.sp-contextmenu-list .sp-tab-label { display:flex; align-items:center; gap:var(--sp-space-sm); flex:1; min-width:0; white-space:normal; }
+.sp-contextmenu-icon { display:inline-flex; flex:0 0 var(--sp-icon-btn-size-sm); height:var(--sp-icon-size); align-items:center; justify-content:center; color:currentColor; }
+.sp-contextmenu-label { flex:1 1 auto; min-width:0; text-align:start; overflow-wrap:anywhere; }
+.sp-contextmenu-shortcut { flex:none; margin-inline-start:auto; padding-inline-start:var(--sp-space-sm); color:var(--sp-text-muted); font-size:var(--sp-font-size-xs); text-align:end; white-space:nowrap; }
+.sp-contextmenu-chevron { flex:none; margin-inline-start:var(--sp-space-xs); }

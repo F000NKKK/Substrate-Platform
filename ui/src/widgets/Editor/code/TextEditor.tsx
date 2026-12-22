@@ -21,6 +21,8 @@ import { languageSymbols, showLanguageSymbols, type SymbolRange } from "../../..
 import { ContextMenu,useContextMenu,type ContextMenuItem } from "../../ContextMenu";
 import { pointRequest,type EditorPointRequest } from "./editorPointer";
 import { editorContextMenuItems } from "./editorContextMenu";
+import { codeActionMenu, closeCodeActionMenu, type CodeActionMenuState } from "../../../lsp/codeActionMenu";
+import { cancelCodeActions } from "../../../lsp/languageIntelligence";
 import "./TextEditor.css";
 
 export interface TextEditorProps extends EditorProps {
@@ -74,6 +76,11 @@ export function TextEditor({
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const menu = useContextMenu<{ items: ContextMenuItem[]; actions?: CodeActionMenuState }>();
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
+  const shownActions = useRef<CodeActionMenuState | null>(null);
+  const previousActions = useRef<CodeActionMenuState | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onViewReadyRef = useRef(onViewReady);
@@ -119,6 +126,28 @@ export function TextEditor({
         if (update.docChanged || update.selectionSet || update.transactions.some((tr) => tr.reconfigured)) notifyEditorUpdate();
         const query = getSearchQuery(update.state);
         if (!query.eq(getSearchQuery(update.startState))) storeRef.current.set(SEARCH_STATE_KEY, toStoredQuery(query));
+        const beforeMenu = update.startState.field(codeActionMenu, false);
+        const afterMenu = update.state.field(codeActionMenu, false);
+        if (beforeMenu !== afterMenu) {
+          // Layout reads belong after the CodeMirror update, not inside it.
+          queueMicrotask(() => {
+            const view = update.view;
+            if (viewRef.current !== view || view.state.field(codeActionMenu, false) !== afterMenu) return;
+            if (!afterMenu) {
+              if (shownActions.current) {
+                shownActions.current = null;
+                menuRef.current.close();
+              }
+              return;
+            }
+            if (!afterMenu.current()) return;
+            const coords = afterMenu.anchor ?? (() => { const position = view.coordsAtPos(afterMenu.offset); return position ? {x:position.left,y:position.bottom} : undefined; })();
+            if (!coords) { closeCodeActionMenu(view); return; }
+            shownActions.current = afterMenu;
+            menuRef.current.openAtPosition({ items: afterMenu.items, actions: afterMenu }, coords.x, coords.y, view.contentDOM);
+          });
+        }
+
       }),
     ];
 
@@ -202,7 +231,24 @@ export function TextEditor({
     "--sp-editor-font-family": editorPreferences.fontFamily || undefined,
   } as CSSProperties;
 
-  const menu=useContextMenu<ContextMenuItem[]>();
+  useEffect(() => {
+    const previous = previousActions.current;
+    const active = menu.target?.node.actions ?? null;
+    previousActions.current = active;
+    if (previous && !active && shownActions.current === previous) {
+      shownActions.current = null;
+      const view = viewRef.current;
+      if (view?.state.field(codeActionMenu, false) === previous) cancelCodeActions(view);
+    }
+  }, [menu.target]);
+  function closeMenu() {
+    const view = viewRef.current;
+    if (shownActions.current && view) {
+      shownActions.current = null;
+      cancelCodeActions(view);
+    }
+    menu.close();
+  }
   function openContextMenu(event:MouseEvent){
     const view=viewRef.current;
     if(!view||!(event.target instanceof Node)||!view.dom.contains(event.target))return;
@@ -213,16 +259,19 @@ export function TextEditor({
     const pos=point??view.state.selection.main.head;
     if(point!==null&&!view.state.selection.ranges.some(range=>!range.empty&&range.from<=pos&&pos<=range.to))
       view.dispatch({selection:EditorSelection.cursor(pos)});
-    menu.openAtPoint(editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),event);
+    shownActions.current = null; cancelCodeActions(view);
+    menu.openAtPoint({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos)),{x:event.clientX,y:event.clientY})},event);
   }
   function openKeyboardMenu(event:KeyboardEvent){
+    if(event.key==="Escape"&&viewRef.current){cancelCodeActions(viewRef.current);return;}
     if(event.key!=="ContextMenu"&&!(event.key==="F10"&&event.shiftKey))return;
     const view=viewRef.current;
     if(!view)return;
     const pos=view.state.selection.main.head,coords=view.coordsAtPos(pos);
     if(!coords)return;
     event.preventDefault();event.stopPropagation();
-    menu.openAtPosition(editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),coords.left,coords.bottom,view.contentDOM);
+    shownActions.current = null; cancelCodeActions(view);
+    menu.openAtPosition({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos)),{x:coords.left,y:coords.bottom})},coords.left,coords.bottom,view.contentDOM);
   }
   // Capture before CodeMirror or the WebView can consume the native event.
   const menuHandlers=useRef({openContextMenu,openKeyboardMenu});
@@ -240,7 +289,7 @@ export function TextEditor({
     };
   },[]);
   return <><div ref={containerRef} className="sp-text-editor" style={fontStyle}/>
-    <ContextMenu target={menu.target} items={menu.target?.node??[]} onClose={menu.close} keyboardNavigation/>
+    <ContextMenu key={menu.target?.node.actions ? "code-actions" : "editor"} target={menu.target} items={menu.target?.node.items??[]} onClose={closeMenu} keyboardNavigation/>
   </>;
 }
 

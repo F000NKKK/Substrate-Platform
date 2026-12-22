@@ -87,12 +87,12 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
       className="sp-contextmenu-itemwrap"
       ref={rowRef}
       onPointerEnter={() => {
-        if (!item.submenu) return;
+        if (!item.submenu || item.disabled) return;
         cancelClose();
         setOpen(true);
       }}
       onPointerLeave={() => {
-        if (!item.submenu) return;
+        if (!item.submenu || item.disabled) return;
         scheduleClose();
       }}
     >
@@ -125,7 +125,7 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
         {item.shortcut && <span className="sp-contextmenu-shortcut">{formatShortcut(item.shortcut)}</span>}
         {item.submenu && <IconChevronRight className="sp-contextmenu-chevron" aria-hidden="true" size={12}/>}
       </Tab>
-      {item.submenu && open && rowRef.current && (
+      {item.submenu && !item.disabled && open && rowRef.current && (
         <SubmenuPanel
           anchorRect={rowRef.current.getBoundingClientRect()}
           items={item.submenu}
@@ -140,6 +140,7 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
 
 function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFocus=false }: { items: ContextMenuItem[]; onClose: () => void; keyboardNavigation?:boolean; preserveFocus?:boolean }) {
   const ref=useRef<HTMLDivElement>(null);
+  const originRef=useRef<HTMLElement|null>(null);
   const buttons=()=>Array.from(ref.current?.querySelectorAll<HTMLButtonElement>(":scope > .sp-contextmenu-itemwrap > button:not(:disabled)")??[]);
   useEffect(()=>{
     if(!keyboardNavigation)return;
@@ -147,10 +148,11 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFoc
       // Moving focus out of an inline field would commit and unmount it. Keep
       // keyboard navigation within the menu without moving DOM focus.
       let index = 0;
-      const mark = () => buttons().forEach((button, i) => {
-        if (i === index) button.dataset.menuKeyboardActive = "";
-        else delete button.dataset.menuKeyboardActive;
-      });
+      const mark = () => {
+        const choices = buttons();
+        choices.forEach((button,i)=>{ if(i===index) button.dataset.menuKeyboardActive=""; else delete button.dataset.menuKeyboardActive; });
+        choices[index]?.scrollIntoView?.({block:"nearest"});
+      };
       mark();
       const navigatePreserved = (event: globalThis.KeyboardEvent) => {
         const choices = buttons();
@@ -174,6 +176,7 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFoc
       return () => window.removeEventListener("keydown", navigatePreserved, true);
     }
     const origin=document.activeElement;
+    originRef.current=origin instanceof HTMLElement?origin:null;
     buttons()[0]?.focus({preventScroll:true});
     const escape=(event:globalThis.KeyboardEvent)=>{
       if(event.key!=="Escape")return;
@@ -184,12 +187,14 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFoc
   },[keyboardNavigation,preserveFocus]);
   function navigate(event:KeyboardEvent<HTMLDivElement>){
     const choices=buttons(),current=choices.indexOf(document.activeElement as HTMLButtonElement);
+    if(!choices.length)return;
     let next:number;
     switch(event.key){
       case "ArrowDown":next=(current+1)%choices.length;break;
-      case "ArrowUp":next=(current-1+choices.length)%choices.length;break;
+      case "ArrowUp":next=current<0?choices.length-1:(current-1+choices.length)%choices.length;break;
       case "Home":next=0;break;
       case "End":next=choices.length-1;break;
+      case "Tab":if(keyboardNavigation){event.preventDefault();onClose();originRef.current?.focus({preventScroll:true});}return;
       default:return;
     }
     event.preventDefault();

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Extension } from "@codemirror/state";
-import { EditorView, hoverTooltip, type Tooltip } from "@codemirror/view";
+import { hoverTooltip, type EditorView, type Tooltip } from "@codemirror/view";
 
 /**
  * A point in a code editor the host is asked about — where the mouse
@@ -78,8 +78,5 @@ export function hostHoverTips(provider: () => EditorHoverProvider | undefined, p
       },
       { hoverTime: 350 },
     ),
-    EditorView.theme({
-      ".cm-tooltip.cm-tooltip-hover": { border: "none", background: "transparent" },
-    }),
   ];
 }
