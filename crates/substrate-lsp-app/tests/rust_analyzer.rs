@@ -145,8 +145,8 @@ fn verify_formatting(client: &Client, main: &std::path::Path) {
 
 fn apply_formatting(source: &str, edits: &Value) -> String {
     let offset = |position: &Value| {
-        let line = usize::try_from(position["line"].as_u64().expect("line"))
-            .expect("short ASCII fixture");
+        let line =
+            usize::try_from(position["line"].as_u64().expect("line")).expect("short ASCII fixture");
         let character = usize::try_from(position["character"].as_u64().expect("column"))
             .expect("short ASCII fixture");
         source
