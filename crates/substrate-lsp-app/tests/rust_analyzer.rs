@@ -20,15 +20,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     )
     .expect("server supplies completion documentation and replacement range");
     let main = dir.join("src/main.rs");
-    let text = concat!(
-        "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n",
-        "fn scale(value: i32, factor: i32) -> i32 { value * factor }\n",
-        "#[deprecated]\nfn legacy_api() {}\nfn legacy_use() { legacy_api(); }\n",
-        "trait Readable { fn read(&self); }\nstruct First;\nstruct Second;\n",
-        "impl Readable for First { fn read(&self) {} }\n",
-        "impl Readable for Second { fn read(&self) {} }\n",
-        "fn use_type() { let reader = First; reader.read(); }\n",
-    );
+    let text = probe_source();
     std::fs::write(&main, text).unwrap();
 
     let server = ServerDefinition::new("rust-analyzer");
@@ -68,6 +60,18 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
     verify_inlay_hints(&client, &main, text);
     client.shutdown();
     std::fs::remove_dir_all(&dir).ok();
+}
+
+fn probe_source() -> &'static str {
+    concat!(
+        "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n",
+        "fn scale(value: i32, factor: i32) -> i32 { value * factor }\n",
+        "#[deprecated]\nfn legacy_api() {}\nfn legacy_use() { legacy_api(); }\n",
+        "trait Readable { fn read(&self); }\nstruct First;\nstruct Second;\n",
+        "impl Readable for First { fn read(&self) {} }\n",
+        "impl Readable for Second { fn read(&self) {} }\n",
+        "fn use_type() { let reader = First; reader.read(); }\n",
+    )
 }
 
 fn verify_inlay_hints(client: &Client, main: &std::path::Path, text: &str) {
