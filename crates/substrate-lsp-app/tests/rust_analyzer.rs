@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use substrate_lsp_app::Client;
+use substrate_lsp_app::{Client, ClientFeatures};
 use substrate_lsp_domain::{LspError, ServerDefinition, uri};
 use substrate_run_app::LogSink;
 use substrate_run_process::SystemLauncher;
@@ -627,7 +627,14 @@ fn rust_analyzer_extracts_module_and_generates_trait_plain_text() {
     let server = ServerDefinition::new("rust-analyzer");
     let client = Client::start(&SystemLauncher, &server, &dir, LogSink::new(), |_| {}).unwrap();
     client
-        .initialize_with_resources(&dir, Some(json!({"checkOnSave":false})), None, &[], true)
+        .initialize_with_features(
+            &dir,
+            Some(json!({"checkOnSave":false})),
+            ClientFeatures {
+                resource_create: true,
+                ..Default::default()
+            },
+        )
         .unwrap();
     client.did_open(&main, "rust", 1, text).unwrap();
     verify_module_resource_edit(&client, &main, text);

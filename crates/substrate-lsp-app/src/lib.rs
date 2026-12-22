@@ -27,3 +27,4 @@ mod lifecycle_tests;
 mod tests;
 
 pub use client::{Client, REQUEST_TIMEOUT};
+pub use handshake::ClientFeatures;

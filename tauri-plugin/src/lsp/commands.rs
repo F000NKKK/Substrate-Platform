@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use substrate_host_contract::events;
-use substrate_lsp_app::Client;
-use substrate_lsp_domain::{Languages, LspError, ServerDefinition};
+use substrate_lsp_app::{Client, ClientFeatures};
+use substrate_lsp_domain::{Languages, LspError, Notification, ServerDefinition};
 use substrate_message::Message;
 use substrate_run_app::LogSink;
 use substrate_run_process::SystemLauncher;
@@ -82,8 +82,10 @@ pub(crate) async fn lsp_start<R: Runtime>(
                 &definition,
                 &root,
                 &language,
-                semantic_tokens,
-                resource_create.unwrap_or(false) && cfg!(feature = "fs"),
+                RendererFeatures {
+                    semantic_tokens,
+                    resource_create: resource_create.unwrap_or(false) && cfg!(feature = "fs"),
+                },
             )
         })
     })
@@ -106,6 +108,11 @@ fn server_log<R: Runtime>(app: &AppHandle<R>, root: &str, language: &str) -> Log
     log
 }
 
+struct RendererFeatures {
+    semantic_tokens: Option<Value>,
+    resource_create: bool,
+}
+
 /// Starts and initializes `definition`'s server for `root`, its log and its
 /// notifications going to the UI.
 fn launch<R: Runtime>(
@@ -113,55 +120,65 @@ fn launch<R: Runtime>(
     definition: &ServerDefinition,
     root: &str,
     language: &str,
-    semantic_tokens: Option<Value>,
-    resource_create: bool,
+    renderer: RendererFeatures,
 ) -> Result<Server, LspError> {
     let log = server_log(app, root, language);
     let dir = PathBuf::from(root);
     let initialization_options =
         super::prepare::initialization_options(&SystemLauncher, definition, &dir)?;
-    let (note_app, note_root, note_language) =
-        (app.clone(), root.to_string(), language.to_string());
     let generation = Generation::default();
-    let route = generation.clone();
     let client = Client::start(
         &SystemLauncher,
         definition,
         &dir,
         log,
-        move |notification| {
-            route.emit(|| {
-                let event = NotificationEvent {
-                    root: note_root.clone(),
-                    language: note_language.clone(),
-                    method: notification.method,
-                    params: notification.params,
-                };
-                // The UI window is gone: nobody to tell.
-                note_app.emit(events::LSP_NOTIFICATION, event).ok();
-            });
-        },
+        notification_router(app, root, language, generation.clone()),
     )?;
-    match client.initialize_with_resources(
+    let commands = definition
+        .client_commands
+        .iter()
+        .map(|command| command.name.clone())
+        .collect::<Vec<_>>();
+    match client.initialize_with_features(
         &dir,
         initialization_options,
-        semantic_tokens,
-        &definition
-            .client_commands
-            .iter()
-            .map(|command| command.name.clone())
-            .collect::<Vec<_>>(),
-        resource_create,
+        ClientFeatures {
+            semantic_tokens: renderer.semantic_tokens,
+            client_commands: &commands,
+            resource_create: renderer.resource_create,
+        },
     ) {
         Ok(capabilities) => Ok(Server {
             client,
-            capabilities: host_capabilities(capabilities, resource_create),
+            capabilities: host_capabilities(capabilities, renderer.resource_create),
             generation,
         }),
         Err(error) => {
             client.shutdown();
             Err(error)
         }
+    }
+}
+
+fn notification_router<R: Runtime>(
+    app: &AppHandle<R>,
+    root: &str,
+    language: &str,
+    route: Generation,
+) -> impl Fn(Notification) + Send + Sync + 'static {
+    let (note_app, note_root, note_language) =
+        (app.clone(), root.to_string(), language.to_string());
+    move |notification| {
+        route.emit(|| {
+            let event = NotificationEvent {
+                root: note_root.clone(),
+                language: note_language.clone(),
+                method: notification.method,
+                params: notification.params,
+            };
+            // The UI window is gone: nobody to tell.
+            note_app.emit(events::LSP_NOTIFICATION, event).ok();
+        });
     }
 }
 
