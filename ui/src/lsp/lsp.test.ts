@@ -341,7 +341,8 @@ describe("lspExtension", () => {
       if(method==="codeAction/resolve")return {title:"Fix it",kind:"quickfix",edit:{changes:{"file:///w/src/main.rs":[{range:diagnostic.range,newText:"good"}]}}} as T;
       return null as T;
     });
-    host.request=request;
+    host.request=async <T,>(root:string,lang:string,method:string,params:unknown):Promise<T> =>
+      await request(root,lang,method,params) as T;
     const view=editor(host,"bad");
     try{
       await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
