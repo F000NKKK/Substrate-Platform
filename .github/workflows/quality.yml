@@ -47,6 +47,10 @@ jobs:
           cargo check --locked -p tauri-plugin-substrate --no-default-features
           cargo check --locked -p tauri-plugin-substrate --no-default-features --features fs
           cargo check --locked -p tauri-plugin-substrate --no-default-features --features lsp
+      - name: Verify generated Tauri permissions are committed
+        run: |
+          git diff --exit-code -- tauri-plugin/permissions
+          test -z "$(git status --porcelain -- tauri-plugin/permissions)"
       - name: Craftbook policy and dependency checks
         uses: F000NKKK/Craftbook@v2.0.0-rc9
         with:
