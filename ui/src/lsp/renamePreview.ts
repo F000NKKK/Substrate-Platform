@@ -4,9 +4,36 @@ import { t } from "../infra/i18n/i18n";
 import { proposedDocument,type RenameDocumentEdit } from "./rename";
 import { pathFromUri } from "./uri";
 import { sourceFragment, renamedSymbolClass, previewSource } from "./sourceFragment";
-import { languageSymbols } from "./languageSymbols";
+import { languageSymbols,type SymbolRange } from "./languageSymbols";
 
-function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?: (edit: RenameDocumentEdit, from: number) => void) {
+function originalRanges(edit:RenameDocumentEdit):readonly SymbolRange[]{
+  return edit.disk?.semantic??(edit.view.state.doc===edit.doc?edit.view.state.field(languageSymbols,false)?.ranges:undefined)??[];
+}
+
+// When a provider has no proposed-snapshot API, exact, uniquely relocated
+// text can keep the original analyzer roles. Never classify by spelling.
+function movedRanges(edit:RenameDocumentEdit,all:readonly RenameDocumentEdit[]):readonly SymbolRange[]{
+  if(!edit.created)return [];
+  const text=proposedDocument(edit).toString(),needle=text.trim();
+  if(!needle)return [];
+  const at=text.indexOf(needle);
+  const hits:{source:RenameDocumentEdit;from:number}[]=[];
+  for(const source of all){
+    if(source===edit||source.created)continue;
+    for(const change of source.changes){
+      const removed=source.doc.sliceString(change.from,change.to),offset=removed.indexOf(needle);
+      if(offset<0)continue;
+      if(removed.indexOf(needle,offset+1)>=0)return [];
+      hits.push({source,from:change.from+offset});
+    }
+  }
+  if(hits.length!==1)return [];
+  const {source,from}=hits[0],end=from+needle.length;
+  return originalRanges(source).filter(range=>range.from>=from&&range.to<=end)
+    .map(range=>({...range,from:at+range.from-from,to:at+range.to-from}));
+}
+
+function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readonly RenameDocumentEdit[], navigate?: (edit: RenameDocumentEdit, from: number) => void) {
   const viewState=edit.view.state;
   const source=edit.disk?previewSource(viewState,edit.doc,edit.disk.semantic):undefined;
   // Parse the proposed complete source once per expanded file. New
@@ -14,14 +41,14 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
   // analyzer has already classified the not-yet-applied document.
   const insertions=edit.changes.map(change=>Text.of(change.insert.split(/\r\n|\r|\n/)));
   const changed=proposedDocument(edit);
-  const beforeRanges=source?.semantic??(viewState.doc===edit.doc?viewState.field(languageSymbols,false)?.ranges:undefined)??[];
+  const beforeRanges=originalRanges(edit);
   const mapping=ChangeSet.of(edit.changes.map((change,i)=>({...change,insert:insertions[i]})),edit.doc.length);
   const retained=beforeRanges.flatMap(range=>{
     if(edit.changes.some(change=>range.from<change.to&&range.to>change.from||
       change.from===change.to&&range.from<change.from&&change.from<range.to))return [];
     return [{...range,from:mapping.mapPos(range.from,1),to:mapping.mapPos(range.to,-1)}];
   });
-  const proposed=previewSource(viewState,changed,edit.proposedSemantic??retained);
+  const proposed=previewSource(viewState,changed,edit.proposedSemantic??(edit.created?movedRanges(edit,all):retained));
   let shift=0;
   for (const [i,change] of edit.changes.entries()) {
     const insertedFrom=change.from+shift,insertedTo=insertedFrom+insertions[i].length;
@@ -117,7 +144,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
     const reveal = () => {
       if (!section.open || rendered) return;
       rendered = true;
-      renderChanges(edit,section,navigate);
+      renderChanges(edit,section,edits,navigate);
     };
     section.addEventListener("toggle",reveal);
     section.open = index === 0 || edit.created === true;

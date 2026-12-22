@@ -146,3 +146,20 @@ it("renders semantic roles supplied for a proposed file without recoloring keywo
     expect(names.some(([name,kind])=>name==="value"&&kind?.includes("parameter"))).toBe(true);
   }finally{editor.destroy();}
 });
+
+it("retains confirmed roles only for uniquely relocated unchanged source text",()=>{
+  const text="mod child { pub fn greet() -> u32 { 42 } }";
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({doc:text})});
+  try {
+    const host={read:async()=>text,replace:async()=>{}};
+    const old=diskRenameBuffer(editor,"/work/main.rs",text,host,1);
+    const panel=renamePreview([
+      {...old,disk:{...old.disk!,semantic:[{from:text.indexOf("greet"),to:text.indexOf("greet")+5,kind:"method"}]},
+        uri:uriFromPath("/work/main.rs"),changes:[{from:0,to:text.length,insert:"mod child;"}]},
+      {...diskRenameBuffer(editor,"/work/child.rs","",host,1),uri:uriFromPath("/work/child.rs"),created:true,
+        changes:[{from:0,to:0,insert:"pub fn greet() -> u32 { 42 }\n"}]},
+    ],editor);
+    const newFile=[...panel.querySelectorAll(".sp-rename-file-group")].find(node=>node.querySelector(".sp-rename-file-storage")?.textContent==="New File")!;
+    expect(newFile.querySelector("ins .cm-language-symbol-method")?.textContent).toBe("greet");
+  }finally{editor.destroy();}
+});
