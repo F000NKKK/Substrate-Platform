@@ -156,6 +156,28 @@ def cargo_publish(workspace, pending, *, dry_run, token=None):
     print(output, end="" if output.endswith("\n") else "\n", flush=True)
     return result.returncode,output
 
+def wait_for_index(versions, deadline):
+    # Cargo can return success before the sparse index has propagated.
+    # Once the upload succeeded, only read the index; never upload again.
+    deadline = min(deadline, time.monotonic() + 300)
+    pending = dict(versions)
+    for delay in (0, 5, 10, 20, 40, 60, 60, 60):
+        if time.monotonic() + delay >= deadline:
+            break
+        if delay:
+            print(f"Waiting for {len(pending)} published version(s) to appear in the index.", flush=True)
+            pause(delay, deadline)
+        for name, version in list(pending.items()):
+            if time.monotonic() >= deadline:
+                break
+            if registry_state(name, version, deadline):
+                del pending[name]
+        if not pending:
+            return
+    missing = ", ".join(f"{name}@{version}" for name, version in pending.items())
+    raise RuntimeError(f"Cargo returned success but the index has not confirmed {missing}; resume the same versions")
+
+
 def publish(workspace, versions, *, dry_run, deadline):
     attempt=0
     while True:
@@ -172,9 +194,8 @@ def publish(workspace, versions, *, dry_run, deadline):
             if token: revoke_token(token)
         if status==0:
             if dry_run:return
-            # Cargo reports each upload; the registry index is authoritative.
-            if all(registry_state(n,v,deadline) for n,v in versions.items()): return
-            raise RuntimeError("Cargo returned success but not all versions are in the index; resume the same versions")
+            wait_for_index(versions, deadline)
+            return
         attempt+=1
         if attempt>10: raise RuntimeError("Publication retry budget exhausted")
         if RATE_LIMIT.search(out):

@@ -18,6 +18,15 @@ env:
     libayatana-appindicator3-dev librsvg2-dev fonts-dejavu-core
 
 jobs:
+  publish-action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test registry publication without credentials
+        working-directory: .github/actions/crates-publish
+        run: python3 -m unittest -v test_publish.py
+
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 30
