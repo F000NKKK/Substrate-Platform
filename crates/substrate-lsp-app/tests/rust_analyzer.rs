@@ -92,6 +92,63 @@ fn verify_inlay_hints(client: &Client, main: &std::path::Path, text: &str) {
             .is_some_and(|hints| hints.iter().any(is_inferred_hint))
     })
     .expect("rust-analyzer returns an inferred type inlay hint");
+    verify_editor_assists(client, main, text);
+}
+
+fn verify_editor_assists(client: &Client, main: &std::path::Path, text: &str) {
+    let source = text.replace(
+        "fn main() { answer(); }",
+        "fn main() {\n    let inferred = 41_u32;\n    let _ = inferred;\n}",
+    );
+    client.did_change(main, 5, &source).unwrap();
+    let uri = uri::from_path(main);
+    eventually(
+        client,
+        "textDocument/foldingRange",
+        &json!({"textDocument":{"uri":uri}}),
+        |result| {
+            result.as_array().is_some_and(|ranges| {
+                ranges.iter().any(|range| {
+                    range["startLine"] == 2
+                        && range["endLine"].as_u64().is_some_and(|line| (4..=5).contains(&line))
+                })
+            })
+        },
+    )
+    .expect("rust-analyzer folds the actual multiline function");
+    verify_explicit_type_action(client, &uri);
+}
+
+fn verify_explicit_type_action(client: &Client, uri: &str) {
+    let params = json!({
+        "textDocument":{"uri":uri},
+        "range":{"start":{"line":3,"character":8},"end":{"line":3,"character":16}},
+        "context":{"diagnostics":[],"triggerKind":1}
+    });
+    let annotates = |action: &Value| {
+        action["title"].as_str().is_some_and(|title| {
+            let title = title.to_ascii_lowercase();
+            title.contains("explicit type") || title.contains("type annotation")
+        })
+    };
+    let actions = eventually(client, "textDocument/codeAction", &params, |result| {
+        result
+            .as_array()
+            .is_some_and(|items| items.iter().any(annotates))
+    })
+    .expect("rust-analyzer offers a real explicit type refactoring");
+    let action = actions
+        .as_array()
+        .and_then(|items| items.iter().find(|action| annotates(action)))
+        .unwrap();
+    let resolved = if action["edit"].is_null() {
+        client.request("codeAction/resolve", action.clone()).unwrap()
+    } else {
+        action.clone()
+    };
+    let edit = resolved["edit"].to_string();
+    assert!(edit.contains(uri) && edit.contains("u32"), "{resolved}");
+    assert!(resolved["command"].is_null(), "{resolved}");
 }
 
 fn is_inferred_hint(hint: &Value) -> bool {
