@@ -121,6 +121,57 @@ fn verify_editor_assists(client: &Client, main: &std::path::Path, text: &str) {
     )
     .expect("rust-analyzer folds the actual multiline function");
     verify_explicit_type_action(client, &uri);
+    verify_formatting(client, main);
+}
+
+fn verify_formatting(client: &Client, main: &std::path::Path) {
+    let source = "fn main(){println!(\"ready\");}\n";
+    client
+        .did_change(main, 6, source)
+        .expect("send unformatted Rust source");
+    let params = json!({
+        "textDocument": {"uri": uri::from_path(main)},
+        "options": {"tabSize": 4, "insertSpaces": true}
+    });
+    let edits = eventually(client, "textDocument/formatting", &params, |result| {
+        result.as_array().is_some_and(|items| !items.is_empty())
+    })
+    .expect("rust-analyzer and rustfmt return document formatting edits");
+    assert_eq!(
+        apply_formatting(source, &edits),
+        "fn main() {\n    println!(\"ready\");\n}\n"
+    );
+}
+
+fn apply_formatting(source: &str, edits: &Value) -> String {
+    let offset = |position: &Value| {
+        let line = usize::try_from(position["line"].as_u64().expect("line"))
+            .expect("short ASCII fixture");
+        let character = usize::try_from(position["character"].as_u64().expect("column"))
+            .expect("short ASCII fixture");
+        source
+            .split_inclusive('\n')
+            .take(line)
+            .map(str::len)
+            .sum::<usize>()
+            + character
+    };
+    let mut changes: Vec<_> = edits
+        .as_array()
+        .expect("formatting changes")
+        .iter()
+        .map(|edit| {
+            let from = offset(&edit["range"]["start"]);
+            let to = offset(&edit["range"]["end"]);
+            (from, to, edit["newText"].as_str().expect("replacement"))
+        })
+        .collect();
+    changes.sort_unstable_by_key(|change| std::cmp::Reverse(change.0));
+    let mut result = source.to_string();
+    for (from, to, new_text) in changes {
+        result.replace_range(from..to, new_text);
+    }
+    result
 }
 
 fn verify_explicit_type_action(client: &Client, uri: &str) {

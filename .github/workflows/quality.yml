@@ -78,7 +78,7 @@ jobs:
       - run: cargo test --workspace --all-features --doc
       - name: Real Rust language server navigation and intelligence
         run: |
-          rustup component add --toolchain 1.100.0 rust-analyzer rust-src
+          rustup component add --toolchain 1.100.0 rust-analyzer rust-src rustfmt
           cargo test -p substrate-lsp-app --all-features --test rust_analyzer -- --ignored
       # Floors by layer (chapter 8 §8.1): shared kernel 95 %, domain 90 %, app
       # 85 %, adapters 70 % of lines. A crate below its floor is reported and
