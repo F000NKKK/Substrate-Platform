@@ -22,6 +22,8 @@ import { expandHierarchy, hierarchySupported, prepareHierarchy, type HierarchyDi
 import { hierarchyAnchor, mapHierarchyAnchor } from "./hierarchyAnchor";
 import { actionDiagnostics, actionIdentity, codeActionCandidates, resolvedActionEdit } from "./codeActions";
 import { applyRenamePlan } from "./renameApply";
+import { splitResourceEdit } from "./resourceEdit";
+import { openDockRename, previewDockRename } from "./renameDockStore";
 import { lspFolding, showFoldingRanges } from "./foldingRanges";
 import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
@@ -738,9 +740,34 @@ export function lspExtension(
             if(!fresh||!current())throw new Error(t("Source changed; repeat the code action."));
             return resolvedActionEdit(fresh,item=>session.request("codeAction/resolve",item));
           };
-          const edits=await requestWorkspaceRename(session,view,snapshots,current,query);
-          if(!edits?.length)throw new Error(t("The language server did not return code action edits."));
-          await applyRenamePlan(edits,current);
+          const first=splitResourceEdit(await query(),session.root);
+          if(!current())throw new Error(t("Source changed; repeat the code action."));
+          const workspace=session.host.workspaceText?.(session.root), creation=first.create;
+          if(creation&&(!workspace?.create||getEditorView(creation.path)))throw new Error(t("Rename contains unsupported or stale file changes."));
+          let initial=true;
+          const checkedQuery=async()=>{
+            if(initial){initial=false;return first.text;}
+            const fresh=splitResourceEdit(await query(),session.root);
+            if(JSON.stringify(fresh.create)!==JSON.stringify(creation))throw new Error(t("Source changed; repeat the code action."));
+            return fresh.text;
+          };
+          const edits=await requestWorkspaceRename(session,view,snapshots,current,checkedQuery,workspace);
+          if(!edits?.length&&!creation)throw new Error(t("The language server did not return code action edits."));
+          if(!creation){await applyRenamePlan(edits??[],current);return;}
+          const valid=()=>current()&&!getEditorView(creation.path);
+          const created:RenameDocumentEdit={...diskRenameBuffer(view,creation.path,"",workspace!,1),uri:creation.uri,created:true,changes:[{from:0,to:0,insert:creation.contents}]};
+          const preview=[...(edits??[]),created];
+          if(!openDockRename({view,placeholder:"",fixedName:creation.path,caption:action.title,current:valid,onFinish:()=>{},
+            async request(){if(!valid())throw new Error(t("Source changed; repeat the code action."));return preview;},
+            async apply(reviewed){
+              if(reviewed!==preview||!valid()||!await confirmed())throw new Error(t("Source changed; repeat the code action."));
+              await applyRenamePlan(reviewed.filter(edit=>!edit.created),valid,async()=>{
+                if(getEditorView(creation.path))throw new Error(t("Source changed; repeat the code action."));
+                await workspace!.create!(creation.path,creation.contents);
+              });
+            },
+          }))throw new Error(t("Rename contains unsupported or stale file changes."));
+          await previewDockRename();
         }}));
       };
     },

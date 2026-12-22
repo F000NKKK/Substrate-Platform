@@ -9,6 +9,8 @@ export interface TextBatchFile { path: string; expected: string; replacement: st
 export interface WorkspaceTextHost {
   read(path: string): Promise<string>;
   replace(files: readonly TextBatchFile[]): Promise<void>;
+  /** Optional, negotiated exclusive new-file creation. */
+  create?(path: string, contents: string): Promise<void>;
 }
 export interface DiskRenameBuffer {
   readonly path: string;
@@ -26,6 +28,8 @@ export interface RenameBuffer {
 
 export interface RenameDocumentEdit extends RenameBuffer {
   readonly uri: string;
+  /** Preview-only resource creation; never passed to ordinary text replacement. */
+  readonly created?: boolean;
   readonly changes: readonly { from: number; to: number; insert: string }[];
 }
 export interface RenamePreparation {
@@ -120,7 +124,7 @@ export function renameWorkspaceEdit(
       const item = object(edit);
       const range = object(item?.range) as unknown as LspRange | undefined;
       const from = exactPositionOffset(buffer.doc, range?.start), to = exactPositionOffset(buffer.doc, range?.end);
-      if (from === undefined || to === undefined || from > to || typeof item?.newText !== "string" || item.annotationId !== undefined) throw unsupported();
+      if (from === undefined || to === undefined || from > to || typeof item?.newText !== "string" || item.annotationId !== undefined || (item.insertTextFormat !== undefined && item.insertTextFormat !== 1)) throw unsupported();
       return { from, to, insert: item.newText };
     }).sort((a, b) => a.from - b.from || a.to - b.to);
     for (let n = 1; n < changes.length; n++) if (changes[n - 1].to > changes[n].from || changes[n - 1].from === changes[n].from) throw unsupported();

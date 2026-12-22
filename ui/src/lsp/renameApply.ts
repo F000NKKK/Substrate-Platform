@@ -9,6 +9,7 @@ import { diskReplacement, unchanged, type RenameDocumentEdit, type TextBatchFile
  * disk batch with the same compare-and-replace guarantee. Never save an open
  * editor's unsaved contents to disk. */
 export async function applyRenamePlan(edits:readonly RenameDocumentEdit[],current:()=>boolean,commitFileMove?:()=>Promise<void>):Promise<void>{
+  if(edits.some(edit=>edit.created))throw new Error(t("Rename contains unsupported or stale file changes."));
   // Navigation from the preview may open a previously closed file. If
   // its text still equals the reviewed snapshot, route its edits into that
   // buffer instead of writing underneath the editor.

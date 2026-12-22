@@ -23,4 +23,4 @@ pub use directory_watcher::{DEFAULT_QUIET, DirectoryWatcher};
 pub use disk_paths::DiskPaths;
 pub use fs_error::FsError;
 pub use read_text::read_text;
-pub use text_batch::{TextBatchError, TextReplacement, replace_text_batch};
+pub use text_batch::{TextBatchError, TextReplacement, create_text_new, replace_text_batch};

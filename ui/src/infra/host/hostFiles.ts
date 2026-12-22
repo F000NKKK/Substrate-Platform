@@ -14,6 +14,8 @@ export const hostFiles = {
   readWorkspace: (root:string,path:string) => invokeCommand<string>(substrate.fs.fileReadWorkspace,{root,path}),
   replaceTextBatch: (root:string, files: readonly { path: string; expected: string; replacement: string }[]) =>
     invokeCommand<void>(substrate.fs.fileReplaceBatch, { root, files }),
+  createWorkspaceText: (root:string,path:string,contents:string) =>
+    invokeCommand<void>(substrate.fs.fileCreateWorkspace, { root, path, contents }),
   list: (path: string) => invokeCommand<DirEntry[]>(substrate.fs.dirList, { path }),
   createFile: (path: string) => invokeCommand<void>(substrate.fs.dirCreateFile, { path }),
   createDir: (path: string) => invokeCommand<void>(substrate.fs.dirCreateDir, { path }),

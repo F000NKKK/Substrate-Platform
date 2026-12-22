@@ -65,6 +65,7 @@ pub(crate) async fn lsp_start<R: Runtime>(
     root: String,
     language: String,
     semantic_tokens: Option<Value>,
+    resource_create: Option<bool>,
 ) -> Result<Value, Message> {
     workspace.check(Path::new(&root))?;
     let definition = languages
@@ -76,7 +77,7 @@ pub(crate) async fn lsp_start<R: Runtime>(
     let slot = servers.slot(&root, &language)?;
     blocking(move || {
         slot.start(&language, || {
-            launch(&app, &definition, &root, &language, semantic_tokens)
+            launch(&app, &definition, &root, &language, semantic_tokens, resource_create.unwrap_or(false) && cfg!(feature = "fs"))
         })
     })
     .await
@@ -106,6 +107,7 @@ fn launch<R: Runtime>(
     root: &str,
     language: &str,
     semantic_tokens: Option<Value>,
+    resource_create: bool,
 ) -> Result<Server, LspError> {
     let log = server_log(app, root, language);
     let dir = PathBuf::from(root);
@@ -133,7 +135,7 @@ fn launch<R: Runtime>(
             });
         },
     )?;
-    match client.initialize(
+    match client.initialize_with_resources(
         &dir,
         initialization_options,
         semantic_tokens,
@@ -142,10 +144,11 @@ fn launch<R: Runtime>(
             .iter()
             .map(|command| command.name.clone())
             .collect::<Vec<_>>(),
+        resource_create,
     ) {
         Ok(capabilities) => Ok(Server {
             client,
-            capabilities,
+            capabilities: host_capabilities(capabilities, resource_create),
             generation,
         }),
         Err(error) => {
@@ -153,6 +156,15 @@ fn launch<R: Runtime>(
             Err(error)
         }
     }
+}
+
+/// Keep renderer resource creation opt-in bound to the actual host, not
+/// to an arbitrary LSP provider capability or to a language name.
+fn host_capabilities(mut capabilities: Value, resource_create: bool) -> Value {
+    if let Some(object) = capabilities.as_object_mut() {
+        object.insert("_substrateResourceCreate".into(), Value::Bool(resource_create));
+    }
+    capabilities
 }
 
 /// `method` with `params` to the server: its result.

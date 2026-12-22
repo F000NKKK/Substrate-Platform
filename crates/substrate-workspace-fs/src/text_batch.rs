@@ -59,7 +59,7 @@ impl Drop for Temp {
     }
 }
 
-fn stage(path: &Path, bytes: &[u8], permissions: Permissions) -> io::Result<Temp> {
+fn stage(path: &Path, bytes: &[u8], permissions: Option<Permissions>) -> io::Result<Temp> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     let parent = path
         .parent()
@@ -82,7 +82,9 @@ fn stage(path: &Path, bytes: &[u8], permissions: Permissions) -> io::Result<Temp
                 };
                 let result = (|| {
                     file.write_all(bytes)?;
-                    file.set_permissions(permissions)?;
+                    if let Some(permissions) = permissions {
+                        file.set_permissions(permissions)?;
+                    }
                     file.sync_all()
                 })();
                 drop(file);
@@ -136,9 +138,9 @@ fn prepare(replacements: Vec<TextReplacement>) -> Result<Vec<Pending>, TextBatch
         if item.expected == item.replacement {
             continue;
         }
-        let original = stage(path, item.expected.as_bytes(), metadata.permissions())
+        let original = stage(path, item.expected.as_bytes(), Some(metadata.permissions()))
             .map_err(|e| error(path, e))?;
-        let updated = stage(path, item.replacement.as_bytes(), metadata.permissions())
+        let updated = stage(path, item.replacement.as_bytes(), Some(metadata.permissions()))
             .map_err(|e| error(path, e))?;
         staged.push(Pending {
             item,
@@ -213,6 +215,18 @@ pub fn replace_text_batch(replacements: Vec<TextReplacement>) -> Result<(), Text
     commit(prepare(replacements)?, |_, _| Ok(()))
 }
 
+/// Stage an entire file, then install it without replacing any existing
+/// entry. A failed stage or exclusive move leaves the destination untouched.
+///
+/// # Errors
+/// Invalid path, failed staging, or a destination that already exists.
+pub fn create_text_new(path: &Path, contents: &str) -> Result<(), TextBatchError> {
+    let mut staged = stage(path, contents.as_bytes(), None).map_err(|e| error(path, e))?;
+    super::rename_entry::exclusive(&staged.path, path).map_err(|e| error(path, e))?;
+    staged.retain = true;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::AtomicUsize;
@@ -254,6 +268,45 @@ mod tests {
         fn drop(&mut self) {
             drop(fs::remove_dir_all(&self.0));
         }
+    }
+
+    #[test]
+    fn exclusive_text_creation_preserves_occupied_path_and_removes_staging() {
+        let dir = Directory::new();
+        let path = dir.0.join("module.rs");
+        create_text_new(&path, "pub fn f() {}\r\n").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "pub fn f() {}\r\n");
+        assert!(create_text_new(&path, "foreign").is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "pub fn f() {}\r\n");
+        assert_eq!(dir.file_count(), 1);
+    }
+
+    #[test]
+    fn concurrent_creation_has_exactly_one_winner() {
+        let dir = Directory::new();
+        let path = dir.0.join("module.rs");
+        let (first, second) = std::thread::scope(|scope| {
+            let first = scope.spawn(|| create_text_new(&path, "first"));
+            let second = scope.spawn(|| create_text_new(&path, "second"));
+            (first.join().unwrap(), second.join().unwrap())
+        });
+        assert_ne!(first.is_ok(), second.is_ok());
+        assert_eq!(fs::read_to_string(&path).unwrap(), if first.is_ok() { "first" } else { "second" });
+        assert_eq!(dir.file_count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exclusive_creation_does_not_replace_a_symlink() {
+        let dir = Directory::new();
+        let path = dir.0.join("link.rs");
+        let target = dir.0.join("target.rs");
+        fs::write(&target, "original").unwrap();
+        std::os::unix::fs::symlink(&target, &path).unwrap();
+        assert!(create_text_new(&path, "wrong").is_err());
+        assert!(fs::symlink_metadata(&path).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read_to_string(target).unwrap(), "original");
+        assert_eq!(dir.file_count(), 2);
     }
 
     #[test]

@@ -15,6 +15,7 @@ import { onOpenFileRequest, type FileOpenRequest } from "../documents/fileOpenBu
 import { localDefinitionOffset, markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
 import { CHANGE_DEBOUNCE_MS, lspExtension } from "./lspExtension";
 import { canCodeActions, showCodeActions } from "./languageIntelligence";
+import { applyDockRename, cancelDockRename, getDockRename, registerRenameDock } from "./renameDockStore";
 import { languageFor, type LanguageInfo, type LspHost, type LspNotification } from "./lspHost";
 import { lspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
@@ -269,6 +270,42 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it.each(["apply","collision","cancel","stale"] as const)("previews a new resource before %s",async(mode)=>{
+    const source="mod child { pub fn f() {} }";
+    const uri="file:///w/src/main.rs",newUri="file:///w/src/child.rs";
+    const create=vi.fn(async(_path:string,_contents:string)=>{if(mode==="collision")throw new Error("destination already exists");});
+    const {host:base}=fakeHost({"textDocument/codeAction":[{
+      title:"Extract module to file",kind:"refactor.extract",edit:{documentChanges:[
+        {kind:"create",uri:newUri},
+        {textDocument:{uri:newUri,version:null},edits:[{range:{start:{line:0,character:0},end:{line:0,character:0}},newText:"pub fn f() {}\n",insertTextFormat:1}]},
+        {textDocument:{uri,version:1},edits:[{range:{start:{line:0,character:0},end:{line:0,character:source.length}},newText:"mod child;"}]},
+      ]},
+    }]});
+    vi.mocked(base.start).mockResolvedValue({codeActionProvider:true});
+    const replace=vi.fn(async()=>{throw new Error("must not write the open buffer");});
+    const host:LspHost={...base,workspaceText:()=>({read:async()=>{throw new Error("new file must not be read as existing");},replace,create})};
+    const dispose=registerRenameDock(),view=editor(host,source);
+    try{
+      await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
+      expect(showCodeActions(view)).toBe(true);
+      await vi.waitFor(()=>expect(view.state.field(codeActionMenu)?.items[0]?.label).toBe("Extract module to file"));
+      view.state.field(codeActionMenu)?.items[0]?.onSelect?.();
+      await vi.waitFor(()=>expect(getDockRename().edits).toHaveLength(2));
+      expect(getDockRename().edits?.find(edit=>edit.created)?.uri).toBe(newUri);
+      expect(view.state.doc.toString()).toBe(source);
+      expect(create).not.toHaveBeenCalled();
+      if(mode==="cancel")cancelDockRename();
+      else if(mode==="stale"){
+        view.dispatch({changes:{from:source.length,insert:" // user change"}});
+        expect(await applyDockRename()).toBe(false);
+      }else expect(await applyDockRename()).toBe(mode==="apply");
+      expect(view.state.doc.toString()).toBe(mode==="apply"?"mod child;":mode==="stale"?source+" // user change":source);
+      if(mode==="apply"||mode==="collision")expect(create).toHaveBeenCalledWith("/w/src/child.rs","pub fn f() {}\n");
+      else expect(create).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+    }finally{cancelDockRename();dispose();view.destroy();}
+  });
+
   it("discovers an LSP action with raw diagnostics and applies only its text edit",async()=>{
     const {host,notify}=fakeHost();
     vi.mocked(host.start).mockResolvedValue({codeActionProvider:{resolveProvider:true}});

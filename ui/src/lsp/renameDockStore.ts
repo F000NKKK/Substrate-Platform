@@ -11,6 +11,7 @@ export interface DockRenameRequest {
   readonly view: EditorView;
   readonly placeholder: string;
   readonly fixedName?: string;
+  readonly caption?: string;
   /** A file operation supplies the commit step after reviewed text edits. */
   apply?(edits: readonly RenameDocumentEdit[]): Promise<void>;
   onFinish?(applied: boolean): void;
@@ -69,7 +70,7 @@ export async function previewDockRename():Promise<void> {
   const snapshot=state, request=snapshot.request;
   if(!request||snapshot.pending||!snapshot.name||snapshot.name===request.placeholder)return;
   const token=++sequence;
-  set({...snapshot,pending:true,edits:null,message:t("Checking rename…")});
+  set({...snapshot,pending:true,edits:null,message:t(request.caption?"Checking changes…":"Checking rename…")});
   try {
     if(!request.current())throw new Error(t("Source changed; repeat the rename."));
     const edits=await request.request(snapshot.name);
@@ -85,12 +86,12 @@ export async function previewDockRename():Promise<void> {
 export async function applyDockRename():Promise<boolean> {
   const {request,edits}=state;
   if(!request||!edits||state.pending)return false;
-  set({...state,pending:true,message:t("Applying rename…")});
+  set({...state,pending:true,message:t(request.caption?"Applying changes…":"Applying rename…")});
   try{
     if(request.apply)await request.apply(edits);
     else await applyRenamePlan(edits,request.current);
     sequence++;
-    set({...empty,id:state.id,message:t("Rename applied · Edits: {count} · Files: {files}",{count:edits.reduce((sum,edit)=>sum+edit.changes.length,0),files:edits.length})});
+    set({...empty,id:state.id,message:t(request.caption?"Changes applied · Edits: {count} · Files: {files}":"Rename applied · Edits: {count} · Files: {files}",{count:edits.reduce((sum,edit)=>sum+edit.changes.length,0),files:edits.length})});
     request.onFinish?.(true);
     return true;
   }catch(error){

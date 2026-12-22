@@ -17,6 +17,7 @@ pub const DOMAIN: Domain = Domain {
         "file_read_workspace",
         "file_write",
         "file_replace_batch",
+        "file_create_workspace",
         "allow_path",
         "fs_watch",
     ],

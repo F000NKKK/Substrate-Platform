@@ -21,6 +21,28 @@ impl Client {
         semantic_tokens: Option<Value>,
         client_commands: &[String],
     ) -> Result<Value, LspError> {
+        self.initialize_with_resources(
+            root,
+            initialization_options,
+            semantic_tokens,
+            client_commands,
+            false,
+        )
+    }
+
+    /// Initialize with resource creation support only when the caller can
+    /// safely preview and commit standard CreateFile operations.
+    ///
+    /// # Errors
+    /// The server has stopped, does not answer in time, or refuses.
+    pub fn initialize_with_resources(
+        &self,
+        root: &Path,
+        initialization_options: Option<Value>,
+        semantic_tokens: Option<Value>,
+        client_commands: &[String],
+        resource_create: bool,
+    ) -> Result<Value, LspError> {
         let root_uri = uri::from_path(root);
         let folder_name = root
             .file_name()
@@ -32,6 +54,9 @@ impl Client {
             "workspaceFolders": [{ "uri": root_uri, "name": folder_name }],
             "capabilities": capabilities::client(semantic_tokens, client_commands),
         });
+        if resource_create {
+            params["capabilities"]["workspace"]["workspaceEdit"]["resourceOperations"] = json!(["create"]);
+        }
         if let Some(options) = initialization_options {
             params["initializationOptions"] = options;
         }

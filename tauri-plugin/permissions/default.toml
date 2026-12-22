@@ -15,6 +15,7 @@ permissions = [
   "allow-file-read-workspace",
   "allow-file-write",
   "allow-file-replace-batch",
+  "allow-file-create-workspace",
   "allow-allow-path",
   "allow-fs-watch",
   "allow-git-status",

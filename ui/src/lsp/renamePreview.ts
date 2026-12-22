@@ -10,7 +10,7 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
   for (const change of edit.changes) {
     const row = parent.appendChild(document.createElement("div"));
     row.className = "sp-rename-change";
-    if(navigate){
+    if(navigate&&!edit.created){
       row.tabIndex=0;
       row.setAttribute("role","button");
       row.addEventListener("dblclick",()=>navigate(edit,change.from));
@@ -45,7 +45,7 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, navigate?:
       }
       if (withinLine) append(tokens,change.to,line.to);
     };
-    render(edit.doc.sliceString(change.from, change.to), false);
+    if(!edit.created)render(edit.doc.sliceString(change.from, change.to), false);
     render(change.insert, true);
   }
 }
@@ -91,7 +91,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
     const count = summary.appendChild(document.createElement("span"));
     count.className = "sp-rename-file-count";
     count.textContent = String(edit.changes.length);
-    if(edit.disk){const badge=summary.appendChild(document.createElement("span"));badge.className="sp-rename-file-storage";badge.textContent=t("On disk");}
+    if(edit.disk){const badge=summary.appendChild(document.createElement("span"));badge.className="sp-rename-file-storage";badge.textContent=t(edit.created?"New File":"On disk");}
     let rendered = false;
     const reveal = () => {
       if (!section.open || rendered) return;

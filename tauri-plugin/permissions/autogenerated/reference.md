@@ -17,6 +17,7 @@ Every command Substrate's UI calls.
 - `allow-file-read-workspace`
 - `allow-file-write`
 - `allow-file-replace-batch`
+- `allow-file-create-workspace`
 - `allow-allow-path`
 - `allow-fs-watch`
 - `allow-git-status`
@@ -414,6 +415,32 @@ Enables the dir_rename command without any pre-configured scope.
 <td>
 
 Denies the dir_rename command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:allow-file-create-workspace`
+
+</td>
+<td>
+
+Enables the file_create_workspace command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`substrate:deny-file-create-workspace`
+
+</td>
+<td>
+
+Denies the file_create_workspace command without any pre-configured scope.
 
 </td>
 </tr>

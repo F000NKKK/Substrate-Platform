@@ -42,4 +42,7 @@ registerTranslations(RU, {
   "Choose a symbol to view its hierarchy.": "Выберите символ, чтобы посмотреть его иерархию.",
   "Source changed; reopen the hierarchy.": "Код изменился; откройте иерархию снова.",
   "No hierarchy items.": "Элементы иерархии отсутствуют.",
+  "Checking changes…": "Проверка изменений…",
+  "Applying changes…": "Применение изменений…",
+  "Changes applied · Edits: {count} · Files: {files}": "Изменения применены · Правки: {count} · Файлы: {files}",
 });

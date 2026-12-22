@@ -40,4 +40,7 @@ registerTranslations(ZH, {
   "Choose a symbol to view its hierarchy.": "选择一个符号以查看其层次结构。",
   "Source changed; reopen the hierarchy.": "源代码已更改，请重新打开层次结构。",
   "No hierarchy items.": "没有层次结构项目。",
+  "Checking changes…": "正在检查更改…",
+  "Applying changes…": "正在应用更改…",
+  "Changes applied · Edits: {count} · Files: {files}": "已应用更改 · 编辑：{count} · 文件：{files}",
 });

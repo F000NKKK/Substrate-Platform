@@ -92,6 +92,7 @@ export const substrate = {
     fileReadWorkspace: { plugin: "substrate", command: "file_read_workspace" },
     fileWrite: { plugin: "substrate", command: "file_write" },
     fileReplaceBatch: { plugin: "substrate", command: "file_replace_batch" },
+    fileCreateWorkspace: { plugin: "substrate", command: "file_create_workspace" },
     allowPath: { plugin: "substrate", command: "allow_path" },
     fsWatch: { plugin: "substrate", command: "fs_watch" },
   },

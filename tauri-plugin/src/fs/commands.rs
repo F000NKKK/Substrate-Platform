@@ -121,6 +121,21 @@ pub(crate) async fn file_replace_batch(
     .await
 }
 
+/// Create a reviewed new workspace text file without replacing an entry.
+#[tauri::command]
+pub(crate) async fn file_create_workspace(
+    workspace: State<'_, Workspace>,
+    root: String,
+    path: String,
+    contents: String,
+) -> Result<(), Message> {
+    let boundary = workspace.boundary();
+    crate::blocking::blocking(move || {
+        guarded_text::checked_text_create(&boundary, Path::new(&root), Path::new(&path), &contents)
+    })
+    .await
+}
+
 /// A folder or file the user picked (a native dialog) joins the workspace.
 #[tauri::command]
 pub(crate) async fn allow_path<R: Runtime>(app: AppHandle<R>, path: String) -> Result<(), Message> {

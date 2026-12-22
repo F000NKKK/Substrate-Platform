@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use substrate_message::Message;
 use substrate_workspace_app::Boundary;
 use substrate_workspace_domain::WorkspaceError;
-use substrate_workspace_fs::{FsError, TextReplacement, read_text, replace_text_batch};
+use substrate_workspace_fs::{FsError, TextReplacement, create_text_new, read_text, replace_text_batch};
 
 /// A project-scoped file, resolving symlinks and checking the selected root.
 fn project_file(boundary: &Boundary, root: &Path, path: &Path) -> Result<PathBuf, Message> {
@@ -72,6 +72,31 @@ pub(super) fn read_workspace_text(
     Ok(read_text(&path)?)
 }
 
+/// Create a new text file in an existing directory of the selected project.
+pub(super) fn checked_text_create(
+    boundary: &Boundary,
+    root: &Path,
+    path: &Path,
+    contents: &str,
+) -> Result<(), Message> {
+    let outside = || WorkspaceError::Outside {
+        path: path.to_path_buf(),
+    };
+    boundary.check(root)?;
+    boundary.check(path)?;
+    if path.components().any(|part| matches!(part, std::path::Component::ParentDir | std::path::Component::CurDir)) {
+        return Err(outside().into());
+    }
+    let canonical_root = root.canonicalize().map_err(|error| FsError::io(root, error))?;
+    let parent = path.parent().ok_or_else(outside)?;
+    let name = path.file_name().ok_or_else(outside)?;
+    let parent = parent.canonicalize().map_err(|error| FsError::io(parent, error))?;
+    if !canonical_root.is_dir() || !parent.is_dir() || !parent.starts_with(&canonical_root) {
+        return Err(outside().into());
+    }
+    Ok(create_text_new(&parent.join(name), contents)?)
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -103,6 +128,40 @@ mod tests {
             drop(std::fs::remove_dir_all(&self.0));
         }
     }
+    #[test]
+    fn new_text_is_project_scoped_and_never_replaces_any_entry() {
+        let project = Directory::new();
+        let other = Directory::new();
+        let workspace = Workspace::new(Arc::new(DiskPaths));
+        workspace.open(project.path()).unwrap();
+        workspace.allow(other.path()).unwrap();
+        let boundary = workspace.boundary();
+        let path = project.path().join("child.rs");
+        checked_text_create(&boundary, project.path(), &path, "new").unwrap();
+        assert!(checked_text_create(&boundary, project.path(), &path, "wrong").is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "new");
+        let missing = project.path().join("missing/child.rs");
+        let outside = other.path().join("child.rs");
+        for invalid in [&missing, &outside] {
+            assert!(checked_text_create(&boundary, project.path(), invalid, "wrong").is_err());
+            assert!(!invalid.exists());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_text_cannot_escape_through_a_linked_parent() {
+        let project = Directory::new();
+        let other = Directory::new();
+        let workspace = Workspace::new(Arc::new(DiskPaths));
+        workspace.open(project.path()).unwrap();
+        workspace.allow(other.path()).unwrap();
+        let link = project.path().join("linked");
+        std::os::unix::fs::symlink(other.path(), &link).unwrap();
+        assert!(checked_text_create(&workspace.boundary(), project.path(), &link.join("child.rs"), "wrong").is_err());
+        assert!(!other.path().join("child.rs").exists());
+    }
+
     #[test]
     fn text_batch_authorizes_all_paths_before_any_mutation() {
         let directory = Directory::new();

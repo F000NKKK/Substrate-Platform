@@ -524,3 +524,66 @@ fn assert_reference_lens(client: &Client, uri: &str) {
     )
     .expect("actual rust-analyzer reference lens with a source location");
 }
+
+fn resolve_assist(client: &Client, uri: &str, line: u32, character: u32, title: &str) -> Value {
+    let position = json!({"line":line,"character":character});
+    let params = json!({"textDocument":{"uri":uri},"range":{"start":position,"end":position},"context":{"diagnostics":[],"triggerKind":1}});
+    let result = eventually(client, "textDocument/codeAction", &params, |result| {
+        result.as_array().is_some_and(|items| items.iter().any(|item| item["title"] == title))
+    }).expect("real assist offered");
+    let action = result.as_array().unwrap().iter().find(|item|item["title"] == title).unwrap();
+    let resolved = if action["edit"].is_null() {
+        client.request("codeAction/resolve",action.clone()).unwrap()
+    } else {
+        action.clone()
+    };
+    assert!(resolved["command"].is_null(),"{resolved}");
+    resolved["edit"].clone()
+}
+
+fn verify_module_resource_edit(client: &Client, main: &std::path::Path, text: &str) {
+    let main_uri = uri::from_path(main);
+    let new_uri = uri::from_path(&main.with_file_name("child.rs"));
+    let edit = resolve_assist(client,&main_uri,0,9,"Extract module to file");
+    let changes = edit["documentChanges"].as_array().expect("actual resource edits");
+    let create = changes.iter().position(|op|op["kind"]=="create"&&op["uri"]==new_uri).unwrap();
+    let add = changes.iter().position(|op|op["textDocument"]["uri"]==new_uri).unwrap();
+    assert!(create<add,"{edit}");
+    let new_text = &changes[add]["edits"][0];
+    assert!(new_text["insertTextFormat"].is_null()||new_text["insertTextFormat"]==1);
+    assert_eq!(new_text["range"]["start"],json!({"line":0,"character":0}));
+    assert_eq!(new_text["range"]["end"],json!({"line":0,"character":0}));
+    assert!(new_text["newText"].as_str().unwrap().contains("pub fn greet()"));
+    let source = changes.iter().find(|op|op["textDocument"]["uri"]==main_uri).unwrap();
+    assert_eq!(apply_formatting(text,&source["edits"]),"pub mod child;\n");
+}
+
+fn verify_generated_trait(client: &Client, main: &std::path::Path) {
+    let trait_source = "struct Foo;\nimpl Foo { fn add(&self, x: u32) -> u32 { x + 1 } }\n";
+    client.did_change(main,2,trait_source).unwrap();
+    let main_uri = uri::from_path(main);
+    let edit = resolve_assist(client,&main_uri,1,6,"Generate trait from impl");
+    let source = edit["documentChanges"].as_array().unwrap().iter().find(|op|op["textDocument"]["uri"]==main_uri).unwrap();
+    assert!(source["edits"].as_array().unwrap().iter().all(|edit|edit["insertTextFormat"].is_null()||edit["insertTextFormat"]==1));
+    let output=apply_formatting(trait_source,&source["edits"]);
+    assert!(output.contains("trait Add")&&output.contains("impl Add for Foo")&&!output.contains("${"),"{output}");
+}
+
+#[test]
+#[ignore = "needs rust-analyzer"]
+fn rust_analyzer_extracts_module_and_generates_trait_plain_text() {
+    let dir = std::env::temp_dir().join(format!("substrate-resource-{}",std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("Cargo.toml"),"[package]\nname = \"resource_probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n").unwrap();
+    let main = dir.join("src/lib.rs");
+    let text = "pub mod child { pub fn greet() -> u32 { 42 } }\n";
+    std::fs::write(&main,text).unwrap();
+    let server = ServerDefinition::new("rust-analyzer");
+    let client = Client::start(&SystemLauncher,&server,&dir,LogSink::new(),|_|{}).unwrap();
+    client.initialize_with_resources(&dir,Some(json!({"checkOnSave":false})),None,&[],true).unwrap();
+    client.did_open(&main,"rust",1,text).unwrap();
+    verify_module_resource_edit(&client,&main,text);
+    verify_generated_trait(&client,&main);
+    client.shutdown();
+    std::fs::remove_dir_all(&dir).ok();
+}

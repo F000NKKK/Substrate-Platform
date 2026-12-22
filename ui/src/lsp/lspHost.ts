@@ -80,10 +80,20 @@ const SUBSTRATE_NAMES: LspHostNames = {
 /** Language servers over a Tauri host (the plugin's feature `lsp`, or a product's own commands of the same shape). */
 export function tauriLspHost(names: LspHostNames = SUBSTRATE_NAMES): LspHost {
   const { commands } = names;
+  const resourceRoots = new Set<string>();
   return {
-    workspaceText: root => ({read:path=>hostFiles.readWorkspace(root,path),replace:files=>hostFiles.replaceTextBatch(root,files)}),
+    workspaceText: root => ({read:path=>hostFiles.readWorkspace(root,path),replace:files=>hostFiles.replaceTextBatch(root,files),
+      ...(resourceRoots.has(root)?{create:(path:string,contents:string)=>hostFiles.createWorkspaceText(root,path,contents)}:{})}),
     languages: () => invokeCommand<LanguageInfo[]>(commands.lspLanguages),
-    start: (root, language) => invokeCommand<unknown>(commands.lspStart, { root, language, semanticTokens: semanticTokenClientCapability() }),
+    async start(root, language) {
+      const capabilities = await invokeCommand<unknown>(commands.lspStart, {
+        root, language, semanticTokens: semanticTokenClientCapability(),
+        ...(names === SUBSTRATE_NAMES ? { resourceCreate: true } : {}),
+      });
+      if (names === SUBSTRATE_NAMES && capabilities && typeof capabilities === "object"
+        && "_substrateResourceCreate" in capabilities && capabilities._substrateResourceCreate === true) resourceRoots.add(root);
+      return capabilities;
+    },
     request: <T>(root: string, language: string, method: string, params: unknown) =>
       invokeCommand<T>(commands.lspRequest, { root, language, method, params }),
     notify: (root, language, method, params) => invokeCommand<void>(commands.lspNotify, { root, language, method, params }),
