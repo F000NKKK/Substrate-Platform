@@ -1,5 +1,5 @@
 {
-  "expected_sha": "0fcf1a659f22138642b14033f0bc43a58e50d008",
+  "expected_sha": "2065dda5eeb98a77fdc05c3f4551c21de65d693a",
   "packages": [
     "substrate-workspace-fs",
     "substrate-installer-archive",
