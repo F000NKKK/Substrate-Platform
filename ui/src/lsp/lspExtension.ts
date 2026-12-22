@@ -17,6 +17,7 @@ import {
   type LspLocation,
 } from "./convert";
 import { documentSymbols } from "./documentSymbols";
+import { lspFolding, showFoldingRanges } from "./foldingRanges";
 import { documentHighlights, showDocumentHighlights, type LspDocumentHighlight } from "./documentHighlights";
 import { syncDiagnostics } from "../widgets/Editor/gutters/diagnosticsLint";
 import { languageIntelligence } from "./languageIntelligence";
@@ -86,6 +87,9 @@ class DocumentSync {
   private highlightSupported = false;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   private highlightEpoch = 0;
+  private foldingSupported = false;
+  private foldingEpoch = 0;
+  private foldingTimer: ReturnType<typeof setTimeout> | undefined;
   /** Every notification in order — a change never overtakes the open. */
   private queue: Promise<void>;
   private readonly opened: Promise<boolean>;
@@ -128,6 +132,8 @@ class DocumentSync {
       this.scheduleLenses(80);
       this.highlightSupported = !!(capabilities as { documentHighlightProvider?: unknown } | null)?.documentHighlightProvider;
       this.scheduleHighlights(120);
+      this.foldingSupported = !!(capabilities as { foldingRangeProvider?: unknown } | null)?.foldingRangeProvider;
+      this.scheduleFolding(80);
       this.invalidateSiblings();
       await this.refreshSymbols(doc);
     }).catch(() => {});
@@ -140,6 +146,7 @@ class DocumentSync {
     }
     if (update.viewportChanged && this.lensResolve && this.lensCache && this.lensTimer === undefined && !update.docChanged) this.scheduleLenses(160, true);
     if (!update.docChanged) return;
+    this.scheduleFolding(CHANGE_DEBOUNCE_MS + 80);
     this.lensCache = undefined;
     this.scheduleLenses(CHANGE_DEBOUNCE_MS + 80);
     this.semanticEpoch++;
@@ -242,6 +249,25 @@ class DocumentSync {
     }, delay);
   }
 
+  private scheduleFolding(delay: number) {
+    const epoch = ++this.foldingEpoch;
+    clearTimeout(this.foldingTimer);
+    this.foldingTimer = undefined;
+    if (this.stopped || !this.foldingSupported) return;
+    const doc = this.view.state.doc;
+    const current = () => !this.stopped && epoch === this.foldingEpoch && this.view.state.doc === doc;
+    this.foldingTimer = setTimeout(async () => {
+      this.foldingTimer = undefined;
+      try {
+        if (!await this.flushConfirmed() || !current()) return;
+        const result = await this.session.request<unknown>("textDocument/foldingRange", { textDocument: { uri: uriFromPath(this.path) } });
+        if (current()) showFoldingRanges(this.view, result);
+      } catch {
+        if (current()) showFoldingRanges(this.view, []);
+      }
+    }, delay);
+  }
+
   private scheduleLenses(delay: number, viewportOnly = false) {
     const epoch = ++this.lensEpoch;
     clearTimeout(this.lensTimer);
@@ -308,6 +334,8 @@ class DocumentSync {
     this.stopped = true;
     this.hints.destroy();
     this.highlightEpoch++;
+    this.foldingEpoch++;
+    clearTimeout(this.foldingTimer);
     this.lensEpoch++;
     clearTimeout(this.lensTimer);
     clearTimeout(this.highlightTimer);
@@ -521,7 +549,7 @@ export function lspExtension(
 
   // CodeMirror's basicSetup includes literal selection matching. An LSP
   // document uses actual symbol occurrences instead, even for a selection.
-  return [highlightSelectionMatches({ maxMatches: 0 }), sync, documentHighlights, codeLensRows, inlayHints, Prec.high(languageIntelligence({
+  return [highlightSelectionMatches({ maxMatches: 0 }), sync, documentHighlights, codeLensRows, inlayHints, lspFolding, Prec.high(languageIntelligence({
     get triggers() { return capabilities.triggers; },
     get complete() {
       if(capabilities.initialized&&!capabilities.completion)return undefined;

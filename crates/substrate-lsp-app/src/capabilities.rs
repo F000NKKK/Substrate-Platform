@@ -39,6 +39,7 @@ pub(crate) fn client(semantic_tokens: Option<Value>, client_commands: &[String])
             "codeLens": { "dynamicRegistration": false },
             "inlayHint": { "dynamicRegistration": false },
             "documentSymbol": { "hierarchicalDocumentSymbolSupport": true },
+            "foldingRange": { "dynamicRegistration": false, "lineFoldingOnly": false },
             "formatting": {},
             "rename": { "prepareSupport": true },
             "codeAction": {},

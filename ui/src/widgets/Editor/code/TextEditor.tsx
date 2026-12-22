@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, type CSSProperties, type RefObject } from "
 import { Annotation, Compartment, EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import { indentUnit } from "@codemirror/language";
 import { getSearchQuery, SearchQuery, setSearchQuery } from "@codemirror/search";
-import { basicSetup, EditorView } from "codemirror";
+import { EditorView } from "codemirror";
+import { editorSetup } from "./editorSetup";
 import { useTheme, type EditorPreferences } from "../../../infra/theme";
 import { useStateStore } from "../../../infra/state";
 import { useLocale } from "../../../infra/i18n";
@@ -102,7 +103,7 @@ export function TextEditor({
     if (!containerRef.current) return;
 
     const extensions: Extension[] = [
-      basicSetup,
+      editorSetup,
       editorKeymap,
       quickFind,
       changeGutter,

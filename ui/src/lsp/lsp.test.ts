@@ -1,6 +1,7 @@
 import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState, Text } from "@codemirror/state";
+import { foldable } from "@codemirror/language";
 import { basicSetup } from "codemirror";
 import { EditorView } from "@codemirror/view";
 
@@ -266,6 +267,21 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("uses server folding ranges only for the confirmed document revision", async () => {
+    const { host, calls } = fakeHost({ "textDocument/foldingRange": [
+      { startLine: 0, startCharacter: 2, endLine: 2, endCharacter: 0 },
+    ] });
+    vi.mocked(host.start).mockResolvedValue({ foldingRangeProvider: true });
+    const view = editor(host, "a{\n b\n}");
+    try {
+      await vi.waitFor(() => expect(foldable(view.state, 0, 2)).toEqual({ from: 2, to: 6 }));
+      expect(calls).toContain("request textDocument/foldingRange");
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "a" } });
+      expect(foldable(view.state, 0, 1)).toBeNull();
+      await vi.waitFor(() => expect(calls.filter(call => call === "request textDocument/foldingRange")).toHaveLength(2));
+      expect(foldable(view.state, 0, 1)).toBeNull();
+    } finally { view.destroy(); }
+  });
   it("uses the server's sort text to break ties without losing fuzzy filtering", async () => {
     const { host } = fakeHost({ "textDocument/completion": { items: [
       { label: "include_bytes!", sortText: "0002" },
