@@ -7,6 +7,16 @@ vi.mock("../infra/host/invokeCommand",()=>({invokeCommand:vi.fn(async()=>({match
 afterEach(()=>{clearFindResults();vi.clearAllMocks();});
 
 describe("find result freshness",()=>{
+  it("invalidates an in-flight refreshed reference query and retains its dock identity",()=>{
+    const refresh:()=>boolean=vi.fn(()=>{beginReferenceSearch("Refs",undefined,refresh,true);return true;});
+    const original=beginReferenceSearch("Refs",undefined,refresh);
+    completeReferenceSearch(original.id,"/w",[]);
+    markFindResultsStale();
+    expect(refreshFindResults("/w",[])).toBe(true);
+    expect(getFindResults().references?.id).toBe(original.id);
+    expect(getFindResults().stale).toBe(true);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
   it("requeries the original current-file scope with its latest text, never another active file",async()=>{
     await runFind({caption:"Find all hello",root:"/w",lookIn:LOOK_IN.current,query:{pattern:"hello",matchCase:false,wholeWord:false,regex:false,fileMask:""},documents:[{path:"/w/a.rs",text:"hello"}]});
     markFindResultsStale();

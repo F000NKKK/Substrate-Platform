@@ -93,6 +93,8 @@ let currentSearch = 0;
 let referenceAbort: AbortController | undefined;
 type FindOptions = { caption: string; root: string | null; lookIn: LookIn; query: FindQuery; documents: OpenDocument[] };
 let lastFind: FindOptions | undefined;
+let refreshReferences: (()=>boolean) | undefined;
+let changeEpoch=0, referenceEpoch=0;
 
 function set(next: Partial<FindResultsState>) {
   state = { ...state, ...next };
@@ -120,14 +122,18 @@ export function clearFindResults(): void {
 
 /** Search results are snapshots; disable their old coordinates immediately. */
 export function markFindResultsStale(): void {
-  if (state.caption && !state.replaced && !state.stale) set({ stale: true });
+  if (!state.caption || state.replaced) return;
+  changeEpoch++;
+  if(!state.stale)set({ stale: true });
 }
 
 /** Repeat only a read-only text search in the original scope. Never rerun Replace
  * All or resolve a previous semantic query at a different cursor position. */
 export function refreshFindResults(root:string|null,documents:OpenDocument[]):boolean {
+  if(!state.stale || state.replaced)return false;
+  if(state.references)return refreshReferences?.()??false;
   const previous = lastFind;
-  if (!previous || previous.root !== root || !state.stale || state.references || state.replaced) return false;
+  if (!previous || previous.root !== root) return false;
   let next = documents;
   if (previous.lookIn === LOOK_IN.current) {
     const paths = new Set(previous.documents.map(doc=>doc.path));
@@ -141,6 +147,7 @@ export function refreshFindResults(root:string|null,documents:OpenDocument[]):bo
 /** Stops the running search; what it found so far stays listed. */
 export function cancelFind(): void {
   lastFind = undefined;
+  refreshReferences = undefined;
   if (!state.running) return;
   if (state.references) {
     referenceAbort?.abort();
@@ -157,6 +164,7 @@ interface FindBatch {
 /** Find All: replaces Find Results' contents with a new search, streaming files in as they're found. */
 export async function runFind(options: FindOptions): Promise<void> {
   lastFind = options;
+  refreshReferences=undefined;
   referenceAbort?.abort();
   referenceAbort = undefined;
   const searchId = nextSearchId++;
@@ -196,6 +204,7 @@ function relativeTo(root: string | null, path: string): string {
 /** Shows a Replace All's outcome in Find Results. */
 export function showReplaceResults(caption: string, root: string | null, summary: ReplaceSummary): void {
   lastFind = undefined;
+  refreshReferences=undefined;
   referenceAbort?.abort();
   referenceAbort = undefined;
   currentSearch = 0;
@@ -207,12 +216,16 @@ export function showReplaceResults(caption: string, root: string | null, summary
 
 /** A semantic search shares the existing results panel and cancellation/order
  * semantics, but never claims a text match or an unknown number of files scanned. */
-export function beginReferenceSearch(caption: string, kind?: "locations"): { id: number; signal: AbortSignal } {
+export function beginReferenceSearch(caption: string, kind?: "locations", refresh?:()=>boolean, preservePanel=false): { id: number; signal: AbortSignal } {
+  const prior=preservePanel && state.references ? {references:state.references,files:state.files} : undefined;
   cancelFind();
   const id = nextSearchId++;
   currentSearch = id;
   referenceAbort = new AbortController();
-  set({ ...EMPTY, caption, running: true, references: { id, count: 0, ...(kind ? { kind } : {}) } });
+  refreshReferences=refresh;
+  referenceEpoch=changeEpoch;
+  set({ ...EMPTY, caption, running: true, ...(prior?{files:prior.files,stale:true}:{}),
+    references: { id:prior?.references.id??id, count:prior?.references.count??0, ...(kind ? { kind } : {}) } });
   return { id, signal: referenceAbort.signal };
 }
 
@@ -230,7 +243,7 @@ export function completeReferenceSearch(id: number, root: string | null, hits: r
   }
   const groups = [...files.values()].sort((a,b) => a.relPath.localeCompare(b.relPath));
   for (const file of groups) file.hits.sort((a,b) => a.line-b.line || a.column-b.column);
-  set({ running: false, files: groups, references: { id, count: hits.length, ...(state.references?.kind ? { kind: state.references.kind } : {}) } });
+  set({ running: false, files: groups, stale:referenceEpoch!==changeEpoch, references: { id:state.references?.id??id, count: hits.length, ...(state.references?.kind ? { kind: state.references.kind } : {}) } });
 }
 
 export function failReferenceSearch(id: number, error: string): void {

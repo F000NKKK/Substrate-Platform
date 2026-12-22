@@ -696,10 +696,12 @@ export function lspExtension(
       return async ({ view, offset, signal, includeDeclaration }: import("./languageIntelligence").ReferenceRequest) => {
         const doc = view.state.doc;
         if (!await ready(view) || view.state.doc !== doc) return undefined;
+        const workspaceCurrent=await confirmedWorkspaceDocuments(session,signal);
+        if(!workspaceCurrent || view.state.doc!==doc)return undefined;
         const buffers = new Map([...sessionViews.get(session) ?? []].map(([editor, entry]) => [
           pathFromUri(entry.uri), { editor, doc: editor.state.doc },
         ]));
-        const current = () => !signal.aborted && view.state.doc === doc && [...buffers.values()].every(item => item.editor.state.doc === item.doc);
+        const current = () => workspaceCurrent() && view.state.doc === doc && [...buffers.values()].every(item => item.editor.state.doc === item.doc);
         const result = await session.request<LspLocation[] | null>("textDocument/references", {
           ...at(view, path, offset), context: { includeDeclaration },
         });

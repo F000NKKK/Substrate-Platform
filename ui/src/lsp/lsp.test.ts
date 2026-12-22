@@ -1490,3 +1490,27 @@ it("flushes unsaved open text before project declaration search", async () => {
     expect(host.didChange).toHaveBeenCalledWith("/w","rust","/w/src/main.rs",2,"fn new_name() {}");
   } finally {view.destroy();}
 });
+
+it("automatically repeats references at the mapped original token without reopening the panel", async () => {
+  const { findReferences, languageIntelligence } = await import("./languageIntelligence");
+  const { getFindResults, markFindResultsStale, refreshFindResults, clearFindResults } = await import("../search/findStore");
+  const reference=vi.fn(async ({offset}:{offset:number})=>({root:"/w",hits:[{path:"/w/a.rs",line:1,column:offset+1,text:"target",ranges:[[0,6]] as [number,number][] }]}));
+  const parent=document.body.appendChild(document.createElement("div"));
+  const view=new EditorView({parent,state:EditorState.create({doc:"fn target() {}",extensions:languageIntelligence({references:reference})})});
+  try {
+    expect(findReferences(view,5)).toBe(true);
+    await vi.waitFor(()=>expect(getFindResults().running).toBe(false));
+    const panelId=getFindResults().references?.id;
+    view.dispatch({changes:{from:0,insert:"// note\n"},selection:{anchor:0}});
+    markFindResultsStale();
+    expect(refreshFindResults("/w",[])).toBe(true);
+    await vi.waitFor(()=>expect(getFindResults().running).toBe(false));
+    expect(reference).toHaveBeenLastCalledWith(expect.objectContaining({offset:13}));
+    expect(getFindResults().references?.id).toBe(panelId);
+    expect(getFindResults().stale).toBe(false);
+    view.dispatch({changes:{from:11,to:17,insert:"other"}});
+    markFindResultsStale();
+    expect(refreshFindResults("/w",[])).toBe(false);
+    expect(getFindResults().stale).toBe(true);
+  } finally {clearFindResults();view.destroy();parent.remove();}
+});

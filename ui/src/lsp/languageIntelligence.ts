@@ -1,5 +1,5 @@
 import { acceptCompletion, autocompletion, completionStatus, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
-import { Facet, Prec, type EditorState, type Extension } from "@codemirror/state";
+import { Facet, Prec, type EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, hoverTooltip, keymap, ViewPlugin } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
 import { beginReferenceSearch, completeReferenceSearch, failReferenceSearch, type ReferenceHit } from "../search/findStore";
@@ -11,6 +11,7 @@ import type { DeclarationSource } from "./documentationSymbol";
 import type { LspMarkup } from "./convert";
 import type { DocumentSymbolProvider } from "./documentSymbols";
 import type { HierarchyDirection } from "./hierarchy";
+import { hierarchyAnchor, mapHierarchyAnchor, type HierarchyAnchor } from "./hierarchyAnchor";
 import { hierarchyDockAvailable, openDockHierarchy, type DockHierarchyRequest } from "./hierarchyDockStore";
 import { languageSymbols, resolvedSymbolAt, symbolDefinitionAt, symbolHoverAt } from "./languageSymbols";
 import { signatureHelp, type LanguageSignature, type SignatureRequest } from "./signatureHelp";
@@ -159,13 +160,23 @@ export function canFindReferences(view: EditorView): boolean {
   return view.state.facet(registry).some(({ provider }) => !!provider.references);
 }
 
+const referenceAnchors = new WeakMap<EditorView,{anchor:HierarchyAnchor|undefined;doc:Text}>();
 export function findReferences(view: EditorView, offset = view.state.selection.main.head, includeDeclaration = true): boolean {
+  return findReferencesAt(view,offset,includeDeclaration,false);
+}
+function findReferencesAt(view: EditorView, offset: number, includeDeclaration: boolean, preservePanel: boolean): boolean {
   const registrations = view.state.facet(registry);
   if (!canFindReferences(view)) return false;
   const doc = view.state.doc;
   const word = view.state.wordAt(offset);
   const caption = word ? t("References to {symbol}", { symbol: doc.sliceString(word.from, word.to) }) : t("Find All References");
-  const { id, signal } = beginReferenceSearch(caption);
+  const watch={anchor:hierarchyAnchor(view.state,offset),doc};
+  referenceAnchors.set(view,watch);
+  const refresh=()=>{
+    if(!view.dom.isConnected || view.state.facet(registry)!==registrations || referenceAnchors.get(view)!==watch || !watch.anchor)return false;
+    return findReferencesAt(view,watch.anchor.offset,includeDeclaration,true);
+  };
+  const { id, signal } = beginReferenceSearch(caption,undefined,refresh,preservePanel);
   const input = { view, offset, text: doc.toString(), signal, includeDeclaration };
   const stale = () => view.state.doc !== doc || !view.dom.isConnected || view.state.facet(registry) !== registrations;
   void (async () => {
@@ -386,6 +397,12 @@ function sharedLanguageIntelligence(): Extension {
     languageSymbols,
     inlineRename,
     codeActionMenu,
+    EditorView.updateListener.of(update=>{
+      const watch=referenceAnchors.get(update.view);
+      if(!update.docChanged||!watch||watch.doc!==update.startState.doc)return;
+      if(watch.anchor)watch.anchor=mapHierarchyAnchor(watch.anchor,update.changes,update.state);
+      watch.doc=update.state.doc;
+    }),
     autocompletion({
       override: [completionSource((state) => state.facet(registry).map(({ provider }) => provider))],
       positionInfo: positionCompletionPane,
