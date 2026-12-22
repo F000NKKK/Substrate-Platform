@@ -24,7 +24,7 @@ export const codeActionMenu = StateField.define<CodeActionMenuState | null>({
 export function closeCodeActionMenu(view: EditorView) {
   if (view.state.field(codeActionMenu, false)) view.dispatch({ effects: setMenu.of(null) });
 }
-function actionIcon(kind: string | undefined) {
+function actionGlyph(kind: string | undefined) {
   // Standard LSP kind prefixes, not language-specific action titles.
   if (kind === "quickfix" || kind?.startsWith("quickfix.")) return IconLightbulb;
   if (kind === "refactor.extract" || kind?.startsWith("refactor.extract.")) return IconExtract;
@@ -34,11 +34,16 @@ function actionIcon(kind: string | undefined) {
   return IconCode;
 }
 
+function actionIcon(kind: string | undefined) {
+  const props = { size: 15, "data-code-action-icon": kind ?? "unknown" };
+  return createElement(actionGlyph(kind), props);
+}
+
 export function openCodeActionMenu(view: EditorView, offset: number, actions: readonly LanguageCodeAction[], current: () => boolean, anchor?: {x:number;y:number}, pending = false) {
   if (!current()) return;
   const items = [...actions].sort((a,b) => Number(!!b.preferred) - Number(!!a.preferred)).map((action): ContextMenuItem => ({
     label: action.title,
-    icon: createElement(actionIcon(action.kind), { size: 15, 'data-code-action-icon': action.kind ?? 'unknown' }),
+    icon: actionIcon(action.kind),
     onSelect: () => {
       const valid = current();
       closeCodeActionMenu(view);
