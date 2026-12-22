@@ -377,7 +377,13 @@ fn verify_navigation(client: &Client, position: &Value, source: &str) {
 }
 
 fn verify_call_hierarchy(client: &Client, answer: &Value, main: &Value) {
-    verify_call_relation(client, answer, "callHierarchy/incomingCalls", "from", "main");
+    verify_call_relation(
+        client,
+        answer,
+        "callHierarchy/incomingCalls",
+        "from",
+        "main",
+    );
     verify_call_relation(client, main, "callHierarchy/outgoingCalls", "to", "answer");
 }
 
