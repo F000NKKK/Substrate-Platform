@@ -525,30 +525,47 @@ fn assert_reference_lens(client: &Client, uri: &str) {
     .expect("actual rust-analyzer reference lens with a source location");
 }
 
+fn assist_attempt(client: &Client, params: &Value, title: &str) -> Result<Value, LspError> {
+    let result = client.request("textDocument/codeAction", params.clone())?;
+    let Some(action) = result
+        .as_array()
+        .and_then(|items| items.iter().find(|item| item["title"] == title))
+    else {
+        return Ok(Value::Null);
+    };
+    if action["edit"].is_null() && action["disabled"].is_null() {
+        client.request("codeAction/resolve", action.clone())
+    } else {
+        Ok(action.clone())
+    }
+}
+
+fn resolve_ready_assist(client: &Client, params: &Value, title: &str) -> Result<Value, String> {
+    // rust-analyzer may announce an unresolved assist during indexing.
+    // Re-discover its current resolve data; never accept an empty edit.
+    let mut last = Value::Null;
+    for _ in 0..60 {
+        match assist_attempt(client, params, title) {
+            Ok(resolved) if !resolved["edit"].is_null() && resolved["disabled"].is_null() => {
+                if !resolved["command"].is_null() {
+                    return Err(format!("Unexpected assist command: {resolved}"));
+                }
+                return Ok(resolved["edit"].clone());
+            }
+            Ok(resolved) => last = resolved,
+            Err(LspError::Rejected { reason, .. })
+                if reason.eq_ignore_ascii_case("content modified") => {}
+            Err(other) => return Err(format!("{title}: {other}")),
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(format!("{title} did not return a real edit: {last}"))
+}
+
 fn resolve_assist(client: &Client, uri: &str, line: u32, character: u32, title: &str) -> Value {
     let position = json!({"line":line,"character":character});
     let params = json!({"textDocument":{"uri":uri},"range":{"start":position,"end":position},"context":{"diagnostics":[],"triggerKind":1}});
-    let result = eventually(client, "textDocument/codeAction", &params, |result| {
-        result
-            .as_array()
-            .is_some_and(|items| items.iter().any(|item| item["title"] == title))
-    })
-    .expect("real assist offered");
-    let action = result
-        .as_array()
-        .expect("code action list")
-        .iter()
-        .find(|item| item["title"] == title)
-        .expect("matching requested assist");
-    let resolved = if action["edit"].is_null() {
-        client
-            .request("codeAction/resolve", action.clone())
-            .expect("resolve the assist")
-    } else {
-        action.clone()
-    };
-    assert!(resolved["command"].is_null(), "{resolved}");
-    resolved["edit"].clone()
+    resolve_ready_assist(client, &params, title).expect("real, resolved assist")
 }
 
 fn verify_module_resource_edit(client: &Client, main: &std::path::Path, text: &str) {
