@@ -256,10 +256,12 @@ export function canGoToTypeDefinition(view: EditorView): boolean {
 export function canGoToImplementation(view: EditorView): boolean {
   return view.state.facet(registry).some(({ provider }) => !!provider.implementation);
 }
-export const goToTypeDefinition = (view: EditorView, position = view.state.selection.main.head): boolean =>
-  navigate(view, "typeDefinition", position);
-export const goToImplementation = (view: EditorView, position = view.state.selection.main.head): boolean =>
-  navigate(view, "implementation", position);
+export function goToTypeDefinition(view: EditorView, position = view.state.selection.main.head): boolean {
+  return navigate(view, "typeDefinition", position);
+}
+export function goToImplementation(view: EditorView, position = view.state.selection.main.head): boolean {
+  return navigate(view, "implementation", position);
+}
 export function goToDefinition(view: EditorView, position = view.state.selection.main.head, keyboard = true): boolean {
   return navigate(view, "definition", position, keyboard);
 }

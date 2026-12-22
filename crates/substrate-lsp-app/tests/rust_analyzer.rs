@@ -24,6 +24,10 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
         "/// The answer.\nfn answer() -> u32 { 42 }\nfn main() { answer(); }\n",
         "fn scale(value: i32, factor: i32) -> i32 { value * factor }\n",
         "#[deprecated]\nfn legacy_api() {}\nfn legacy_use() { legacy_api(); }\n",
+        "trait Readable { fn read(&self); }\nstruct First;\nstruct Second;\n",
+        "impl Readable for First { fn read(&self) {} }\n",
+        "impl Readable for Second { fn read(&self) {} }\n",
+        "fn use_type() { let reader = First; reader.read(); }\n",
     );
     std::fs::write(&main, text).unwrap();
 
@@ -55,6 +59,7 @@ fn rust_analyzer_serves_docs_definition_and_completion() {
         })
     };
     verify_navigation(&client, &at(2, 13), &uri::from_path(&main));
+    verify_type_and_implementations(&client, &at(12, 21), &at(7, 7), &uri::from_path(&main));
 
     verify_semantic_tokens(&client, &capabilities, &uri::from_path(&main));
     verify_deprecation(&client, &capabilities, &uri::from_path(&main), &at(6, 21));
@@ -221,6 +226,30 @@ fn verify_navigation(client: &Client, position: &Value, source: &str) {
         !result.is_null() && result.to_string().contains(source)
     })
     .expect("rust-analyzer should resolve the fixture");
+}
+
+fn verify_type_and_implementations(
+    client: &Client,
+    variable: &Value,
+    trait_name: &Value,
+    uri: &str,
+) {
+    eventually(client, "textDocument/typeDefinition", variable, |result| {
+        has_target_line(result, uri, 8)
+    })
+    .expect("rust-analyzer locates the inferred variable type");
+    eventually(client, "textDocument/implementation", trait_name, |result| {
+        has_target_line(result, uri, 10) && has_target_line(result, uri, 11)
+    })
+    .expect("rust-analyzer returns both actual implementations");
+}
+
+fn has_target_line(result: &Value, uri: &str, line: u32) -> bool {
+    if let Some(items) = result.as_array() {
+        return items.iter().any(|item| has_target_line(item, uri, line));
+    }
+    (result["targetUri"] == uri && result["targetSelectionRange"]["start"]["line"] == line)
+        || (result["uri"] == uri && result["range"]["start"]["line"] == line)
 }
 
 /// Starting the workspace and applying changes can return an empty answer or
