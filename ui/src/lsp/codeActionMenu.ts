@@ -24,8 +24,7 @@ export const codeActionMenu = StateField.define<CodeActionMenuState | null>({
 export function closeCodeActionMenu(view: EditorView) {
   if (view.state.field(codeActionMenu, false)) view.dispatch({ effects: setMenu.of(null) });
 }
-export function openCodeActionMenu(view: EditorView, offset: number, actions: readonly LanguageCodeAction[], current: () => boolean, anchor?: {x:number;y:number}) {
-  closeCodeActionMenu(view);
+export function openCodeActionMenu(view: EditorView, offset: number, actions: readonly LanguageCodeAction[], current: () => boolean, anchor?: {x:number;y:number}, pending = false) {
   if (!current()) return;
   const items = [...actions].sort((a,b) => Number(!!b.preferred) - Number(!!a.preferred)).map((action): ContextMenuItem => ({
     label: action.title,
@@ -37,6 +36,6 @@ export function openCodeActionMenu(view: EditorView, offset: number, actions: re
       if (valid) void action.apply().catch(error => reportError(errorText(error)));
     },
   }));
-  if (!items.length) items.push({ label: t("No available code actions."), disabled: true });
+  if (!items.length) items.push({ label: t(pending ? "Loading…" : "No available code actions."), disabled: true });
   view.dispatch({ effects: setMenu.of({ offset, items, current, anchor }) });
 }

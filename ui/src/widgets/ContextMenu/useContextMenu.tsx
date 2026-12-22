@@ -17,7 +17,9 @@ export type ContextMenuTarget<T> =
  * menu has to survive those. Anchor dropdowns render inline and move with
  * their ancestor, so no scroll closes them.
  */
-export function useContextMenu<T = void>() {
+export function useContextMenu<T = void>(onDismiss?: () => void) {
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
   const [target, setTarget] = useState<ContextMenuTarget<T> | null>(null);
   /** What a viewport menu was opened over — see `scrollMoves`. */
   const origin = useRef<MenuOrigin | null>(null);
@@ -47,6 +49,7 @@ export function useContextMenu<T = void>() {
     function handleDismiss(e: Event) {
       if (e instanceof KeyboardEvent && e.key !== "Escape") return;
       if (e.type === "scroll" && !(viewport && scrollMoves(e.target, origin.current))) return;
+      dismissRef.current?.();
       setTarget(null);
     }
     window.addEventListener("pointerdown", handleDismiss);

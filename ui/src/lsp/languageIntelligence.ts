@@ -248,22 +248,24 @@ export function showCodeActions(view:EditorView,offset=view.state.selection.main
 export function showCodeActionsAt(view:EditorView,offset:number,anchor?:{x:number;y:number}):boolean {
   if(!canCodeActions(view)||inlineRenameActive(view)||pendingRenames.has(view))return false;
   closeCodeActionMenu(view);
-  const startedFocused = view.hasFocus;
   const request={}, {doc,selection}=view.state,registrations=view.state.facet(registry);
   actionRequests.set(view,request);
   const current=()=>actionRequests.get(view)===request&&view.state.doc===doc&&view.state.selection.eq(selection)&&view.dom.isConnected&&!view.state.readOnly&&view.state.facet(registry)===registrations;
   const selected=selection.main,within=selected.from<=offset&&offset<=selected.to;
   const input={view,offset,text:doc.toString(),from:within?selected.from:offset,to:within?selected.to:offset};
+  // The full context menu opens immediately. Its Quick Actions submenu is
+  // updated in place; moving focus into that menu is not a stale request.
+  openCodeActionMenu(view,offset,[],current,anchor,true);
   void(async()=>{
     try{
       for(const {provider} of registrations){
         if(!current())return;
         const actions=await provider.codeActions?.(input);
-        if(!current() || (startedFocused && !view.hasFocus))return;
+        if(!current())return;
         if(actions?.length){openCodeActionMenu(view,offset,actions,current,anchor);return;}
       }
-      if(current() && (!startedFocused || view.hasFocus))openCodeActionMenu(view,offset,[],current,anchor);
-    }catch(error){if(current())reportError(errorText(error));}
+      if(current())openCodeActionMenu(view,offset,[],current,anchor);
+    }catch(error){if(current()){openCodeActionMenu(view,offset,[],current,anchor);reportError(errorText(error));}}
   })();
   return true;
 }

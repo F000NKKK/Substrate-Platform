@@ -14,7 +14,7 @@ async function mount(props:Partial<TextEditorProps>={}){
     path:"/workspace/context-menu.example",content:"one two",onChange(){},...props,onViewReady:value=>{view=value;},
   }))));
   view.focus=vi.fn();
-  const get=(name:string)=>[...document.querySelectorAll<HTMLButtonElement>(".sp-contextmenu [role^=menuitem]")].find(button=>button.querySelector(".sp-contextmenu-label")?.textContent===name)!;
+  const get=(name:string)=>[...document.querySelectorAll<HTMLButtonElement>(".sp-contextmenu [role^=menuitem], .sp-contextmenu-submenu [role^=menuitem]")].find(button=>button.querySelector(".sp-contextmenu-label")?.textContent===name)!;
   const open=async(pos:number)=>{
     view.posAtCoords=vi.fn(()=>pos);
     const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:40,clientY:50});
@@ -109,7 +109,8 @@ it("uses the same standard context menu for dynamic quick actions and Ctrl+.",as
     await act(async()=>m.get("Quick Actions and Refactorings").click());
     expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);
     expect(document.querySelector(".sp-code-action-menu")).toBeNull();
-    expect(m.get("Copy")).toBeUndefined();
+    expect(m.get("Copy")).toBeDefined();
+    expect(document.querySelectorAll(".sp-contextmenu-submenu")).toHaveLength(1);
     expect(actions).toHaveBeenCalledWith(expect.objectContaining({from:0,to:3}));
     expect(document.activeElement).toBe(m.get("Fix it"));
     await act(async()=>document.activeElement?.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true})));
@@ -119,6 +120,8 @@ it("uses the same standard context menu for dynamic quick actions and Ctrl+.",as
     expect(document.querySelector(".sp-contextmenu")).toBeNull();
     await act(async()=>{runScopeHandlers(m.view,new KeyboardEvent("keydown",{key:".",code:"Period",ctrlKey:true,bubbles:true,cancelable:true}),"editor");});
     expect(m.get("Extract Variable")).toBeDefined();
+    expect(m.get("Copy")).toBeDefined();
+    expect(document.querySelectorAll(".sp-contextmenu-submenu")).toHaveLength(1);
     await act(async()=>window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})));
     expect(document.querySelector(".sp-contextmenu")).toBeNull();
     expect(fix).not.toHaveBeenCalled();
@@ -126,8 +129,8 @@ it("uses the same standard context menu for dynamic quick actions and Ctrl+.",as
 });
 
 it("does not replace a newer ordinary context menu with a late code action response",async()=>{
-  let finish!: (value: {title:string;kind:string;apply:()=>Promise<void>}[])=>void;
-  const actions=vi.fn(()=>new Promise<{title:string;kind:string;apply:()=>Promise<void>}[]>(resolve=>{finish=resolve;}));
+  const pending: ((value: {title:string;kind:string;apply:()=>Promise<void>}[])=>void)[]=[];
+  const actions=vi.fn(()=>new Promise<{title:string;kind:string;apply:()=>Promise<void>}[]>(resolve=>{pending.push(resolve);}));
   const m=await mount({extensions:[languageIntelligence({codeActions:actions})]});
   try{
     m.view.coordsAtPos=vi.fn(()=>({left:35,right:36,top:15,bottom:29}));
@@ -135,7 +138,11 @@ it("does not replace a newer ordinary context menu with a late code action respo
     await act(async()=>m.get("Quick Actions and Refactorings").click());
     expect(actions).toHaveBeenCalledOnce();
     await m.open(5);
-    await act(async()=>finish([{title:"Late",kind:"quickfix",apply:async()=>{}}]));
+    await act(async()=>pending[0]([{title:"Late",kind:"quickfix",apply:async()=>{}}]));
+    expect(actions).toHaveBeenCalledTimes(2);
+    await act(async()=>m.get("Quick Actions and Refactorings").click());
+    await act(async()=>pending[1]([{title:"Current",kind:"quickfix",apply:async()=>{}}]));
+    expect(m.get("Current")).toBeDefined();
     expect(m.get("Copy")).toBeDefined();
     expect(m.get("Late")).toBeUndefined();
     expect(document.querySelectorAll(".sp-contextmenu")).toHaveLength(1);

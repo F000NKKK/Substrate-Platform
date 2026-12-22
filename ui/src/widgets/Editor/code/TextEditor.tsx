@@ -22,7 +22,7 @@ import { ContextMenu,useContextMenu,type ContextMenuItem } from "../../ContextMe
 import { pointRequest,type EditorPointRequest } from "./editorPointer";
 import { editorContextMenuItems } from "./editorContextMenu";
 import { codeActionMenu, closeCodeActionMenu, type CodeActionMenuState } from "../../../lsp/codeActionMenu";
-import { cancelCodeActions } from "../../../lsp/languageIntelligence";
+import { cancelCodeActions, showCodeActionsAt } from "../../../lsp/languageIntelligence";
 import "./TextEditor.css";
 
 export interface TextEditorProps extends EditorProps {
@@ -76,11 +76,16 @@ export function TextEditor({
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const menu = useContextMenu<{ items: ContextMenuItem[]; actions?: CodeActionMenuState }>();
+  const shownActions = useRef<CodeActionMenuState | null>(null);
+  const menuSerial = useRef(0);
+  const contextMenuRef = useRef(contextMenu);
+  contextMenuRef.current = contextMenu;
+  const menu = useContextMenu<{ items: ContextMenuItem[]; serial: number }>(() => {
+    shownActions.current = null;
+    if (viewRef.current) cancelCodeActions(viewRef.current);
+  });
   const menuRef = useRef(menu);
   menuRef.current = menu;
-  const shownActions = useRef<CodeActionMenuState | null>(null);
-  const previousActions = useRef<CodeActionMenuState | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onViewReadyRef = useRef(onViewReady);
@@ -143,8 +148,11 @@ export function TextEditor({
             if (!afterMenu.current()) return;
             const coords = afterMenu.anchor ?? (() => { const position = view.coordsAtPos(afterMenu.offset); return position ? {x:position.left,y:position.bottom} : undefined; })();
             if (!coords) { closeCodeActionMenu(view); return; }
+            if (shownActions.current?.current !== afterMenu.current) menuSerial.current++;
             shownActions.current = afterMenu;
-            menuRef.current.openAtPosition({ items: afterMenu.items, actions: afterMenu }, coords.x, coords.y, view.contentDOM);
+            const hostItems = contextMenuRef.current?.(pointRequest(view,afterMenu.offset));
+            const items = editorContextMenuItems(view,afterMenu.offset,hostItems,afterMenu.items,!afterMenu.anchor);
+            menuRef.current.openAtPosition({ items, serial: menuSerial.current }, coords.x, coords.y, view.contentDOM);
           });
         }
 
@@ -231,16 +239,6 @@ export function TextEditor({
     "--sp-editor-font-family": editorPreferences.fontFamily || undefined,
   } as CSSProperties;
 
-  useEffect(() => {
-    const previous = previousActions.current;
-    const active = menu.target?.node.actions ?? null;
-    previousActions.current = active;
-    if (previous && !active && shownActions.current === previous) {
-      shownActions.current = null;
-      const view = viewRef.current;
-      if (view?.state.field(codeActionMenu, false) === previous) cancelCodeActions(view);
-    }
-  }, [menu.target]);
   function closeMenu() {
     const view = viewRef.current;
     if (shownActions.current && view) {
@@ -260,7 +258,9 @@ export function TextEditor({
     if(point!==null&&!view.state.selection.ranges.some(range=>!range.empty&&range.from<=pos&&pos<=range.to))
       view.dispatch({selection:EditorSelection.cursor(pos)});
     shownActions.current = null; cancelCodeActions(view);
-    menu.openAtPoint({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos)),{x:event.clientX,y:event.clientY})},event);
+    if (!showCodeActionsAt(view,pos,{x:event.clientX,y:event.clientY})) {
+      menu.openAtPoint({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),serial:++menuSerial.current},event);
+    }
   }
   function openKeyboardMenu(event:KeyboardEvent){
     if(event.key==="Escape"&&viewRef.current){cancelCodeActions(viewRef.current);return;}
@@ -271,7 +271,9 @@ export function TextEditor({
     if(!coords)return;
     event.preventDefault();event.stopPropagation();
     shownActions.current = null; cancelCodeActions(view);
-    menu.openAtPosition({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos)),{x:coords.left,y:coords.bottom})},coords.left,coords.bottom,view.contentDOM);
+    if (!showCodeActionsAt(view,pos,{x:coords.left,y:coords.bottom})) {
+      menu.openAtPosition({items:editorContextMenuItems(view,pos,contextMenu?.(pointRequest(view,pos))),serial:++menuSerial.current},coords.left,coords.bottom,view.contentDOM);
+    }
   }
   // Capture before CodeMirror or the WebView can consume the native event.
   const menuHandlers=useRef({openContextMenu,openKeyboardMenu});
@@ -289,7 +291,7 @@ export function TextEditor({
     };
   },[]);
   return <><div ref={containerRef} className="sp-text-editor" style={fontStyle}/>
-    <ContextMenu key={menu.target?.node.actions ? "code-actions" : "editor"} target={menu.target} items={menu.target?.node.items??[]} onClose={closeMenu} keyboardNavigation/>
+    <ContextMenu key={menu.target?.node.serial} target={menu.target} items={menu.target?.node.items??[]} onClose={closeMenu} keyboardNavigation/>
   </>;
 }
 

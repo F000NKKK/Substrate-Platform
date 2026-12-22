@@ -15,6 +15,8 @@ export interface ContextMenuItem {
   checked?: boolean;
   /** Renders a nested panel instead of firing `onSelect` directly. */
   submenu?: ContextMenuItem[];
+  /** Open the submenu on entry, e.g. a keyboard shortcut to Quick Actions. */
+  initiallyOpen?: boolean;
   /** Draws a divider line above this item — for grouping unrelated actions within one menu. */
   separatorBefore?: boolean;
   /** A keybinding hint shown right-aligned in the row (e.g. `"Ctrl+Shift+`"`), rendered through `formatShortcut` — display only, doesn't register any actual keybinding. */
@@ -42,14 +44,28 @@ function SubmenuPanel({
   onClose,
   onPointerEnter,
   onPointerLeave,
+  focusFirst,
+  onBack,
 }: {
   anchorRect: DOMRect;
   items: ContextMenuItem[];
   onClose: () => void;
   onPointerEnter: () => void;
   onPointerLeave: () => void;
+  focusFirst: boolean;
+  onBack: () => void;
 }) {
   const { ref, style } = useViewportPosition(anchorRect, { flip: true });
+  useEffect(() => {
+    if (!focusFirst) return;
+    // The parent menu also restores focus on mount. Defer until both have
+    // committed, and wait for an enabled item when results are still loading.
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted) ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({preventScroll:true});
+    });
+    return () => { mounted = false; };
+  }, [focusFirst, items, ref]);
 
   return (
     <ViewportPortal>
@@ -61,6 +77,7 @@ function SubmenuPanel({
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
+        onKeyDown={event=>{if(event.key==="ArrowLeft"){event.preventDefault();event.stopPropagation();onBack();}}}
       >
         <ContextMenuList items={items} onClose={onClose} />
       </div>
@@ -71,6 +88,8 @@ function SubmenuPanel({
 function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClose: () => void; showIcons:boolean }) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [focusFirst, setFocusFirst] = useState(!!item.initiallyOpen);
+  useEffect(() => { if (item.initiallyOpen) setOpen(true); }, [item.initiallyOpen]);
   const closeTimer = useRef<number | undefined>(undefined);
   useLocale();
 
@@ -106,14 +125,15 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
         disabled={item.disabled}
         className={item.destructive ? "sp-contextmenu-item--destructive" : undefined}
         onKeyDown={event=>{
-          if(event.key==="ArrowRight"&&item.submenu&&!item.disabled){event.preventDefault();cancelClose();setOpen(true);}
-          if(event.key==="ArrowLeft"&&open){event.preventDefault();cancelClose();setOpen(false);}
+          if(event.key==="ArrowRight"&&item.submenu&&!item.disabled){event.preventDefault();event.stopPropagation();cancelClose();setFocusFirst(true);setOpen(true);}
+          if(event.key==="ArrowLeft"&&open){event.preventDefault();event.stopPropagation();cancelClose();setFocusFirst(false);setOpen(false);}
         }}
-        onClick={() => {
+        onClick={event => {
           if (item.disabled) return;
           if (item.submenu) {
             cancelClose();
-            setOpen((v) => !v);
+            if (event.detail === 0) setFocusFirst(true);
+            setOpen(true);
             return;
           }
           item.onSelect?.();
@@ -132,6 +152,8 @@ function MenuItemRow({ item, onClose,showIcons }: { item: ContextMenuItem; onClo
           onClose={onClose}
           onPointerEnter={cancelClose}
           onPointerLeave={scheduleClose}
+          focusFirst={focusFirst}
+          onBack={()=>{cancelClose();setFocusFirst(false);setOpen(false);rowRef.current?.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true});}}
         />
       )}
     </div>
@@ -198,6 +220,7 @@ function ContextMenuList({ items, onClose, keyboardNavigation=false, preserveFoc
       default:return;
     }
     event.preventDefault();
+    event.stopPropagation();
     choices[next]?.focus({preventScroll:true});
     choices[next]?.scrollIntoView({block:"nearest"});
   }
