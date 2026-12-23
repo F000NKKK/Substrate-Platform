@@ -12,7 +12,8 @@
     "test": "vitest run",
     "bench": "vitest bench --run",
     "test:layout": "node e2e/layout.mjs",
-    "test:document-outline": "node e2e/documentOutline.mjs"
+    "test:document-outline": "node e2e/documentOutline.mjs",
+    "test:lsp-refresh": "node e2e/lspRefresh.mjs"
   },
   "peerDependencies": {
     "react": "^19",
