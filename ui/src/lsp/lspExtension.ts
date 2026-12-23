@@ -22,6 +22,7 @@ import { expandHierarchy, hierarchySupported, prepareHierarchy, type HierarchyDi
 import { hierarchyAnchor, mapHierarchyAnchor } from "./hierarchyAnchor";
 import { actionDiagnostics, actionIdentity, codeActionCandidates, resolvedActionEdit } from "./codeActions";
 import { formatOnTypeEnabled, formattingGeneration, refinedSourceChanges } from "./sourceEdits";
+import { closingBraceScope, confinedToBrace, typedClosingBrace } from "./braceFormatting";
 import { applyRenamePlan } from "./renameApply";
 import { splitResourceEdit } from "./resourceEdit";
 import { openDockRename, previewDockRename } from "./renameDockStore";
@@ -122,7 +123,8 @@ class DocumentSync {
   private highlightEpoch = 0;
   private diagnosticSnapshot?: {doc:Text;items:readonly LspDiagnostic[]};
   private foldingSupported = false;
-  private formatTriggers:readonly string[]=[];
+  private formatOnCloseBrace=false;
+  private formatBraceRange=false;
   private formatTimer:ReturnType<typeof setTimeout>|undefined;
   private formatEpoch=0;
   private foldingEpoch = 0;
@@ -164,7 +166,8 @@ class DocumentSync {
       const capabilities = await session.start();
       this.onCapabilities(capabilities);
       const onType=(capabilities as {documentOnTypeFormattingProvider?:{firstTriggerCharacter?:unknown;moreTriggerCharacter?:unknown}}|undefined)?.documentOnTypeFormattingProvider;
-      this.formatTriggers=[...stringList([onType?.firstTriggerCharacter]),...stringList(onType?.moreTriggerCharacter)];
+      this.formatOnCloseBrace=onType?.firstTriggerCharacter==="}" || stringList(onType?.moreTriggerCharacter).includes("}");
+      this.formatBraceRange=!!(capabilities as {documentRangeFormattingProvider?:unknown}|undefined)?.documentRangeFormattingProvider;
       this.hints.enable(capabilities);
       this.semanticSupported = !!semanticLegend(capabilities);
       const lensCaps = capabilities as { codeLensProvider?: { resolveProvider?: boolean }; executeCommandProvider?: { commands?: unknown } } | null;
@@ -210,32 +213,28 @@ class DocumentSync {
 
   private scheduleOnTypeFormat(update:ViewUpdate){
     const {state,view}=update,selection=state.selection;
-    if(!this.formatTriggers.length||state.readOnly||!state.facet(formatOnTypeEnabled)||view.composing
-      ||selection.ranges.length!==1||!selection.main.empty
-      ||!update.transactions.some(tr=>tr.isUserEvent("input.type")&&!tr.isUserEvent("input.type.compose")))return;
-    const pos=selection.main.head;
-    let trigger:string|undefined,count=0;
-    update.changes.iterChanges((_fromA,_toA,fromB,toB)=>{
-      count++;
-      if(fromB<pos&&pos<=toB){
-        const typed=state.doc.sliceString(fromB,pos);
-        if(this.formatTriggers.includes(typed))trigger=typed;
-      }
-    });
-    if(count!==1||!trigger)return;
-    const doc=state.doc,epoch=this.formatEpoch,generation=formattingGeneration(view),ch=trigger;
+    if((!this.formatOnCloseBrace&&!this.formatBraceRange)||state.readOnly||!state.facet(formatOnTypeEnabled)||view.composing)return;
+    const pos=typedClosingBrace(update);
+    if(pos===undefined)return;
+    const doc=state.doc,epoch=this.formatEpoch,generation=formattingGeneration(view);
     const current=()=>!this.stopped&&epoch===this.formatEpoch&&formattingGeneration(view)===generation
       &&view.dom.isConnected&&view.state.doc===doc&&view.state.selection.eq(selection)&&!view.state.readOnly&&view.state.facet(formatOnTypeEnabled);
     this.formatTimer=setTimeout(()=>void (async()=>{
       try{
-        if(!current()||!await this.flushConfirmed()||!current())return;
+        if(!current())return;
+        const scope=closingBraceScope(state,pos);
+        if(!scope||!await this.flushConfirmed()||!current())return;
         const uri=uriFromPath(this.path),options={tabSize:state.tabSize,insertSpaces:!state.facet(indentUnit).includes("\t")};
-        const result=await this.session.request<unknown>("textDocument/onTypeFormatting",{textDocument:{uri},position:toPosition(doc,pos),ch,options});
+        // A server can either explicitly support the close-brace trigger or
+        // offer a real range formatter. Never substitute document formatting.
+        const result=this.formatOnCloseBrace
+          ? await this.session.request<unknown>("textDocument/onTypeFormatting",{textDocument:{uri},position:toPosition(doc,pos),ch:"}",options})
+          : await this.session.request<unknown>("textDocument/rangeFormatting",{textDocument:{uri},range:{start:toPosition(doc,scope.from),end:toPosition(doc,scope.to)},options});
         if(!current()||!Array.isArray(result))return;
         const edits=renameWorkspaceEdit({changes:{[uri]:result}},new Map([[uri,{view,doc,version:this.session.documentVersion(this.path)}]]));
         if(!edits?.length)return;
         const changes=refinedSourceChanges(view.state,edits[0].changes);
-        if(changes.empty)return;
+        if(changes.empty||!confinedToBrace(changes,scope))return;
         const scroll=view.scrollSnapshot().map(changes);
         view.dispatch({changes,effects:scroll?[scroll]:[],userEvent:"input.format.onType"});
       }catch{/* Automatic formatting must not interrupt typing. */}

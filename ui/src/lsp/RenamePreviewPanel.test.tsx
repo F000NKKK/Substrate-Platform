@@ -177,3 +177,45 @@ it("includes the containing header before a standalone multiline insertion",()=>
     expect(proposed.querySelector(".sp-rename-diff-number")?.textContent).toBe("  1\n+ 2\n  3");
   }finally{editor.destroy();}
 });
+
+it("groups code-cleanup edits on adjacent lines into one complete highlighted before/after hunk",()=>{
+  const text="use std::fmt;\npub fn value()->i32{42}\n\n// separator\n\nfn other(){1}";
+  const editor=new EditorView({parent:document.body.appendChild(document.createElement("div")),state:EditorState.create({
+    doc:text,extensions:[rust(),syntaxHighlighting(defaultHighlightStyle)],
+  })});
+  try {
+    const edits=[{from:0,to:text.indexOf("\n"),insert:""},
+      {from:text.indexOf("->"),to:text.indexOf("->"),insert:" "},
+      {from:text.indexOf("i32"),to:text.indexOf("i32"),insert:" "},
+      {from:text.indexOf("{"),to:text.indexOf("{"),insert:" "},
+      {from:text.indexOf("42"),to:text.indexOf("42"),insert:"\n    "},
+      {from:text.indexOf("}"),to:text.indexOf("}"),insert:"\n"},
+      {from:text.lastIndexOf("{"),to:text.lastIndexOf("{"),insert:" "}];
+    const plan=[{view:editor,doc:editor.state.doc,version:1,uri:uriFromPath("/work/lib.rs"),changes:edits}];
+    const panel=renamePreview(plan,editor,undefined,false,true);
+    const hunks=panel.querySelectorAll(".sp-rename-change");
+    expect(hunks).toHaveLength(2);
+    const [before,after]=hunks[0].querySelectorAll(".sp-rename-diff-line");
+    expect(before.querySelector("code")?.textContent).toBe("use std::fmt;\npub fn value()->i32{42}");
+    expect(after.querySelector("code")?.textContent).toBe("\npub fn value() -> i32 {\n    42\n}");
+    expect(after.querySelector("code span span")).not.toBeNull();
+    expect(before.querySelectorAll("del")).toHaveLength(1);
+    expect(after.querySelectorAll("ins")).toHaveLength(5);
+    expect(plan[0].changes).toEqual(edits);
+    expect(editor.state.doc.toString()).toBe(text);
+    expect(renamePreview(plan,editor).querySelectorAll(".sp-rename-change")).toHaveLength(edits.length);
+  }finally{editor.destroy();}
+});
+
+it("groups changes on different original lines if a deletion joins their proposed lines",()=>{
+  const text="abc\ndef\n\nghi";
+  const editor=new EditorView({state:EditorState.create({doc:text})});
+  try{
+    const panel=renamePreview([{view:editor,doc:editor.state.doc,version:1,uri:uriFromPath("/work/lib.rs"),
+      changes:[{from:1,to:2,insert:"B"},{from:3,to:9,insert:""},{from:9,to:10,insert:"G"}]}],editor,undefined,false,true);
+    expect(panel.querySelectorAll(".sp-rename-change")).toHaveLength(1);
+    const [before,after]=panel.querySelectorAll(".sp-rename-diff-line code");
+    expect(before.textContent).toBe(text);
+    expect(after.textContent).toBe("aBcGhi");
+  }finally{editor.destroy();}
+});

@@ -2,11 +2,14 @@ import { spawn,type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp,readFile,writeFile,mkdir,rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect,it } from "vitest";
+import { expect,it,vi } from "vitest";
+import { EditorState } from "@codemirror/state";
+import { currentCompletions,acceptCompletion,selectedCompletion } from "@codemirror/autocomplete";
+import { lspExtension } from "./lspExtension";
 import { EditorView } from "@codemirror/view";
 import { applyRenamePlan } from "./renameApply";
 import { prepareWorkspaceCleanup } from "./projectCleanup";
-import { stopLspSessions } from "./lspSession";
+import { lspSession,stopLspSessions } from "./lspSession";
 import { uriFromPath } from "./uri";
 import type { LanguageInfo,LspHost } from "./lspHost";
 
@@ -45,7 +48,7 @@ function stdio(executable:string,root:string,language:LanguageInfo){
           }
         }
       });
-      const initialized=await request<{capabilities:unknown}>("initialize",{processId:null,rootUri:uriFromPath(root),workspaceFolders:[{uri:uriFromPath(root),name:"fixture"}],capabilities:{textDocument:{codeAction:{codeActionLiteralSupport:{codeActionKind:{valueSet:["source.organizeImports"]}}}}}});
+      const initialized=await request<{capabilities:unknown}>("initialize",{processId:null,rootUri:uriFromPath(root),workspaceFolders:[{uri:uriFromPath(root),name:"fixture"}],capabilities:{workspace:{workspaceEdit:{documentChanges:true}},textDocument:{codeAction:{codeActionLiteralSupport:{codeActionKind:{valueSet:["source.organizeImports"]}}}}}});
       notify("initialized",{});return initialized.capabilities;
     },
     request:<T>(_r:string,_l:string,method:string,params:unknown)=>request<T>(method,params),
@@ -65,7 +68,7 @@ function stdio(executable:string,root:string,language:LanguageInfo){
 
 for(const [id,extension,executable,original] of [
   ["rust","rs",process.env.RUST_ANALYZER,"pub fn value()->i32{42}\n"],
-  ["yog-script","ys",process.env.YOG_SCRIPT_ANALYZER,"public i32 Value(){return 42;}\n"],
+  ["yog-script","ys",process.env.YOG_SCRIPT_ANALYZER,"using System;\npublic i32 Value(){return 42;}\n"],
 ] as const){
   it.skipIf(!executable)(`formats two real ${id} files using the actual stdio analyzer, without opening editors`,async()=>{
     const root=await mkdtemp(join(tmpdir(),"cleanup-lsp-")),anchor=new EditorView();
@@ -83,6 +86,30 @@ for(const [id,extension,executable,original] of [
       const formatted=await Promise.all(paths.map(path=>readFile(path,"utf8")));
       expect(formatted[0]).not.toBe(original);expect(formatted[0]).toBe(formatted[1]);
       expect(formatted[0]).toContain("42");
+      if(id==="yog-script")expect(formatted[0]).not.toContain("using System;");
     }finally{await stopLspSessions(root);anchor.destroy();await rm(root,{recursive:true,force:true});}
   },60_000);
 }
+
+for(const [prefix,suffix,typed,candidate] of [
+ ["public i32 Compute() { i32 measurement = 42; return ","; }\n","meas","measurement"],
+ ["public class Meter { public i32 Measure() => 42; } public i32 Compute(Meter meter) { return meter.","; }\n","Mea","Measure"],
+] as const)it.skipIf(!process.env.YOG_SCRIPT_ANALYZER)(`automatically activates actual Yog completion as ${typed} is typed, accepts result`,async()=>{
+ const root=await mkdtemp(join(tmpdir(),"completion-lsp-")),path=join(root,"src","Main.ys");
+
+ await mkdir(join(root,"src"));await writeFile(path,prefix+suffix);
+ const language={id:"yog-script",extensions:["ys"],fileNames:[],hasServer:true};
+ const host=stdio(process.env.YOG_SCRIPT_ANALYZER!,root,language);
+ const view=new EditorView({parent:document.body,state:EditorState.create({doc:prefix+suffix,selection:{anchor:prefix.length},extensions:lspExtension(lspSession(host,root,language.id),path)})});
+ try{
+  for(const [index,ch] of [...typed].entries()){
+   view.dispatch({changes:{from:prefix.length+index,insert:ch},selection:{anchor:prefix.length+index+1},userEvent:"input.type"});
+   await new Promise(resolve=>setTimeout(resolve,35));
+  }
+  await vi.waitFor(()=>expect(currentCompletions(view.state).map(item=>item.label)).toContain(candidate),{timeout:5000});
+  expect(selectedCompletion(view.state)?.label).toBe(candidate);
+  await new Promise(resolve=>setTimeout(resolve,150));
+  expect(acceptCompletion(view)).toBe(true);
+  expect(view.state.doc.toString()).toBe(prefix+candidate+suffix);
+ }finally{view.destroy();await stopLspSessions(root);await rm(root,{recursive:true,force:true});}
+},15000);

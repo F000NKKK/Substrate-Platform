@@ -1,8 +1,10 @@
 import { codeActionMenu } from "./codeActionMenu";
-import { currentCompletions, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
+import { currentCompletions, insertBracket, selectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState, StateEffect, Text } from "@codemirror/state";
 import { foldable } from "@codemirror/language";
+import { rust } from "@codemirror/lang-rust";
+import { editorSetup } from "../widgets/Editor/code/editorSetup";
 import { basicSetup } from "codemirror";
 import { EditorView, ViewUpdate } from "@codemirror/view";
 
@@ -50,11 +52,11 @@ function fakeHost(answers: Record<string, unknown> = {}) {
   return { host, calls, notify: (n: LspNotification) => listener?.(n) };
 }
 
-function editor(host: LspHost, doc: string, shiftClick = false) {
+function editor(host: LspHost, doc: string, shiftClick = false, syntax = false) {
   const session = lspSession(host, "/w", "rust");
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  return new EditorView({ state: EditorState.create({ doc, extensions: lspExtension(session, "/w/src/main.rs", { shiftClick }) }), parent });
+  return new EditorView({ state: EditorState.create({ doc, extensions: [syntax ? [rust(), editorSetup] : [], lspExtension(session, "/w/src/main.rs", { shiftClick })] }), parent });
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -270,46 +272,127 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
-  it("uses only advertised on-type triggers and applies their edit once",async()=>{
-    const {host,calls}=fakeHost({"textDocument/onTypeFormatting":[{range:{start:{line:0,character:1},end:{line:0,character:1}},newText:" "}]});
-    vi.mocked(host.start).mockResolvedValue({documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
-    const view=editor(host,"x");
+  it("autoformats only a typed closing brace, even if the server advertises other characters",async()=>{
+    const source="fn a() {\n    let x =1";
+    const {host,calls}=fakeHost({"textDocument/onTypeFormatting":[{range:{start:{line:1,character:11},end:{line:1,character:11}},newText:" "}]});
+    vi.mocked(host.start).mockResolvedValue({documentOnTypeFormattingProvider:{firstTriggerCharacter:"=",moreTriggerCharacter:[";", "\n", "}"]}});
+    const view=editor(host,source,false,true);
+    const type=(insert:string)=>{const from=view.state.doc.length;view.dispatch({changes:{from,insert},selection:{anchor:from+insert.length},userEvent:"input.type"});};
     try{
       await vi.waitFor(()=>expect(calls.some(c=>c.startsWith("didOpen"))).toBe(true));
       await settle();
-      view.dispatch({changes:{from:1,insert:"="},selection:{anchor:2},userEvent:"input.type"});
-      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe("x ="));
-      expect(view.state.selection.main.head).toBe(3);
+      type(";"); await new Promise(resolve=>setTimeout(resolve,100));
+      type("\n"); await new Promise(resolve=>setTimeout(resolve,100));
+      expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(0);
+      type("}");
+      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe("fn a() {\n    let x = 1;\n}"));
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
       expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
       expect(calls.findIndex(c=>c.startsWith("didChange"))).toBeLessThan(calls.indexOf("request textDocument/onTypeFormatting"));
-      view.dispatch({changes:{from:3,insert:"+"},selection:{anchor:4},userEvent:"input.type"});
+    }finally{view.destroy();}
+  });
+  it("only formats an auto-inserted brace once the user actually types its close",async()=>{
+    const {host,calls}=fakeHost({"textDocument/onTypeFormatting":[]});
+    vi.mocked(host.start).mockResolvedValue({documentOnTypeFormattingProvider:{firstTriggerCharacter:"}"}});
+    const source="fn a() ";
+    const view=editor(host,source,false,true);
+    try{
+      await vi.waitFor(()=>expect(calls.some(c=>c.startsWith("didOpen"))).toBe(true));
+      await settle();
+      view.dispatch({selection:{anchor:source.length}});
+      view.dispatch(insertBracket(view.state,"{")!);
+      expect(view.state.doc.toString()).toBe(source+"{}");
       await new Promise(resolve=>setTimeout(resolve,150));
-      expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
+      expect(calls).not.toContain("request textDocument/onTypeFormatting");
+      const from=view.state.selection.main.head;
+      view.dispatch({changes:{from,insert:"let x=1;"},selection:{anchor:from+8},userEvent:"input.type"});
+      const close=insertBracket(view.state,"}");
+      expect(close).not.toBeNull();
+      view.dispatch(close!);
+      await vi.waitFor(()=>expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1));
+      expect(view.state.doc.toString()).toBe(source+"{let x=1;}");
+    }finally{view.destroy();}
+  });
+  it("requests only the closest matching brace range when the server does not advertise closing-brace on-type",async()=>{
+    const source="fn outside(){let x=2;}\nfn a() {\n    if true {\n        let x=1;\n    \n}";
+    const {host,calls}=fakeHost();
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentRangeFormattingProvider:true,documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
+    const parameters:unknown[]=[];
+    host.request=async<T,>(_root:string,_lang:string,method:string,params:unknown)=>{
+      calls.push("request "+method);
+      if(method==="textDocument/rangeFormatting"){
+        parameters.push(params);
+        return [{range:{start:{line:3,character:13},end:{line:3,character:13}},newText:" "}] as T;
+      }
+      return [] as T;
+    };
+    const view=editor(host,source,false,true);
+    try{
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      const from=source.lastIndexOf("\n}");
+      view.dispatch({selection:{anchor:from}});
+      view.dispatch({changes:{from,insert:"}"},selection:{anchor:from+1},userEvent:"input.type"});
+      await vi.waitFor(()=>expect(parameters).toHaveLength(1));
+      expect(parameters[0]).toMatchObject({range:{start:{line:2,character:12},end:{line:4,character:5}}});
+      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe(source.replace("let x=1;","let x =1;").replace("    \n}","    }\n}")));
+      expect(calls).not.toContain("request textDocument/formatting");
+    }finally{view.destroy();}
+  });
+  it("rejects a formatter response touching sibling code, rather than partially or globally formatting",async()=>{
+    const source="fn outside(){let x=2;}\nfn a() {\n    let x=1;\n";
+    const {host,calls}=fakeHost({"textDocument/rangeFormatting":[
+      {range:{start:{line:0,character:12},end:{line:0,character:12}},newText:" "},
+      {range:{start:{line:2,character:9},end:{line:2,character:9}},newText:" "},
+    ]});
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentRangeFormattingProvider:true});
+    const view=editor(host,source,false,true);
+    try{
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      view.dispatch({selection:{anchor:source.length}});
+      view.dispatch({changes:{from:source.length,insert:"}"},selection:{anchor:source.length+1},userEvent:"input.type"});
+      await vi.waitFor(()=>expect(calls).toContain("request textDocument/rangeFormatting"));
+      await settle();
+      expect(view.state.doc.toString()).toBe(source+"}");
+      expect(calls).not.toContain("request textDocument/formatting");
+    }finally{view.destroy();}
+  });
+  it("does not fall back to document formatting when closing-brace/range capabilities are absent",async()=>{
+    const {host,calls}=fakeHost();
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
+    const view=editor(host,"fn a() {",false,true);
+    try{
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      view.dispatch({selection:{anchor:8}});
+      view.dispatch({changes:{from:8,insert:"}"},selection:{anchor:9},userEvent:"input.type"});
+      await new Promise(done=>setTimeout(done,150));
+      expect(calls.filter(c=>c.includes("Formatting"))).toHaveLength(0);
     }finally{view.destroy();}
   });
   it("discards on-type results when a newer edit or explicit format supersedes them",async()=>{
     const {host,calls}=fakeHost();
-    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentOnTypeFormattingProvider:{firstTriggerCharacter:"}"}});
     let resolve!:(value:unknown)=>void;
     host.request=async<T,>(_root:string,_lang:string,method:string)=>{
       calls.push("request "+method);
       if(method==="textDocument/onTypeFormatting")return new Promise<T>(done=>{resolve=done as (value:unknown)=>void;});
       return [] as T;
     };
-    const view=editor(host,"x");
+    const source="fn a() {\n    let x=1;\n";
+    const view=editor(host,source,false,true);
     try{
       await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
-      view.dispatch({changes:{from:1,insert:"="},selection:{anchor:2},userEvent:"input.type"});
+      view.dispatch({selection:{anchor:source.length}});
+      view.dispatch({changes:{from:source.length,insert:"}"},selection:{anchor:source.length+1},userEvent:"input.type"});
       await vi.waitFor(()=>expect(resolve).toBeTypeOf("function"));
       expect(await formatLanguageDocument(view)).toBe("unchanged");
-      resolve([{range:{start:{line:0,character:1},end:{line:0,character:1}},newText:" "}]);
+      resolve([{range:{start:{line:1,character:9},end:{line:1,character:9}},newText:" "}]);
       await settle();
-      expect(view.state.doc.toString()).toBe("x=");
-      view.dispatch({changes:{from:2,insert:"="},selection:{anchor:3},userEvent:"input.type"});
-      view.dispatch({changes:{from:3,insert:"x"},selection:{anchor:4},userEvent:"input.type"});
+      expect(view.state.doc.toString()).toBe(source+"}");
+      view.dispatch({changes:{from:source.length,to:source.length+1,insert:"}"},selection:{anchor:source.length+1},userEvent:"input.type"});
+      view.dispatch({changes:{from:source.length+1,insert:"x"},selection:{anchor:source.length+2},userEvent:"input.type"});
       await new Promise(done=>setTimeout(done,150));
       expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
-      expect(view.state.doc.toString()).toBe("x==x");
+      expect(view.state.doc.toString()).toBe(source+"}x");
     }finally{view.destroy();}
   });
 

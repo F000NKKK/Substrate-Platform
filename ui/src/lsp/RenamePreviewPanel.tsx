@@ -40,7 +40,7 @@ export function RenamePreviewPanel() {
       if(!path)return;
       const line=edit.doc.lineAt(from);
       openFile({path,line:line.number,column:from-line.from+1});
-    },false));
+    },false,request.groupPreviewLines===true));
     return()=>target.replaceChildren();
   },[edits,request,t]);
   const count=edits?.reduce((sum,edit)=>sum+edit.changes.length,0);

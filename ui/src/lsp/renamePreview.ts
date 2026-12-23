@@ -33,7 +33,70 @@ function movedRanges(edit:RenameDocumentEdit,all:readonly RenameDocumentEdit[]):
     .map(range=>({...range,from:at+range.from-from,to:at+range.to-from}));
 }
 
-function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readonly RenameDocumentEdit[], navigate?: (edit: RenameDocumentEdit, from: number) => void) {
+interface PreviewSpan {from:number;to:number}
+interface PreviewEdit {before:PreviewSpan;after:PreviewSpan}
+
+/** Group only presentation spans; the immutable edits used by Apply are
+ * untouched. Merge neighboring lines on either side of the diff so no
+ * original or proposed line is rendered twice. */
+function cleanupHunks(before:Text,after:Text,changes:RenameDocumentEdit["changes"]):PreviewEdit[][] {
+  let shift=0;
+  const hunks:PreviewEdit[][]=[];
+  for(const change of changes){
+    const length=Text.of(change.insert.split(/\r\n|\r|\n/)).length;
+    const next={before:{from:change.from,to:change.to},after:{from:change.from+shift,to:change.from+shift+length}};
+    shift+=length-(change.to-change.from);
+    const group=hunks.at(-1),last=group?.at(-1);
+    if(last&&(before.lineAt(next.before.from).number<=before.lineAt(last.before.to).number+1||
+      after.lineAt(next.after.from).number<=after.lineAt(last.after.to).number+1))group!.push(next);
+    else hunks.push([next]);
+  }
+  return hunks;
+}
+
+function renderCleanupHunks(edit:RenameDocumentEdit,changed:Text,parent:HTMLElement,append:(target:HTMLElement,from:number,to:number,next:boolean)=>void,navigate?: (edit:RenameDocumentEdit,from:number)=>void){
+  for(const group of cleanupHunks(edit.doc,changed,edit.changes)){
+    const row=parent.appendChild(document.createElement("div"));
+    row.className="sp-rename-change";
+    if(navigate){
+      row.tabIndex=0;
+      row.setAttribute("role","button");
+      const open=()=>navigate(edit,group[0].before.from);
+      row.addEventListener("dblclick",open);
+      row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();open();}});
+    }
+    for(const added of [false,true]){
+      const spans=group.map(change=>added?change.after:change.before);
+      const doc=added?changed:edit.doc;
+      const first=doc.lineAt(spans[0].from),last=doc.lineAt(spans[spans.length-1].to);
+      const content=row.appendChild(document.createElement("div"));
+      content.className="sp-rename-diff-line";
+      const location=content.appendChild(document.createElement("span"));
+      location.className="sp-rename-diff-number";
+      // Each side uses its own line numbers, marking actual changed lines.
+      const touched=new Set<number>();
+      for(const span of spans){
+        const start=doc.lineAt(span.from).number;
+        const end=doc.lineAt(Math.max(span.from,span.to-1)).number;
+        for(let line=start;line<=end;line++)touched.add(line);
+      }
+      location.textContent=Array.from({length:last.number-first.number+1},(_,i)=>
+        (touched.has(first.number+i)?added?"+ ":"− ":"  ")+(first.number+i)).join("\n");
+      const code=content.appendChild(document.createElement("code"));
+      const tokens=code.appendChild(document.createElement("span"));
+      tokens.className="sp-rename-code-theme "+edit.view.themeClasses;
+      let from=first.from;
+      for(const span of spans){
+        append(tokens,from,span.from,added);
+        if(span.from<span.to)append(tokens.appendChild(document.createElement(added?"ins":"del")),span.from,span.to,added);
+        from=span.to;
+      }
+      append(tokens,from,last.to,added);
+    }
+  }
+}
+
+function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readonly RenameDocumentEdit[], navigate?: (edit: RenameDocumentEdit, from: number) => void, grouped=false) {
   const viewState=edit.view.state;
   const source=edit.disk?previewSource(viewState,edit.doc,edit.disk.semantic):undefined;
   // Parse the proposed complete source once per expanded file. New
@@ -49,6 +112,14 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readon
     return [{...range,from:mapping.mapPos(range.from,1),to:mapping.mapPos(range.to,-1)}];
   });
   const proposed=previewSource(viewState,changed,edit.proposedSemantic??(edit.created?movedRanges(edit,all):retained));
+    const state = edit.view.state;
+    const valid = !!source || state.doc === edit.doc;
+    function append(parent: HTMLElement, from: number, to: number, next: boolean) {
+      if(next)parent.append(sourceFragment(state,from,to,proposed));
+      else if(valid)parent.append(sourceFragment(state,from,to,source));
+      else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
+    }
+  if(grouped&&!edit.created){renderCleanupHunks(edit,changed,parent,append,navigate);return;}
   let shift=0;
   for (const [i,change] of edit.changes.entries()) {
     const insertedFrom=change.from+shift,insertedTo=insertedFrom+insertions[i].length;
@@ -60,13 +131,6 @@ function renderChanges(edit: RenameDocumentEdit, parent: HTMLElement, all:readon
       row.setAttribute("role","button");
       row.addEventListener("dblclick",()=>navigate(edit,change.from));
       row.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();navigate(edit,change.from);}});
-    }
-    const state = edit.view.state;
-    const valid = !!source || state.doc === edit.doc;
-    function append(parent: HTMLElement, from: number, to: number, next: boolean) {
-      if(next)parent.append(sourceFragment(state,from,to,proposed));
-      else if(valid)parent.append(sourceFragment(state,from,to,source));
-      else parent.append(document.createTextNode(edit.doc.sliceString(from,to)));
     }
     const originalLine=edit.doc.lineAt(change.from);
     // A standalone insertion or deletion at a line boundary needs the
@@ -111,7 +175,7 @@ export function setRenamePreviewExpanded(panel: ParentNode, expanded: boolean): 
 
 /** Group large changes by file, render each changed file's diff only when
  * expanded. The Apply action still commits the whole validated edit. */
-export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView, navigate?: (edit: RenameDocumentEdit, from: number) => void, showControls = true): HTMLElement {
+export function renamePreview(edits: readonly RenameDocumentEdit[], active: EditorView, navigate?: (edit: RenameDocumentEdit, from: number) => void, showControls = true, grouped = false): HTMLElement {
   const panel = document.createElement("div");
   panel.className="sp-rename-preview-container";
   const items = [...edits].sort((a,b) => Number(b.view === active) - Number(a.view === active) || a.uri.localeCompare(b.uri));
@@ -150,7 +214,7 @@ export function renamePreview(edits: readonly RenameDocumentEdit[], active: Edit
     const reveal = () => {
       if (!section.open || rendered) return;
       rendered = true;
-      renderChanges(edit,section,edits,navigate);
+      renderChanges(edit,section,edits,navigate,grouped);
     };
     section.addEventListener("toggle",reveal);
     section.open = index === 0 || edit.created === true;

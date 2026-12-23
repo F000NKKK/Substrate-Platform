@@ -2,6 +2,9 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { indentUnit } from "@codemirror/language";
 import { t } from "../infra/i18n";
+import { resolveEditorTheme } from "../widgets/Editor/code/editorThemes";
+import { languageForPath } from "../widgets/Editor/code/languageEditors";
+import type { EditorColorScheme } from "../infra/theme";
 import { getEditorView } from "../widgets/Editor/registry/editorRegistry";
 import { codeActionCandidates, resolvedActionEdit } from "./codeActions";
 import { toPosition } from "./convert";
@@ -11,6 +14,7 @@ import { lspSession, type LspSession } from "./lspSession";
 import { diskRenameBuffer, renameWorkspaceEdit, type RenameBuffer, type RenameDocumentEdit } from "./rename";
 import { openDockRename, previewDockRename } from "./renameDockStore";
 import { refinedSourceChanges } from "./sourceEdits";
+import { semanticLegend,lspSemanticRanges } from "./semanticTokens";
 import { uriFromPath } from "./uri";
 
 const organizeImports = "source.organizeImports";
@@ -64,7 +68,7 @@ async function documentCleanup(session:LspSession, uri:string,buffer:RenameBuffe
 
 /** Uses existing sessions and temporary protocol documents (not editor tabs);
  * one workspace snapshot and one guarded transaction for all files. */
-export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages:readonly LanguageInfo[],paths:readonly string[],anchor:EditorView,current:()=>boolean,retainGuard?:(guard:()=>boolean)=>void):Promise<readonly RenameDocumentEdit[]> {
+export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages:readonly LanguageInfo[],paths:readonly string[],anchor:EditorView,current:()=>boolean,retainGuard?:(guard:()=>boolean)=>void,anchorForPath?:(path:string)=>EditorView):Promise<readonly RenameDocumentEdit[]> {
   const workspace=host.workspaceText?.(root);
   if(!workspace)throw new Error(t("Rename contains unsupported or stale file changes."));
   const groups=new Map<string,string[]>();
@@ -110,13 +114,20 @@ export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages
       }else{
         const text=await workspace.read(path);
         temporary.push({path,text});
-        buffers.set(uriFromPath(path),diskRenameBuffer(anchor,path,text,workspace,1));
+        buffers.set(uriFromPath(path),diskRenameBuffer(anchorForPath?.(path)??anchor,path,text,workspace,1));
       }
     }
     await session.withTemporaryDocuments(temporary,async()=>{
       for(const [uri,buffer] of buffers){
         if(!valid())throw stale();
-        const edit=await documentCleanup(session,uri,buffer,capabilities);
+        let edit=await documentCleanup(session,uri,buffer,capabilities);
+        // Only changed closed files need semantic roles for the dock. The
+        // existing session analyzes the exact temporary snapshot, once.
+        const legend=semanticLegend(capabilities);
+        if(edit?.disk&&legend&&anchorForPath){
+          const tokens=await session.request<{data:number[]}|null>("textDocument/semanticTokens/full",{textDocument:{uri}}).catch(()=>null);
+          if(tokens&&Array.isArray(tokens.data))edit={...edit,disk:{...edit.disk,semantic:lspSemanticRanges(edit.doc,legend,tokens.data)}};
+        }
         if(edit)edits.push(edit);
       }
     },valid);
@@ -128,16 +139,26 @@ export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages
 }
 
 /** Existing dock preview and transactional apply, even when no editor is open. */
-export function previewWorkspaceCleanup(host:LspHost,root:string,languages:readonly LanguageInfo[],paths:readonly string[],name:string,caption:string,current:()=>boolean,emptyMessage:string):boolean {
-  const anchor=new EditorView({state:EditorState.create()});
+export function previewWorkspaceCleanup(host:LspHost,root:string,languages:readonly LanguageInfo[],paths:readonly string[],name:string,caption:string,current:()=>boolean,emptyMessage:string,appearance?:{colors:EditorColorScheme;tabSize:number}):boolean {
+  const extensions=appearance?[resolveEditorTheme(appearance.colors),EditorState.tabSize.of(appearance.tabSize),indentUnit.of(" ".repeat(appearance.tabSize))]:[];
+  const anchor=new EditorView({state:EditorState.create({extensions})});
+  // One detached preview view per registered language (not one per file).
+  // Keep the real parser and the user's current theme when every file is closed.
+  const previewViews=new Map<string,EditorView>();
+  const anchorForPath=(path:string)=>{
+    const id=languageFor(languages,path)?.id??"";
+    const existing=previewViews.get(id);if(existing)return existing;
+    const preview=new EditorView({state:EditorState.create({extensions:[...extensions,languageForPath(path)??[]]})});
+    previewViews.set(id,preview);return preview;
+  };
   let alive=true;
-  const finish=()=>{alive=false;anchor.destroy();};
+  const finish=()=>{alive=false;anchor.destroy();for(const view of previewViews.values())view.destroy();};
   let checked:readonly RenameDocumentEdit[]=[];
   let guard=()=>true;
   const active=()=>alive&&current();
   const valid=()=>active()&&guard()&&checked.every(edit=>edit.disk||edit.view.dom.isConnected&&edit.view.state.doc===edit.doc);
   const opened=openDockRename({view:anchor,placeholder:"",fixedName:name,caption,current:valid,
-    emptyMessage,request:async()=>checked=await prepareWorkspaceCleanup(host,root,languages,paths,anchor,active,next=>guard=next),onFinish:finish});
+    emptyMessage,groupPreviewLines:true,request:async()=>checked=await prepareWorkspaceCleanup(host,root,languages,paths,anchor,active,next=>guard=next,anchorForPath),onFinish:finish});
   if(!opened){finish();return false;}
   void previewDockRename();
   return true;

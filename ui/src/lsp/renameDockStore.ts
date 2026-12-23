@@ -13,6 +13,8 @@ export interface DockRenameRequest {
   readonly fixedName?: string;
   readonly caption?: string;
   readonly emptyMessage?: string;
+  /** Adjacent changes are shown as complete before/after hunks. */
+  readonly groupPreviewLines?: boolean;
   /** A file operation supplies the commit step after reviewed text edits. */
   apply?(edits: readonly RenameDocumentEdit[]): Promise<void>;
   onFinish?(applied: boolean): void;
