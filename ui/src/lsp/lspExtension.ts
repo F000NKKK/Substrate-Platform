@@ -21,6 +21,7 @@ import { documentSymbols } from "./documentSymbols";
 import { expandHierarchy, hierarchySupported, prepareHierarchy, type HierarchyDirection, type HierarchyNode } from "./hierarchy";
 import { hierarchyAnchor, mapHierarchyAnchor } from "./hierarchyAnchor";
 import { actionDiagnostics, actionIdentity, codeActionCandidates, resolvedActionEdit } from "./codeActions";
+import { formatOnTypeEnabled, formattingGeneration, refinedSourceChanges } from "./sourceEdits";
 import { applyRenamePlan } from "./renameApply";
 import { splitResourceEdit } from "./resourceEdit";
 import { openDockRename, previewDockRename } from "./renameDockStore";
@@ -41,7 +42,7 @@ import { codeLensRows, invalidateCodeLenses, showCodeLenses, type LspCodeLens } 
 import { inlayHints, InlayHintController } from "./inlayHints";
 import { diskRenameBuffer, renamePlaceholder, renameTargets, renameWorkspaceEdit, type RenameBuffer, type RenameDocumentEdit, type WorkspaceTextHost } from "./rename";
 import { fileOperationMatches, fileRenameParams, type FileMove } from "./fileOperations";
-import { getEditorView } from "../widgets/Editor/registry/editorRegistry";
+import { getEditorView, notifyEditorUpdate } from "../widgets/Editor/registry/editorRegistry";
 import { t } from "../infra/i18n/i18n";
 import "./lsp.css";
 
@@ -121,6 +122,9 @@ class DocumentSync {
   private highlightEpoch = 0;
   private diagnosticSnapshot?: {doc:Text;items:readonly LspDiagnostic[]};
   private foldingSupported = false;
+  private formatTriggers:readonly string[]=[];
+  private formatTimer:ReturnType<typeof setTimeout>|undefined;
+  private formatEpoch=0;
   private foldingEpoch = 0;
   private foldingTimer: ReturnType<typeof setTimeout> | undefined;
   /** Every notification in order — a change never overtakes the open. */
@@ -159,6 +163,8 @@ class DocumentSync {
       if (!opened || this.stopped) return;
       const capabilities = await session.start();
       this.onCapabilities(capabilities);
+      const onType=(capabilities as {documentOnTypeFormattingProvider?:{firstTriggerCharacter?:unknown;moreTriggerCharacter?:unknown}}|undefined)?.documentOnTypeFormattingProvider;
+      this.formatTriggers=[...stringList([onType?.firstTriggerCharacter]),...stringList(onType?.moreTriggerCharacter)];
       this.hints.enable(capabilities);
       this.semanticSupported = !!semanticLegend(capabilities);
       const lensCaps = capabilities as { codeLensProvider?: { resolveProvider?: boolean }; executeCommandProvider?: { commands?: unknown } } | null;
@@ -181,6 +187,11 @@ class DocumentSync {
       this.scheduleHighlights(update.docChanged ? CHANGE_DEBOUNCE_MS : 120);
     }
     if (update.viewportChanged && !update.docChanged) this.scheduleLenses(160);
+    if(update.docChanged||update.selectionSet){
+      this.formatEpoch++;
+      clearTimeout(this.formatTimer);
+      if(update.docChanged)this.scheduleOnTypeFormat(update);
+    }
     if (!update.docChanged) return;
     hierarchyChanged(this.session, update);
     this.diagnosticSnapshot=undefined;
@@ -195,6 +206,40 @@ class DocumentSync {
     this.refreshTimer = undefined;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), CHANGE_DEBOUNCE_MS);
+  }
+
+  private scheduleOnTypeFormat(update:ViewUpdate){
+    const {state,view}=update,selection=state.selection;
+    if(!this.formatTriggers.length||state.readOnly||!state.facet(formatOnTypeEnabled)||view.composing
+      ||selection.ranges.length!==1||!selection.main.empty
+      ||!update.transactions.some(tr=>tr.isUserEvent("input.type")&&!tr.isUserEvent("input.type.compose")))return;
+    const pos=selection.main.head;
+    let trigger:string|undefined,count=0;
+    update.changes.iterChanges((_fromA,_toA,fromB,toB)=>{
+      count++;
+      if(fromB<pos&&pos<=toB){
+        const typed=state.doc.sliceString(fromB,pos);
+        if(this.formatTriggers.includes(typed))trigger=typed;
+      }
+    });
+    if(count!==1||!trigger)return;
+    const doc=state.doc,epoch=this.formatEpoch,generation=formattingGeneration(view),ch=trigger;
+    const current=()=>!this.stopped&&epoch===this.formatEpoch&&formattingGeneration(view)===generation
+      &&view.dom.isConnected&&view.state.doc===doc&&view.state.selection.eq(selection)&&!view.state.readOnly&&view.state.facet(formatOnTypeEnabled);
+    this.formatTimer=setTimeout(()=>void (async()=>{
+      try{
+        if(!current()||!await this.flushConfirmed()||!current())return;
+        const uri=uriFromPath(this.path),options={tabSize:state.tabSize,insertSpaces:!state.facet(indentUnit).includes("\t")};
+        const result=await this.session.request<unknown>("textDocument/onTypeFormatting",{textDocument:{uri},position:toPosition(doc,pos),ch,options});
+        if(!current()||!Array.isArray(result))return;
+        const edits=renameWorkspaceEdit({changes:{[uri]:result}},new Map([[uri,{view,doc,version:this.session.documentVersion(this.path)}]]));
+        if(!edits?.length)return;
+        const changes=refinedSourceChanges(view.state,edits[0].changes);
+        if(changes.empty)return;
+        const scroll=view.scrollSnapshot().map(changes);
+        view.dispatch({changes,effects:scroll?[scroll]:[],userEvent:"input.format.onType"});
+      }catch{/* Automatic formatting must not interrupt typing. */}
+    })(),60);
   }
 
   diagnosticsFor(doc:Text,from:number,to:number){
@@ -410,6 +455,8 @@ class DocumentSync {
 
   destroy() {
     this.stopped = true;
+    this.formatEpoch++;
+    clearTimeout(this.formatTimer);
     this.hints.destroy();
     this.highlightEpoch++;
     this.foldingEpoch++;
@@ -600,6 +647,7 @@ export function lspExtension(
   let capabilities = serverCapabilities(undefined);
   const sync = ViewPlugin.define((view) => new DocumentSync(session, path, view, (value) => {
     capabilities = serverCapabilities(value);
+    notifyEditorUpdate();
   }));
   const ready = (view: EditorView) => view.plugin(sync)?.flush() ?? Promise.resolve(false);
 
@@ -856,14 +904,15 @@ export function lspExtension(
       if(!capabilities.formatting&&!capabilities.rangeFormatting)return undefined;
       return async ({view,range}:import("./languageIntelligence").LanguageRequest & {range?:{from:number;to:number}})=>{
         if(range?!capabilities.rangeFormatting:!capabilities.formatting)return undefined;
-        const doc=view.state.doc;
-        if(!await ready(view)||view.state.doc!==doc)return undefined;
+        const doc=view.state.doc,connection=view.plugin(sync);
+        const current=()=>view.state.doc===doc&&view.plugin(sync)===connection;
+        if(!connection||!await connection.flushConfirmed()||!current())return undefined;
         const uri=uriFromPath(path),options={tabSize:view.state.tabSize,insertSpaces:!view.state.facet(indentUnit).includes("\t")};
         const params={textDocument:{uri},options,...range&&{range:{start:toPosition(doc,range.from),end:toPosition(doc,range.to)}}};
         const result=await session.request<unknown>(range?"textDocument/rangeFormatting":"textDocument/formatting",params);
-        if(view.state.doc!==doc||!Array.isArray(result))return undefined;
+        if(!current()||!Array.isArray(result))return undefined;
         const edits=renameWorkspaceEdit({changes:{[uri]:result}},new Map([[uri,{view,doc,version:session.documentVersion(path)}]]));
-        return edits?.[0]?.changes??[];
+        return edits ? edits[0]?.changes??[] : undefined;
       };
     },
     get definition() { return navigator("definition"); },

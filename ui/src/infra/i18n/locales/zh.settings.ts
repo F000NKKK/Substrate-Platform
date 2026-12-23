@@ -12,6 +12,8 @@ registerTranslations(ZH, {
   "Font Family": "字体",
   "Font Size": "字号",
   "Tab Size": "制表符宽度",
+  "Format on Type": "键入时格式化",
+  "Format on Save": "保存时格式化",
   "Word Wrap": "自动换行",
   "Default monospace — or e.g. \"JetBrains Mono\", monospace": "默认等宽字体，也可填写例如“JetBrains Mono”, monospace",
   "Reset to Defaults": "恢复默认设置",

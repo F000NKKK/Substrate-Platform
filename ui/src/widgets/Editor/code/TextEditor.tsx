@@ -22,6 +22,7 @@ import { ContextMenu,useContextMenu,type ContextMenuItem } from "../../ContextMe
 import { pointRequest,type EditorPointRequest } from "./editorPointer";
 import { editorContextMenuItems } from "./editorContextMenu";
 import { codeActionMenu, closeCodeActionMenu, type CodeActionMenuState } from "../../../lsp/codeActionMenu";
+import { formatOnTypeEnabled } from "../../../lsp/sourceEdits";
 import { canCodeActions, cancelCodeActions, showCodeActionsAt } from "../../../lsp/languageIntelligence";
 import "./TextEditor.css";
 
@@ -303,6 +304,7 @@ const externalContent = Annotation.define<boolean>();
 function preferencesExtension(preferences: EditorPreferences): Extension {
   return [
     EditorState.tabSize.of(preferences.tabSize),
+    formatOnTypeEnabled.of(preferences.formatOnType),
     indentUnit.of(" ".repeat(preferences.tabSize)),
     preferences.wordWrap ? EditorView.lineWrapping : [],
   ];

@@ -53,8 +53,8 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     {label:t("Parameter Info"),icon:createElement(IconInfo,{size:15}),shortcut:"Ctrl+Shift+Space",disabled:!canShowSignature(view),onSelect:action(()=>{
       runScopeHandlers(view,new KeyboardEvent("keydown",{key:" ",code:"Space",ctrlKey:true,shiftKey:true}),"editor");
     })},
-    {label:t("Format Document"),icon:createElement(IconFormat,{size:15}),shortcut:"Shift+Alt+F",disabled:!canFormat(view),onSelect:action(()=>formatLanguageDocument(view))},
-    {label:t("Format Selection"),icon:createElement(IconFormat,{size:15}),disabled:!selected||!canFormat(view,true),onSelect:action(()=>formatLanguageDocument(view,true))},
+    {label:t("Format Document"),icon:createElement(IconFormat,{size:15}),shortcut:"Shift+Alt+F",disabled:!canFormat(view),onSelect:action(async()=>{await formatLanguageDocument(view);})},
+    {label:t("Format Selection"),icon:createElement(IconFormat,{size:15}),disabled:!selected||!canFormat(view,true),onSelect:action(async()=>{await formatLanguageDocument(view,true);})},
     {label:t("Comment Selection"),icon:createElement(IconComment,{size:15}),shortcut:"Ctrl+K Ctrl+C",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorCommentSelection(view))},
     {label:t("Uncomment Selection"),icon:createElement(IconComment,{size:15}),shortcut:"Ctrl+K Ctrl+U",disabled:readOnly||!editorCanToggleComment(view),onSelect:action(()=>editorUncommentSelection(view))},
     {label:t("Go To Line"),icon:createElement(IconLocate,{size:15}),shortcut:"Ctrl+G",separatorBefore:true,onSelect:action(()=>editorGoToLine(view))},

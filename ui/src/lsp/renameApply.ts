@@ -1,3 +1,4 @@
+import { refinedSourceChanges } from "./sourceEdits";
 import type { Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { t } from "../infra/i18n/i18n";
@@ -42,7 +43,9 @@ export async function applyRenamePlan(edits:readonly RenameDocumentEdit[],curren
     }
     for(const edit of open){
       if(!unchanged(edit))throw stale();
-      const transaction=edit.view.state.update({changes:edit.changes,userEvent:"input.rename",filter:false});
+      const changes=refinedSourceChanges(edit.view.state,edit.changes);
+      const scroll=edit.view.scrollSnapshot().map(changes);
+      const transaction=edit.view.state.update({changes,effects:scroll?[scroll]:[],userEvent:"input.rename",filter:false});
       edit.view.dispatch(transaction);
       applied.push({view:edit.view,transaction});
     }

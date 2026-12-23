@@ -14,7 +14,7 @@ import { clearOutputBuffer, getOutputBuffer } from "../widgets/OutputPanel/outpu
 import { onOpenFileRequest, type FileOpenRequest } from "../documents/fileOpenBus";
 import { localDefinitionOffset, markupText, toCompletions, toDiagnostics, toOffset, toOpenRequest, toPosition } from "./convert";
 import { CHANGE_DEBOUNCE_MS, lspExtension } from "./lspExtension";
-import { canCodeActions, showCodeActions } from "./languageIntelligence";
+import { canCodeActions, showCodeActions, canFormat, formatLanguageDocument } from "./languageIntelligence";
 import { applyDockRename, cancelDockRename, getDockRename, registerRenameDock } from "./renameDockStore";
 import { languageFor, type LanguageInfo, type LspHost, type LspNotification } from "./lspHost";
 import { lspSession } from "./lspSession";
@@ -270,6 +270,104 @@ it("waits for an in-flight start before stopping and reopening the same workspac
 });
 
 describe("lspExtension", () => {
+  it("uses only advertised on-type triggers and applies their edit once",async()=>{
+    const {host,calls}=fakeHost({"textDocument/onTypeFormatting":[{range:{start:{line:0,character:1},end:{line:0,character:1}},newText:" "}]});
+    vi.mocked(host.start).mockResolvedValue({documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
+    const view=editor(host,"x");
+    try{
+      await vi.waitFor(()=>expect(calls.some(c=>c.startsWith("didOpen"))).toBe(true));
+      await settle();
+      view.dispatch({changes:{from:1,insert:"="},selection:{anchor:2},userEvent:"input.type"});
+      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe("x ="));
+      expect(view.state.selection.main.head).toBe(3);
+      expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
+      expect(calls.findIndex(c=>c.startsWith("didChange"))).toBeLessThan(calls.indexOf("request textDocument/onTypeFormatting"));
+      view.dispatch({changes:{from:3,insert:"+"},selection:{anchor:4},userEvent:"input.type"});
+      await new Promise(resolve=>setTimeout(resolve,150));
+      expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
+    }finally{view.destroy();}
+  });
+  it("discards on-type results when a newer edit or explicit format supersedes them",async()=>{
+    const {host,calls}=fakeHost();
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentOnTypeFormattingProvider:{firstTriggerCharacter:"="}});
+    let resolve!:(value:unknown)=>void;
+    host.request=async<T,>(_root:string,_lang:string,method:string)=>{
+      calls.push("request "+method);
+      if(method==="textDocument/onTypeFormatting")return new Promise<T>(done=>{resolve=done as (value:unknown)=>void;});
+      return [] as T;
+    };
+    const view=editor(host,"x");
+    try{
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      view.dispatch({changes:{from:1,insert:"="},selection:{anchor:2},userEvent:"input.type"});
+      await vi.waitFor(()=>expect(resolve).toBeTypeOf("function"));
+      expect(await formatLanguageDocument(view)).toBe("unchanged");
+      resolve([{range:{start:{line:0,character:1},end:{line:0,character:1}},newText:" "}]);
+      await settle();
+      expect(view.state.doc.toString()).toBe("x=");
+      view.dispatch({changes:{from:2,insert:"="},selection:{anchor:3},userEvent:"input.type"});
+      view.dispatch({changes:{from:3,insert:"x"},selection:{anchor:4},userEvent:"input.type"});
+      await new Promise(done=>setTimeout(done,150));
+      expect(calls.filter(c=>c==="request textDocument/onTypeFormatting")).toHaveLength(1);
+      expect(view.state.doc.toString()).toBe("x==x");
+    }finally{view.destroy();}
+  });
+
+  it("applies coarse formatting as separate changes without moving a middle-line cursor",async()=>{
+    const source="fn a(){ }\nfn middle() {}\nfn b(){ }";
+    const replacement="fn a() {}\nfn middle() {}\nfn b() {}";
+    const {host,calls}=fakeHost({"textDocument/formatting":[{range:{start:{line:0,character:0},end:{line:2,character:source.split("\n")[2].length}},newText:replacement}]});
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true,documentRangeFormattingProvider:true});
+    const view=editor(host,source);
+    try {
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      view.dispatch({changes:{from:source.indexOf("middle")+6,insert:"_new"},selection:{anchor:source.indexOf("middle")+4}});
+      const revised=view.state.doc.toString(),next=replacement.replace("middle","middle_new");
+      host.request=async<T,>(_root:string,_lang:string,method:string)=>{
+        calls.push("request "+method);
+        return (method==="textDocument/formatting"?[{range:{start:{line:0,character:0},end:{line:2,character:revised.split("\n")[2].length}},newText:next}]:null) as T;
+      };
+      expect(await formatLanguageDocument(view)).toBe("applied");
+      expect(view.state.doc.toString()).toBe(next);
+      expect(view.state.selection.main.head).toBe(next.indexOf("middle")+4);
+      expect(calls.findIndex(c=>c.startsWith("didChange"))).toBeLessThan(calls.indexOf("request textDocument/formatting"));
+    }finally{view.destroy();}
+  });
+  it("rejects a stale formatting reply rather than overwriting a newer edit",async()=>{
+    const {host}=fakeHost();
+    vi.mocked(host.start).mockResolvedValue({documentFormattingProvider:true});
+    let resolve!:(value:unknown)=>void;
+    host.request=async<T,>(_root:string,_lang:string,method:string)=>{
+      if(method!=="textDocument/formatting")return null as T;
+      return new Promise<T>(done=>{resolve=done as (value:unknown)=>void;});
+    };
+    const view=editor(host,"fn a(){}");
+    try {
+      await vi.waitFor(()=>expect(canFormat(view)).toBe(true));
+      const formatting=formatLanguageDocument(view);
+      await vi.waitFor(()=>expect(resolve).toBeTypeOf("function"));
+      view.dispatch({changes:{from:8,insert:"//new"}});
+      resolve([{range:{start:{line:0,character:0},end:{line:0,character:8}},newText:"fn a() {}"}]);
+      expect(await formatting).toBe("stale");
+      expect(view.state.doc.toString()).toBe("fn a(){}//new");
+    }finally{view.destroy();}
+  });
+  it("keeps unchanged middle selection when a quick fix replaces an entire document",async()=>{
+    const source="fn a(){ }\nfn middle() {}\nfn b(){ }",next="fn a() {}\nfn middle() {}\nfn b() {}";
+    const {host}=fakeHost({"textDocument/codeAction":[{title:"Fix spacing",kind:"quickfix",edit:{changes:{"file:///w/src/main.rs":[{range:{start:{line:0,character:0},end:{line:2,character:source.split("\n")[2].length}},newText:next}]}}}]});
+    vi.mocked(host.start).mockResolvedValue({codeActionProvider:true});
+    const view=editor(host,source);
+    try {
+      await vi.waitFor(()=>expect(canCodeActions(view)).toBe(true));
+      view.dispatch({selection:{anchor:source.indexOf("middle")+4}});
+      showCodeActions(view);
+      await vi.waitFor(()=>expect(view.state.field(codeActionMenu)?.items[0]?.label).toBe("Fix spacing"));
+      view.state.field(codeActionMenu)?.items[0]?.onSelect?.();
+      await vi.waitFor(()=>expect(view.state.doc.toString()).toBe(next));
+      expect(view.state.selection.main.head).toBe(next.indexOf("middle")+4);
+    }finally{view.destroy();}
+  });
+
   it("reviews structural same-file contracts before applying",async()=>{
     const source="class Probe {}";
     const {host}=fakeHost({"textDocument/codeAction":[{

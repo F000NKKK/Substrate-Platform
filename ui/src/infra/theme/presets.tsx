@@ -13,7 +13,7 @@ export const defaultAccent: AccentColor = accentPresets[0];
 
 export const defaultEditorTheme: EditorThemeId = "vs-dark";
 
-export const defaultEditorPreferences: EditorPreferences = { fontFamily: "", fontSize: 13, tabSize: 4, wordWrap: true };
+export const defaultEditorPreferences: EditorPreferences = { fontFamily: "", fontSize: 13, tabSize: 4, wordWrap: true, formatOnSave: true, formatOnType: true };
 
 /** Brings every field into a usable range — applied to anything stored or set, so a typo'd font size of 0 or 400 can't make the editor unusable. */
 export function clampEditorPreferences(p: EditorPreferences): EditorPreferences {
@@ -24,6 +24,8 @@ export function clampEditorPreferences(p: EditorPreferences): EditorPreferences 
     fontSize: clamp(p.fontSize, 8, 40, defaultEditorPreferences.fontSize),
     tabSize: clamp(p.tabSize, 1, 16, defaultEditorPreferences.tabSize),
     wordWrap: p.wordWrap,
+    formatOnSave: p.formatOnSave,
+    formatOnType: p.formatOnType,
   };
 }
 

@@ -23,6 +23,7 @@ import { errorText } from "../infra/i18n";
 import { reportError } from "../output/reportError";
 import type { LanguageCodeAction } from "./codeActions";
 import { codeActionMenu, closeCodeActionMenu, openCodeActionMenu } from "./codeActionMenu";
+import { invalidateOnTypeFormatting, refinedSourceChanges } from "./sourceEdits";
 import "./lsp.css";
 
 export interface LanguageRequest {
@@ -282,22 +283,27 @@ export function canShowSignature(view: EditorView): boolean {
 export function canFormat(view: EditorView, selection=false): boolean {
   return !view.state.readOnly && view.state.facet(registry).some(({provider})=>!!provider.format&&(selection?provider.formatSelection:provider.formatDocument!==false));
 }
-export async function formatLanguageDocument(view: EditorView, selection=false): Promise<void> {
+export type FormattingResult = "applied" | "unchanged" | "unavailable" | "stale";
+export async function formatLanguageDocument(view: EditorView, selection=false): Promise<FormattingResult> {
   const {doc,selection:before}=view.state,registrations=view.state.facet(registry);
-  if(!canFormat(view,selection)||selection&&before.main.empty)return;
+  if(!canFormat(view,selection)||selection&&before.main.empty)return "unavailable";
+  invalidateOnTypeFormatting(view);
   const current=()=>view.dom.isConnected&&!view.state.readOnly&&view.state.doc===doc&&view.state.facet(registry)===registrations;
   for(const {provider} of registrations){
     if(!provider.format||(selection?!provider.formatSelection:provider.formatDocument===false))continue;
     const edits=await provider.format({view,offset:before.main.head,text:doc.toString(),range:selection?{from:before.main.from,to:before.main.to}:undefined});
-    if(!current())return;
+    if(!current())return "stale";
     if(!edits)continue;
     const ordered=[...edits].sort((a,b)=>a.from-b.from||a.to-b.to);
     if(ordered.some((edit,i)=>!Number.isSafeInteger(edit.from)||!Number.isSafeInteger(edit.to)||edit.from<0||edit.from>edit.to||edit.to>doc.length||typeof edit.insert!=="string"||(i>0&&ordered[i-1].to>edit.from)))
       throw new Error(t("Invalid formatting edits."));
-    view.dispatch({changes:ordered,userEvent:"input.format",scrollIntoView:true});
-    view.focus();
-    return;
+    const changes=refinedSourceChanges(view.state,ordered);
+    if(changes.empty)return "unchanged";
+    const scroll=view.scrollSnapshot().map(changes);
+    view.dispatch({changes,effects:scroll?[scroll]:[],userEvent:"input.format"});
+    return "applied";
   }
+  return "unavailable";
 }
 
 // A slow reply must never steal the cursor after another navigation request.

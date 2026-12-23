@@ -16,6 +16,8 @@ registerTranslations(RU, {
   "Font Family": "Шрифт",
   "Font Size": "Размер шрифта",
   "Tab Size": "Размер табуляции",
+  "Format on Type": "Форматировать при вводе",
+  "Format on Save": "Форматировать при сохранении",
   "Word Wrap": "Перенос по словам",
   'Default monospace — or e.g. "JetBrains Mono", monospace': "Моноширинный по умолчанию — или, например, \"JetBrains Mono\", monospace",
   "Reset to Defaults": "Восстановить значения по умолчанию",

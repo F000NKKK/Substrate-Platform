@@ -49,6 +49,10 @@ export interface EditorPreferences {
   tabSize: number;
   /** Wrap long lines at the editor's edge instead of scrolling horizontally. */
   wordWrap: boolean;
+  /** Format changed source through its language server before saving. */
+  formatOnSave: boolean;
+  /** Format when a language server advertises the character typed. */
+  formatOnType: boolean;
 }
 
 export interface ThemeContextValue {

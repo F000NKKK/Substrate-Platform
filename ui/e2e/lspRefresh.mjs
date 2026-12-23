@@ -44,6 +44,23 @@ try {
   assert.equal(await page.locator(".cm-lsp-code-lens-link:disabled").count(),0);
   assert.deepEqual(await geometry(),before);
   if(shots)await page.screenshot({path:join(shots,"after.png")});
+  await page.evaluate(()=>window.refreshProbe.scroll());
+  await page.waitForFunction(()=>window.refreshProbe.scrollTop()>100);
+  await page.waitForTimeout(100);
+  const scroll=await page.evaluate(()=>window.refreshProbe.scrollTop());
+  const scrolledGeometry=await geometry();
+  if(shots)await page.screenshot({path:join(shots,"scrolled.png")});
+  assert.equal(await page.evaluate(()=>window.refreshProbe.format()),"applied");
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>window.refreshProbe.scrollTop()),scroll);
+  assert.deepEqual(await geometry(),scrolledGeometry);
+  if(shots)await page.screenshot({path:join(shots,"formatted.png")});
+  await page.evaluate(()=>window.refreshProbe.refactor());
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>window.refreshProbe.scrollTop()),scroll);
+  assert.deepEqual(await geometry(),scrolledGeometry);
+  if(shots)await page.screenshot({path:join(shots,"refactored.png")});
+  console.log("PASS: whole-document format and refactor retain scrolled viewport geometry");
   console.log("PASS: all editor line and CodeLens row y/height positions remained identical");
   console.log(JSON.stringify(before));
 } finally { await browser?.close(); await server.close(); }

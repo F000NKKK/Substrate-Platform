@@ -124,6 +124,8 @@ export function loadEditorPreferences(): EditorPreferences | null {
       fontSize: pick("fontSize", "number"),
       tabSize: pick("tabSize", "number"),
       wordWrap: pick("wordWrap", "boolean"),
+      formatOnSave: pick("formatOnSave", "boolean"),
+      formatOnType: pick("formatOnType", "boolean"),
     });
   } catch {
     return null;

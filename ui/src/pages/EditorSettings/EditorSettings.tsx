@@ -11,6 +11,8 @@ const LABELS = {
   fontSize: "Font Size",
   tabSize: "Tab Size",
   wordWrap: "Word Wrap",
+  formatOnSave: "Format on Save",
+  formatOnType: "Format on Type",
 } as const;
 
 /** Every setting label on this page (English; the Settings window's search also matches their translations) — pass as the section's `keywords` so the Settings window's search finds the page by any of them. */
@@ -38,6 +40,8 @@ export function EditorSettings() {
       <NumberField aria-label={t(LABELS.tabSize)} value={prefs.tabSize} integer min={1} max={16} onChange={(tabSize) => setEditorPreferences({ tabSize })} />
 
       <CheckField checked={prefs.wordWrap} onChange={(wordWrap) => setEditorPreferences({ wordWrap })} label={t(LABELS.wordWrap)} />
+      <CheckField checked={prefs.formatOnSave} onChange={(formatOnSave) => setEditorPreferences({ formatOnSave })} label={t(LABELS.formatOnSave)} />
+      <CheckField checked={prefs.formatOnType} onChange={(formatOnType) => setEditorPreferences({ formatOnType })} label={t(LABELS.formatOnType)} />
 
       <div className="sp-editor-settings-divider" />
       <div>
