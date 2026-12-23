@@ -313,6 +313,7 @@
 .cm-lsp-code-lens-link {
   font: inherit;
   font-size: 12px;
+  white-space: nowrap;
   color: inherit;
   background: none;
   border: 0;
@@ -320,9 +321,15 @@
   cursor: pointer;
   text-align: start;
 }
-.cm-lsp-code-lens-link:hover, .cm-lsp-code-lens-link:focus-visible {
+.cm-lsp-code-lens-link:not(:disabled):hover, .cm-lsp-code-lens-link:focus-visible {
   color: var(--sp-accent, #7aafe8);
   text-decoration: underline;
+}
+
+.cm-lsp-code-lens-link:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: progress;
 }
 
 /* Inlay hints are source-adjacent, not editable code or a new line. */

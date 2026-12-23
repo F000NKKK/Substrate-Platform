@@ -980,7 +980,10 @@ it("renders CodeLens as local block widgets and searches the declaration without
     expect(received).toEqual({ textDocument: {uri:"file:///w/src/main.rs"}, position:{line:0,character:3}, context:{includeDeclaration:false} });
     expect(view.state.selection.main.head).toBe(view.state.doc.length);
     view.dispatch({ changes: {from: 0, insert: "// changed\n"} });
-    expect(view.state.field(codeLensRows).size).toBe(0);
+    expect(view.state.field(codeLensRows).size).toBe(2);
+    expect([...view.dom.querySelectorAll<HTMLButtonElement>(".cm-lsp-code-lens-link")].map(link => link.textContent))
+      .toEqual(["References: …", "References: …"]);
+    expect(view.dom.querySelectorAll(".cm-lsp-code-lens-link:disabled")).toHaveLength(2);
   } finally { clearFindResults(); view.destroy(); }
 });
 
@@ -1135,7 +1138,8 @@ it("uses generic inlay hints over the visible LSP range without editing source t
     expect(received).toEqual({ textDocument: {uri:"file:///w/src/main.rs"}, range:{start:{line:0,character:0},end:{line:0,character:source.length}} });
     expect(view.state.doc.toString()).toBe(source);
     view.dispatch({changes:{from:0,insert:"// edit\n"}});
-    expect(view.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(0);
+    expect(view.dom.querySelectorAll(".cm-lsp-inlay-hint")).toHaveLength(1);
+    expect(view.dom.querySelector(".cm-lsp-inlay-type")?.textContent).toBe(": int");
   } finally { view.destroy(); }
 });
 
@@ -1478,8 +1482,8 @@ it("retains resolved CodeLens and inlay pages when scrolling away and back in th
     expect(view.state.field(codeLensRows)).toBe(lenses);
     expect(view.state.field(inlayHints)).toBe(hints);
     view.dispatch({ changes:{from:0,to:1,insert:"y"} });
-    expect(view.state.field(codeLensRows).size).toBe(0);
-    expect(view.state.field(inlayHints).size).toBe(0);
+    expect(view.state.field(codeLensRows).size).toBe(2);
+    expect(view.state.field(inlayHints).size).toBe(2);
     await vi.waitFor(() => expect(requests.filter(x=>x==="list")).toHaveLength(2));
     await vi.waitFor(() => expect(requests.filter(x=>x==="hint:0")).toHaveLength(2));
   } finally { viewport.mockRestore(); ranges.mockRestore(); view.destroy(); }
@@ -1574,4 +1578,134 @@ it("automatically repeats references at the mapped original token without reopen
     expect(refreshFindResults("/w",[])).toBe(false);
     expect(getFindResults().stale).toBe(true);
   } finally {clearFindResults();view.destroy();parent.remove();}
+});
+
+it("retains declaration slots during edits, list requests and partial CodeLens resolutions", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ referencesProvider: true, codeLensProvider: { resolveProvider: true }, executeCommandProvider: { commands: ["run"] } });
+  const count = (line: number, character: number, n: number) => ({
+    range: { start: {line, character}, end: {line, character: character + 1} },
+    command: { title: `References: ${n}`, command: "substrate.findReferences", arguments: [n] },
+  });
+  const unresolved = (line: number, character: number, data: number) => ({ range: count(line, character, 0).range, data });
+  const lists: ((value: unknown) => void)[] = [], resolutions = new Map<number, (value: unknown) => void>();
+  const actions: string[] = [];
+  let requested = 0;
+  host.request = async <T,>(_root: string, _language: string, method: string, params: unknown) => {
+    if (method === "textDocument/codeLens") {
+      if (++requested === 1) return [count(0,3,1),count(0,5,8),count(1,3,2)] as T;
+      return new Promise<T>(resolve => lists.push(value => resolve(value as T)));
+    }
+    if (method === "codeLens/resolve") return new Promise<T>(resolve => resolutions.set((params as {data:number}).data, value => resolve(value as T)));
+    if (method === "textDocument/references" || method === "workspace/executeCommand") actions.push(method);
+    return null as T;
+  };
+  const view = editor(host, "fn A(x) {}\nfn B() {}");
+  const { codeLensRows } = await import("./codeLens");
+  const links = () => [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-lsp-code-lens-link")];
+  try {
+    await vi.waitFor(() => expect(links().map(link => link.textContent)).toEqual(["References: 1","References: 8","References: 2"]));
+    const old = links()[0];
+    view.dispatch({changes:{from:0,insert:"// shifted\n"}});
+    const starts: number[] = [];
+    view.state.field(codeLensRows).between(0,view.state.doc.length,from=>{starts.push(from);});
+    expect(starts).toEqual([view.state.doc.line(2).from,view.state.doc.line(3).from]);
+    expect(links().map(link => link.textContent)).toEqual(["References: …","References: …","References: …"]);
+    expect(links().every(link=>link.disabled && link.getAttribute("aria-busy")==="true")).toBe(true);
+    old.click(); links()[0].click();
+    expect(actions).toEqual([]);
+    await vi.waitFor(()=>expect(lists).toHaveLength(1));
+    // The list removes B, resolves A's first lens immediately, and requires
+    // a separate resolve for the second lens on the original declaration.
+    lists[0]([count(1,3,5),unresolved(1,5,11)]);
+    await vi.waitFor(()=>expect(resolutions.has(11)).toBe(true));
+    expect(view.state.field(codeLensRows).size).toBe(1);
+    expect(links().map(link=>link.textContent)).toEqual(["References: 5","References: …"]);
+    expect(links()[1].disabled).toBe(true);
+    notify({root:"/w",language:"rust",method:"workspace/codeLens/refresh",params:null});
+    expect(links().map(link=>link.textContent)).toEqual(["References: …","References: …"]);
+    expect(links().every(link=>link.disabled)).toBe(true);
+    await vi.waitFor(()=>expect(lists).toHaveLength(2));
+    lists[1]([count(1,3,7),unresolved(1,5,12)]);
+    await vi.waitFor(()=>expect(resolutions.has(12)).toBe(true));
+    resolutions.get(11)!(count(1,5,99)); // old reply cannot repaint this snapshot
+    await settle();
+    expect(links().map(link=>link.textContent)).toEqual(["References: 7","References: …"]);
+    resolutions.get(12)!(count(1,5,13));
+    await vi.waitFor(()=>expect(links().map(link=>link.textContent)).toEqual(["References: 7","References: 13"]));
+    expect(links().every(link=>!link.disabled)).toBe(true);
+  } finally { view.destroy(); }
+});
+
+it("replaces only the answered inlay page and keeps mapped pages pending across revisions", async () => {
+  const { host, notify } = fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ inlayHintProvider: true });
+  const pending: {line:number;finish:(value:unknown)=>void}[]=[];
+  const counts=new Map<number,number>();
+  host.request=async<T,>(_root:string,_language:string,method:string,params:unknown)=>{
+    if(method!=="textDocument/inlayHint") return null as T;
+    const {range}=params as {range:{start:{line:number}}}; const line=range.start.line;
+    const n=(counts.get(line)??0)+1;counts.set(line,n);
+    if(n===1) return [{ position:{line,character:1},label:`hint ${line}` }] as T;
+    return new Promise<T>(resolve=>pending.push({line,finish:value=>resolve(value as T)}));
+  };
+  const view=editor(host,Array.from({length:300},()=>"word").join("\n"));
+  const { inlayHints }=await import("./inlayHints");
+  let visibleLine=1;
+  const ranges=vi.spyOn(view,"visibleRanges","get").mockImplementation(()=>{const line=view.state.doc.line(visibleLine);return [{from:line.from,to:line.to}];});
+  const viewport=vi.spyOn(ViewUpdate.prototype,"viewportChanged","get").mockReturnValue(true);
+  const pulse=StateEffect.define<void>();
+  const scroll=(line:number)=>{visibleLine=line;view.dispatch({effects:pulse.of(undefined)});};
+  try {
+    await vi.waitFor(()=>expect(view.state.field(inlayHints).size).toBe(1));
+    scroll(161);
+    await vi.waitFor(()=>expect(view.state.field(inlayHints).size).toBe(2));
+    scroll(1);
+    view.dispatch({changes:{from:0,insert:"// shifted\n"}});
+    expect(view.state.field(inlayHints).size).toBe(2);
+    await vi.waitFor(()=>expect(pending).toHaveLength(1));
+    expect(pending[0].line).toBe(0);
+    const positions:number[]=[];
+    view.state.field(inlayHints).between(0,view.state.doc.length,from=>{positions.push(from);});
+    expect(positions).toEqual([view.state.doc.line(2).from+1,view.state.doc.line(130).from+1]);
+    pending[0].finish([]);
+    await vi.waitFor(()=>expect(view.state.field(inlayHints).size).toBe(1));
+    expect(view.state.field(inlayHints).iter().from).toBe(view.state.doc.line(130).from+1);
+    scroll(161);
+    await vi.waitFor(()=>expect(pending).toHaveLength(2));
+    notify({root:"/w",language:"rust",method:"workspace/inlayHint/refresh",params:null});
+    expect(view.state.field(inlayHints).size).toBe(1);
+    await vi.waitFor(()=>expect(pending).toHaveLength(3));
+    pending[1].finish([{position:{line:128,character:1},label:"stale"}]);
+    await settle();
+    expect(view.state.field(inlayHints).iter().from).toBe(view.state.doc.line(130).from+1);
+    pending[2].finish([{position:{line:129,character:2},label:"fresh"}]);
+    await vi.waitFor(()=>expect(view.state.field(inlayHints).iter().from).toBe(view.state.doc.line(130).from+2));
+    expect(view.state.field(inlayHints).size).toBe(1);
+  } finally { viewport.mockRestore(); ranges.mockRestore(); view.destroy(); }
+});
+
+
+it("does not leave orphaned pending rows for removed declarations or unresolvable fresh lenses", async () => {
+  const { host }=fakeHost();
+  vi.mocked(host.start).mockResolvedValue({ codeLensProvider:{resolveProvider:false} });
+  let requests=0, finish!: (value:unknown)=>void;
+  const lens=(line:number)=>({range:{start:{line,character:3},end:{line,character:4}},
+    command:{title:"References",command:"substrate.findReferences",arguments:[1]}});
+  host.request=async<T,>(_root:string,_language:string,method:string)=>{
+    if(method!=="textDocument/codeLens")return null as T;
+    if(++requests===1)return [lens(0),lens(1)] as T;
+    return new Promise<T>(resolve=>{finish=value=>resolve(value as T);});
+  };
+  const view=editor(host,"fn A() {}\nfn B() {}");
+  const { codeLensRows }=await import("./codeLens");
+  try {
+    await vi.waitFor(()=>expect(view.state.field(codeLensRows).size).toBe(2));
+    view.dispatch({changes:{from:0,to:view.state.doc.line(2).from,insert:""}});
+    expect(view.state.field(codeLensRows).size).toBe(1);
+    expect(view.dom.querySelector(".cm-lsp-code-lens-link")?.textContent).toBe("References: …");
+    await vi.waitFor(()=>expect(finish).toBeTypeOf("function"));
+    finish([{range:lens(0).range}]);
+    await vi.waitFor(()=>expect(view.state.field(codeLensRows).size).toBe(0));
+  } finally { view.destroy(); }
 });

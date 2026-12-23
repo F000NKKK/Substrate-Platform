@@ -26,12 +26,20 @@ class HintWidget extends WidgetType {
   }
 }
 
-const replaceHints = StateEffect.define<DecorationSet>();
+const replaceHints = StateEffect.define<{ from: number; to: number; hints: DecorationSet }>();
 export const inlayHints = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update: (previous, tr) => {
-    for (const effect of tr.effects) if (effect.is(replaceHints)) return effect.value;
-    return tr.docChanged ? Decoration.none : previous;
+    let next = tr.docChanged ? previous.map(tr.changes) : previous;
+    for (const effect of tr.effects) if (effect.is(replaceHints)) {
+      const { from, to, hints } = effect.value;
+      const add = [];
+      for (let cursor = hints.iter(); cursor.value; cursor.next()) add.push(cursor.value.range(cursor.from, cursor.to));
+      // A fresh page replaces its own hints atomically. Unqueried pages keep
+      // their mapped, noninteractive visual hints until scrolled into view.
+      next = next.update({ filter: offset => offset < from || offset > to, add, sort: true });
+    }
+    return next;
   },
   provide: field => EditorView.decorations.from(field),
 });
@@ -55,7 +63,7 @@ export function showInlayHints(view: EditorView, items: readonly InlayHint[], fr
     const widget = new HintWidget(label, item.kind, item.paddingLeft === true, item.paddingRight === true);
     return [Decoration.widget({ widget, side: 1 }).range(offset)];
   });
-  view.dispatch({ effects: replaceHints.of(Decoration.set(hints, true)) });
+  view.dispatch({ effects: replaceHints.of({ from, to, hints: Decoration.set(hints, true) }) });
 }
 
 const PAGE_LINES = 128;
@@ -76,7 +84,7 @@ export class InlayHintController {
   private disposed = false;
   private epoch = 0;
   private doc?: Text;
-  private pages = new Map<number, InlayHint[]>();
+  private pages = new Set<number>();
   private running?: number;
   private timer?: ReturnType<typeof setTimeout>;
   private readonly stopRefresh: () => void;
@@ -124,11 +132,8 @@ export class InlayHintController {
             range: { start: toPosition(doc, from), end: toPosition(doc, to) },
           });
           if (!current()) return;
-          this.pages.set(page, (Array.isArray(result) ? result : []).filter(item => {
-            const offset = exactPositionOffset(doc, item?.position);
-            return offset !== undefined && offset >= from && offset <= to;
-          }));
-          showInlayHints(this.view, [...this.pages.values()].flat(), 0, doc.length);
+          this.pages.add(page);
+          showInlayHints(this.view, Array.isArray(result) ? result : [], from, to);
         }
       } catch {
         // A failed range must not erase already rendered, unrelated ranges.

@@ -37,7 +37,7 @@ import { activeLspSessions, type LspSession } from "./lspSession";
 import { pathFromUri, uriFromPath } from "./uri";
 import { hostFiles } from "../infra/host/hostFiles";
 import { referenceHits } from "./referenceResults";
-import { codeLensRows, showCodeLenses, type LspCodeLens } from "./codeLens";
+import { codeLensRows, invalidateCodeLenses, showCodeLenses, type LspCodeLens } from "./codeLens";
 import { inlayHints, InlayHintController } from "./inlayHints";
 import { diskRenameBuffer, renamePlaceholder, renameTargets, renameWorkspaceEdit, type RenameBuffer, type RenameDocumentEdit, type WorkspaceTextHost } from "./rename";
 import { fileOperationMatches, fileRenameParams, type FileMove } from "./fileOperations";
@@ -269,6 +269,9 @@ class DocumentSync {
     this.lensEpoch++;
     this.lensCache = undefined;
     this.lensRunning = undefined;
+    // Local edits already mark rows pending in the state field (during the
+    // transaction). Same-document refreshes must invalidate their commands too.
+    invalidateCodeLenses(this.view);
     clearTimeout(this.lensTimer);
     this.lensTimer = undefined;
     this.scheduleLenses(delay);
@@ -342,7 +345,7 @@ class DocumentSync {
       if (!current()) return;
       this.lensRunning = epoch;
       let failed = false;
-      const render = (items: LspCodeLens[]) => showCodeLenses(this.view, items, this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens);
+      const render = (cache: NonNullable<DocumentSync["lensCache"]>) => showCodeLenses(this.view, cache.items, this.lensCommands, this.session.clientCommands, uriFromPath(this.path), this.executeLens, cache.settled);
       try {
         if (!await this.flushConfirmed() || !current()) { failed = true; return; }
         let cache = this.lensCache;
@@ -351,7 +354,10 @@ class DocumentSync {
           if (!current()) return;
           cache = { doc, items: Array.isArray(result) ? result : [], settled: new Set() };
           this.lensCache = cache;
-          render(cache.items);
+          if (!this.lensResolve) for (const [index, item] of cache.items.entries()) {
+            if (!item?.command) cache.settled.add(index);
+          }
+          render(cache);
         }
         // A scroll may change what is visible but cannot invalidate this
         // document generation or discard completed resolutions.
@@ -361,7 +367,6 @@ class DocumentSync {
           const batch = unresolved.slice(i, i + 4);
           const resolved = await Promise.all(batch.map(index => this.session.request<LspCodeLens>("codeLens/resolve", active.items[index]).catch(() => null)));
           if (!current()) return;
-          let changed = false;
           for (let j = 0; j < batch.length; j++) {
             const index = batch[j], lens = resolved[j];
             // No repeated RPC for commandless or failed resolutions during
@@ -369,10 +374,9 @@ class DocumentSync {
             active.settled.add(index);
             if (lens?.command) {
               active.items[index] = { ...active.items[index], command: lens.command };
-              changed = true;
             }
           }
-          if (changed) render(active.items);
+          render(active);
         }
       } catch {
         failed = true; // Keep already rendered rows on transport failure.
