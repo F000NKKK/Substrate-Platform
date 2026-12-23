@@ -18,7 +18,7 @@ export function readEditorColorScheme(value: unknown): EditorColorScheme | null 
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== "object") return null;
   const colors = { ...v };
-  for (const key of ["typeParameter", "macro"] as const) {
+  for (const key of ["typeParameter", "macro", "controlKeyword"] as const) {
     if (!(key in colors)) colors[key] = vsDarkColorScheme[key];
   }
   return editorColorKeys.every((key) => isHslColor(colors[key])) ? colors as EditorColorScheme : null;

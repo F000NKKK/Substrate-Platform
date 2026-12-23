@@ -44,6 +44,7 @@ registerTranslations(RU, {
   Selection: "Выделение",
   Cursor: "Курсор",
   Keyword: "Ключевое слово",
+  "Control-flow keyword": "Управляющее ключевое слово",
   String: "Строка",
   Comment: "Комментарий",
   Number: "Число",

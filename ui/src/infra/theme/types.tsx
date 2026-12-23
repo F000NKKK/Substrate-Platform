@@ -19,6 +19,7 @@ export type EditorColorKey =
   | "selection"
   | "cursor"
   | "keyword"
+  | "controlKeyword"
   | "string"
   | "comment"
   | "number"

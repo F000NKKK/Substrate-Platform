@@ -20,6 +20,7 @@ function alpha(color: HslColor, a: number): string {
 export function resolveEditorTheme(colors: EditorColorScheme): Extension {
   const highlightStyle = HighlightStyle.define([
     { tag: [t.keyword, t.atom, t.bool, t.special(t.variableName)], color: hslToCss(colors.keyword) },
+    { tag: t.controlKeyword, color: hslToCss(colors.controlKeyword) },
     { tag: [t.processingInstruction, t.string, t.inserted], color: hslToCss(colors.string) },
     { tag: [t.meta, t.comment], color: hslToCss(colors.comment), fontStyle: "italic" },
     { tag: [t.number, t.changed], color: hslToCss(colors.number) },

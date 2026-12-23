@@ -13,6 +13,7 @@ export const editorColorLabels: Record<EditorColorKey, string> = {
   selection: "Selection",
   cursor: "Cursor",
   keyword: "Keyword",
+  controlKeyword: "Control-flow keyword",
   string: "String",
   comment: "Comment",
   number: "Number",

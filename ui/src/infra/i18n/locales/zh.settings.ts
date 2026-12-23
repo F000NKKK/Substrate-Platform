@@ -39,6 +39,7 @@ registerTranslations(ZH, {
   "Selection": "选区",
   "Cursor": "光标",
   "Keyword": "关键字",
+  "Control-flow keyword": "控制流关键字",
   "String": "字符串",
   "Comment": "注释",
   "Number": "数字",
