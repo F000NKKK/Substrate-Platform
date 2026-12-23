@@ -7,7 +7,7 @@ import { BranchPickerHost } from "./windows/BranchPicker";
 import { GIT_CHANGES_PANEL } from "./windows/GitChangesWindow";
 import { gitApi } from "./store/gitApi";
 import { openGitRepository, useRevealedGitDocument } from "./store/gitDocuments";
-import { gitState, refreshGit, setGitRoot, useGit } from "./store/gitStore";
+import { gitState, onMergeConflicts, refreshGit, setGitRoot, useGit } from "./store/gitStore";
 import { useIdeHost } from "../infra/host/ideHost";
 
 const POLL_MS = 5000;
@@ -61,6 +61,8 @@ export function GitHost() {
   // Visual Studio: Ctrl+0, Ctrl+G — Git Changes; Ctrl+0, Ctrl+R — Git Repository.
   useKeybinding("Ctrl+0 Ctrl+G", () => shell.showToolWindow(GIT_CHANGES_PANEL), { id: "git.changes" });
   useKeybinding("Ctrl+0 Ctrl+R", () => openGitRepository(), { id: "git.repository", enabled: !!git.status });
+
+  useEffect(() => onMergeConflicts(() => shell.showToolWindow(GIT_CHANGES_PANEL)), [shell]);
 
   const revealed = useRevealedGitDocument();
   useEffect(() => {

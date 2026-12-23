@@ -4,7 +4,7 @@ import { errorText } from "../../infra/i18n/errorText";
 import { t } from "../../infra/i18n/i18n";
 import { PLATFORM_OUTPUT, setOutputSource } from "../../output/outputSources";
 import { reportError } from "../../output/reportError";
-import { confirmDialog, promptDialog } from "../../widgets/Dialog/Dialog";
+import { confirmDialog, promptDialog, showDialog } from "../../widgets/Dialog/Dialog";
 import { notify } from "../../widgets/Notifications/Notifications";
 import { gitApi, type BranchInfo, type FileChange, type RemoteOp, type RepoStatus, type StashInfo, type StashMode } from "./gitApi";
 
@@ -34,6 +34,13 @@ interface GitState {
 
 let state: GitState = { root: null, status: null, loaded: false, error: null, busy: null, revision: 0, branches: [], stashes: [] };
 const subscribers = new Set<() => void>();
+const conflictSubscribers = new Set<() => void>();
+
+export function onMergeConflicts(listener: () => void): () => void {
+  conflictSubscribers.add(listener);
+  return () => { conflictSubscribers.delete(listener); };
+}
+
 
 function set(next: Partial<GitState>) {
   state = { ...state, ...next };
@@ -63,8 +70,11 @@ export const commitDraft = {
 };
 
 /** Points the store at another project (or none). */
+let rootGeneration = 0;
+
 export function setGitRoot(root: string | null): void {
   if (root === state.root) return;
+  rootGeneration++;
   set({ root, status: null, loaded: false, error: null, branches: [], stashes: [] });
   void refreshGit();
 }
@@ -159,8 +169,92 @@ const REMOTE_DONE: Record<RemoteOp, string> = {
   sync: "Synced.",
 };
 
+/** Resolve the upstream commit from the freshly fetched ref, not a mutable branch name. */
+async function upstreamHash(root: string): Promise<string | null> {
+  const hash = (await gitApi.log(root, "@{upstream}", 0, 1))[0]?.hash;
+  return hash && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(hash) ? hash : null;
+}
+
+function sameCheckout(before: RepoStatus, after: RepoStatus | null): after is RepoStatus {
+  return !!after && before.repoRoot === after.repoRoot && before.branch === after.branch
+    && before.head === after.head && before.upstream === after.upstream && !after.operation;
+}
+
+function changedWhilePulling(): false {
+  notify({ level: "warn", message: t("The repository changed while preparing the pull. Review its current state and try again.") });
+  return false;
+}
+
+async function pullOrSync(root: string, sync: boolean): Promise<boolean> {
+  const generation = rootGeneration;
+  const currentProject = () => generation === rootGeneration && root === state.root;
+  const before = await gitApi.status(root);
+  if (!currentProject() || !before) return changedWhilePulling();
+  if (before.operation) {
+    notify({ level: "warn", message: t("Finish or abort the current Git operation before pulling.") });
+    return false;
+  }
+  // Delegate missing upstream handling to the host, which reports its specific error.
+  if (!before.upstream) {
+    await gitApi.remote(root, sync ? "sync" : "pull");
+    return true;
+  }
+  // A pull starts by fetching, before deciding whether integration needs consent.
+  // Never run an unqualified git pull on divergent branches or change pull.rebase/ff.
+  await gitApi.remote(root, "fetch");
+  const fetched = await gitApi.status(root);
+  if (!currentProject() || !sameCheckout(before, fetched)) return changedWhilePulling();
+  const target = await upstreamHash(root);
+  if (!target || !currentProject()) return changedWhilePulling();
+  if (fetched.behind > 0) {
+    if (fetched.ahead > 0) {
+      const answer = await showDialog({
+        title: t("Branches have diverged"),
+        message: t("Local branch {branch} and {upstream} both have new commits. Merge the changes manually?", {
+          branch: fetched.branch ?? "", upstream: fetched.upstream ?? "",
+        }),
+        buttons: [
+          { id: "cancel", label: t("Cancel"), default: true },
+          { id: "merge", label: t("Merge manually"), variant: "primary" },
+        ],
+      });
+      if (answer.button !== "merge") return false;
+    }
+    const latest = await gitApi.status(root);
+    const latestTarget = latest && sameCheckout(fetched, latest) ? await upstreamHash(root) : null;
+    if (!currentProject() || !sameCheckout(fetched, latest) || target !== latestTarget
+      || fetched.ahead !== latest.ahead || fetched.behind !== latest.behind) return changedWhilePulling();
+    try {
+      await gitApi.integrate(root, "merge", target);
+    } catch (error) {
+      // A merge which reached conflicts is a successful transition into the existing
+      // manual resolution workflow, not a failed pull requiring an error toast.
+      const result = await gitApi.status(root).catch(() => null);
+      if (!currentProject() || result?.operation !== "merge" || !result.conflicted.length) throw error;
+      await refreshGit();
+      if (currentProject()) {
+        conflictSubscribers.forEach((listener) => listener());
+        notify({ level: "info", message: t("Resolve the merge conflicts in Git Changes, then continue.") });
+      }
+      return false;
+    }
+  }
+  if (!currentProject()) return changedWhilePulling();
+  if (sync) {
+    const latest = await gitApi.status(root);
+    if (!currentProject() || !latest || latest.repoRoot !== fetched.repoRoot || latest.branch !== fetched.branch
+      || latest.upstream !== fetched.upstream || latest.operation || latest.behind > 0) return changedWhilePulling();
+    await gitApi.remote(root, "push");
+  }
+  return true;
+}
+
 export async function remote(op: RemoteOp): Promise<boolean> {
-  const done = await runGit(t(REMOTE_LABELS[op]), (root) => gitApi.remote(root, op).then(() => true), { output: true });
+  const done = await runGit(t(REMOTE_LABELS[op]), async (root) => {
+    if (op === "pull" || op === "sync") return pullOrSync(root, op === "sync");
+    await gitApi.remote(root, op);
+    return true;
+  }, { output: true });
   if (done) notify({ level: "info", message: t(REMOTE_DONE[op]) });
   return !!done;
 }
