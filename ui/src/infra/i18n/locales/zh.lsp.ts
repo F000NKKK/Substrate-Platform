@@ -4,6 +4,7 @@ import { messages } from "../../host/host.generated";
 const lsp = messages.lsp;
 
 registerTranslations(ZH, {
+  "No language server supports formatting.": "没有语言服务器支持格式化。",
   [lsp.invalidList]: "语言列表无效：{error}",
   [lsp.noServer]: "没有适用于 {language} 的语言服务器。",
   [lsp.cantStart]: "无法启动语言服务器 {server}：{error}",

@@ -12,6 +12,7 @@ export interface DockRenameRequest {
   readonly placeholder: string;
   readonly fixedName?: string;
   readonly caption?: string;
+  readonly emptyMessage?: string;
   /** A file operation supplies the commit step after reviewed text edits. */
   apply?(edits: readonly RenameDocumentEdit[]): Promise<void>;
   onFinish?(applied: boolean): void;
@@ -76,7 +77,10 @@ export async function previewDockRename():Promise<void> {
     const edits=await request.request(snapshot.name);
     if(token!==sequence)return;
     if(!request.current())throw new Error(t("Source changed; repeat the rename."));
-    if(!edits?.length)throw new Error(t("The language server did not return rename edits."));
+    if(!edits?.length){
+      if(request.emptyMessage){set({...empty,id:state.id,message:request.emptyMessage});request.onFinish?.(false);return;}
+      throw new Error(t("The language server did not return rename edits."));
+    }
     set({...state,pending:false,edits,message:""});
   }catch(error){
     if(token===sequence)set({...state,pending:false,edits:null,message:errorText(error)});

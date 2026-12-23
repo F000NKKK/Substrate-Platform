@@ -6,6 +6,7 @@ const lsp = messages.lsp;
 
 /** Language servers in Russian. */
 registerTranslations(RU, {
+  "No language server supports formatting.": "Ни один языковой сервер не поддерживает форматирование.",
   [lsp.invalidList]: "Список языков некорректен: {error}",
   [lsp.noServer]: "Для языка {language} нет языкового сервера.",
   [lsp.cantStart]: "Не удалось запустить языковой сервер {server}: {error}",

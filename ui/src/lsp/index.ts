@@ -37,3 +37,4 @@ export { HierarchyHost, HierarchyPanel } from "./HierarchyPanel";
 export { HIERARCHY_PANEL } from "./hierarchyDockStore";
 export { canShowHierarchy, showHierarchy } from "./languageIntelligence";
 export type { HierarchyDirection } from "./hierarchy";
+export { previewWorkspaceCleanup, prepareWorkspaceCleanup } from "./projectCleanup";

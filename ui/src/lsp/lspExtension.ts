@@ -81,9 +81,9 @@ function registerSessionView(session: LspSession, view: EditorView, path: string
 }
 /** Snapshot and flush all open documents before querying project-wide symbols.
  * Callers must also fence the result against the returned revision guard. */
-export async function confirmedWorkspaceDocuments(session: LspSession, signal: AbortSignal): Promise<(() => boolean) | undefined> {
+export async function confirmedWorkspaceDocuments(session: LspSession, signal: AbortSignal, allowAdditional:()=>boolean=()=>false): Promise<(() => boolean) | undefined> {
   const editors = [...sessionViews.get(session) ?? []].map(([view,entry])=>({view,entry,doc:view.state.doc}));
-  const current = () => !signal.aborted && (sessionViews.get(session)?.size ?? 0) === editors.length
+  const current = () => !signal.aborted && (allowAdditional()||(sessionViews.get(session)?.size ?? 0) === editors.length)
     && editors.every(({view,entry,doc})=>view.dom.isConnected && view.state.doc===doc && sessionViews.get(session)?.get(view)===entry);
   return current() && (await Promise.all(editors.map(({entry})=>entry.flush()))).every(Boolean) && current()
     ? current : undefined;
