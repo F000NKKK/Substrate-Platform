@@ -485,6 +485,20 @@ describe("lspExtension", () => {
     } finally { view.destroy(); }
   });
 
+  it("never requests completion against a failed unsaved document sync",async()=>{
+    const {host,calls}=fakeHost({"textDocument/completion":[{label:"measurement"}]});
+    host.didChange=vi.fn(async()=>{throw new Error("transport failed");});
+    const view=editor(host,"");
+    try{
+      await vi.waitFor(()=>expect(calls.some(call=>call.startsWith("didOpen"))).toBe(true));
+      view.dispatch({changes:{from:0,insert:"meas"},selection:{anchor:4},userEvent:"input.type"});
+      await vi.waitFor(()=>expect(host.didChange).toHaveBeenCalled());
+      await new Promise(resolve=>setTimeout(resolve,200));
+      expect(calls).not.toContain("request textDocument/completion");
+      expect(currentCompletions(view.state)).toHaveLength(0);
+    }finally{view.destroy();}
+  });
+
   it("uses the same symbol renderer for a server's semantic token roles", async () => {
     const { host, calls } = fakeHost({ "textDocument/semanticTokens/full": { data: [0,0,6,0,0] } });
     vi.mocked(host.start).mockResolvedValue({ semanticTokensProvider: { full: true, legend: { tokenTypes: ["struct"] } } });

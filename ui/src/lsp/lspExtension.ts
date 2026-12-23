@@ -687,13 +687,19 @@ export function lspExtension(
     get complete() {
       if(capabilities.initialized&&!capabilities.completion)return undefined;
       return async ({ view, offset, wordStart, explicit, trigger, signal }: import("./languageIntelligence").CompletionRequest) => {
-      const doc = view.state.doc;
-      if (!await ready(view)||!capabilities.completion) return null;
+      const doc = view.state.doc, connection=view.plugin(sync);
+      if (!connection||!await connection.flushConfirmed()||!capabilities.completion) return null;
       if (signal.aborted || view.state.doc !== doc) return null;
+      // Member and import candidates may depend on another unsaved document.
+      // Flush only its pending changes, then fence the response by the same
+      // workspace revision so the popup never lists stale declarations.
+      const current=await confirmedWorkspaceDocuments(session,signal);
+      if(!current||!current()||view.state.doc!==doc)return null;
       const context = !explicit && trigger ? { triggerKind: 2, triggerCharacter: trigger } : { triggerKind: 1 };
       const result = await session.request<LspCompletionResult>("textDocument/completion", { ...at(view, path, offset), context });
+      if(!current()||view.state.doc!==doc)return null;
       const resolve = capabilities.canResolve ? (item: LspCompletionItem) =>
-        signal.aborted || view.state.doc !== doc
+        !current() || view.state.doc !== doc
           ? Promise.resolve(null)
           : session.request<LspCompletionItem | null>("completionItem/resolve", item) : undefined;
       const converted = toCompletions(doc, result, wordStart, offset, resolve, () => view.state,
