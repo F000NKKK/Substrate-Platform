@@ -2,6 +2,7 @@ import { spawn,type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp,readFile,writeFile,mkdir,rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath,URL as NodeURL } from "node:url";
 import { expect,it,vi } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { currentCompletions,acceptCompletion,selectedCompletion } from "@codemirror/autocomplete";
@@ -13,8 +14,17 @@ import { lspSession,stopLspSessions } from "./lspSession";
 import { uriFromPath } from "./uri";
 import type { LanguageInfo,LspHost } from "./lspHost";
 
-function stdio(executable:string,root:string,language:LanguageInfo){
+/** Match the native host's bounded shutdown rather than deleting files during exit. */
+async function within<T>(operation:Promise<T>,limit:number):Promise<T>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([operation,new Promise<never>((_,reject)=>{
+    timer=setTimeout(()=>reject(Error("Language server shutdown timed out")),limit);
+  })]);}finally{clearTimeout(timer);}
+}
+
+function stdio(executable:string,root:string,language:LanguageInfo,args:string[]=[]){
   let process:ChildProcessWithoutNullStreams|undefined,bytes=Buffer.alloc(0),sequence=0;
+  let closed:Promise<void>|undefined,stopping:Promise<void>|undefined;
   const requests=new Map<number,{resolve:(value:unknown)=>void;reject:(reason:unknown)=>void}>();
   const send=(message:object)=>{
     const payload=Buffer.from(JSON.stringify({jsonrpc:"2.0",...message}));
@@ -29,7 +39,8 @@ function stdio(executable:string,root:string,language:LanguageInfo){
   const host:LspHost={
     languages:async()=>[language],
     start:async()=>{
-      process=spawn(executable,[],{cwd:root});
+      process=spawn(executable,args,{cwd:root});
+      closed=new Promise(resolve=>process!.once("close",()=>resolve()));
       process.stderr.resume();
       process.on("exit",()=>{for(const pending of requests.values())pending.reject(Error("Server exited"));});
       process.stdout.on("data",chunk=>{
@@ -56,7 +67,21 @@ function stdio(executable:string,root:string,language:LanguageInfo){
     didOpen:async(_r,_l,path,version,text)=>notify("textDocument/didOpen",{textDocument:{uri:uriFromPath(path),languageId:language.id,version,text}}),
     didChange:async(_r,_l,path,version,text)=>notify("textDocument/didChange",{textDocument:{uri:uriFromPath(path),version},contentChanges:[{text}]}),
     didSave:async()=>{},didClose:async(_r,_l,path)=>notify("textDocument/didClose",{textDocument:{uri:uriFromPath(path)}}),
-    stop:async()=>{if(process&&!process.killed)process.kill();},
+    stop:()=>stopping??=(async()=>{
+      const child=process;
+      if(!child||!closed)return;
+      if(child.exitCode===null&&child.signalCode===null){
+        try{
+          await within(request("shutdown",null),2000);
+          if(child.exitCode===null&&child.signalCode===null){notify("exit",null);child.stdin.end();}
+          await within(closed,500);
+          return;
+        }catch{
+          if(child.exitCode===null&&child.signalCode===null)child.kill("SIGKILL");
+        }
+      }
+      await within(closed,2000);
+    })(),
     onNotification:async()=>()=>{},onOutput:async()=>()=>{},
     workspaceText:()=>({read:path=>readFile(path,"utf8"),replace:async replacements=>{
       for(const file of replacements)expect(await readFile(file.path,"utf8")).toBe(file.expected);
@@ -66,19 +91,31 @@ function stdio(executable:string,root:string,language:LanguageInfo){
   return host;
 }
 
+it("waits for the stdio server's final write before removing its workspace",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"shutdown-lsp-"));
+  const language={id:"rust",extensions:["rs"],fileNames:[],hasServer:true};
+  const executable=fileURLToPath(new NodeURL("./fixtures/shutdown-server.cjs",import.meta.url));
+  const host=stdio(process.execPath,root,language,[executable]);
+  try{
+    await lspSession(host,root,language.id).start();
+    await stopLspSessions(root);
+    expect(await readFile(join(root,"shutdown-complete"),"utf8")).toBe("done");
+  }finally{await stopLspSessions(root);await host.stop(root,language.id);await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
+});
+
 for(const [id,extension,executable,original] of [
   ["rust","rs",process.env.RUST_ANALYZER,"pub fn value()->i32{42}\n"],
   ["yog-script","ys",process.env.YOG_SCRIPT_ANALYZER,"using System;\npublic i32 Value(){return 42;}\n"],
 ] as const){
   it.skipIf(!executable)(`formats two real ${id} files using the actual stdio analyzer, without opening editors`,async()=>{
     const root=await mkdtemp(join(tmpdir(),"cleanup-lsp-")),anchor=new EditorView();
+    const language={id,extensions:[extension],fileNames:[],hasServer:true};
+    const host=stdio(executable!,root,language);
     try{
       await mkdir(join(root,"src"));
       if(id==="rust")await writeFile(join(root,"Cargo.toml"),'[package]\nname="cleanup-fixture"\nversion="0.1.0"\nedition="2024"\n');
       const paths=[join(root,"src",`lib.${extension}`),join(root,"src",`other.${extension}`)];
       await Promise.all(paths.map(path=>writeFile(path,original)));
-      const language={id,extensions:[extension],fileNames:[],hasServer:true};
-      const host=stdio(executable!,root,language);
       const edits=await prepareWorkspaceCleanup(host,root,[language],paths,anchor,()=>true);
       expect(edits.length).toBe(2);
       expect(await readFile(paths[0],"utf8")).toBe(original);
@@ -87,7 +124,7 @@ for(const [id,extension,executable,original] of [
       expect(formatted[0]).not.toBe(original);expect(formatted[0]).toBe(formatted[1]);
       expect(formatted[0]).toContain("42");
       if(id==="yog-script")expect(formatted[0]).not.toContain("using System;");
-    }finally{await stopLspSessions(root);anchor.destroy();await rm(root,{recursive:true,force:true});}
+    }finally{await stopLspSessions(root);anchor.destroy();await host.stop(root,language.id);await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
   },60_000);
 }
 
@@ -111,5 +148,5 @@ for(const [prefix,suffix,typed,candidate] of [
   await new Promise(resolve=>setTimeout(resolve,150));
   expect(acceptCompletion(view)).toBe(true);
   expect(view.state.doc.toString()).toBe(prefix+candidate+suffix);
- }finally{view.destroy();await stopLspSessions(root);await rm(root,{recursive:true,force:true});}
+ }finally{view.destroy();await stopLspSessions(root);await host.stop(root,language.id);await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 },15000);
