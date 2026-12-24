@@ -9,7 +9,7 @@ import type { LanguageDefinition, LanguageHover } from "./languageIntelligence";
 /** Roles are supplied by an analyzer; the editor only chooses their presentation. */
 export type SymbolRole =
   | "type" | "type_parameter" | "enum" | "enum_variant" | "method" | "property"
-  | "parameter" | "variable" | "constant" | "lifetime" | "label" | "decorator" | "macro";
+  | "parameter" | "variable" | "constant" | "lifetime" | "label" | "decorator" | "macro" | "keyword";
 
 export interface SymbolRange {
   from: number;
@@ -68,7 +68,7 @@ export function invalidateLanguageSymbols(view: EditorView) {
 /** The single symbol the current analyzer actually resolved at a source position. */
 export function resolvedSymbolAt(state: EditorState, position: number): { spelling: string; kind: SymbolRole; from: number; deprecated?: boolean } | undefined {
   const ranges = state.field(languageSymbols, false)?.ranges;
-  const hit = ranges?.find(({ from, to }) => from <= position && position < to);
+  const hit = ranges?.find(({ from, to, kind }) => kind !== "keyword" && from <= position && position < to);
   if (!hit) return undefined;
   return { spelling: state.doc.sliceString(hit.from, hit.to), kind: hit.kind, from: hit.from, ...(hit.deprecated ? { deprecated: true } : {}) };
 }
@@ -99,14 +99,13 @@ export function languageSymbolTheme(scheme: EditorColorScheme, overrides: Partia
   const warm = scheme.type.s > 25 && scheme.type.h >= 15 && scheme.type.h <= 80;
   const variable = dark ? "#9cdcfe" : "#005e91";
   const type = hslToCss(scheme.type);
-  const number = hslToCss(scheme.number);
   const callable = hslToCss(scheme.function);
   const colors: Record<SymbolRole, string> = {
     type, type_parameter: hslToCss(scheme.typeParameter),
     enum: dark ? (warm ? "#f0a7d8" : "#cfa8f0") : (warm ? "#892861" : "#753697"),
     enum_variant: dark ? (warm ? "#8ddbc4" : "#eebd78") : (warm ? "#156654" : "#8b4800"),
     method: callable, property: dark ? "#ffffff" : "#24292f",
-    parameter: variable, variable, constant: number, lifetime: callable, label: callable, decorator: type, macro: hslToCss(scheme.macro), ...overrides,
+    parameter: variable, variable, constant: dark ? "#f1e7d2" : "#5c4528", lifetime: callable, label: callable, decorator: type, macro: hslToCss(scheme.macro), keyword: hslToCss(scheme.keyword), ...overrides,
   };
   return EditorView.theme({
     ...Object.fromEntries(

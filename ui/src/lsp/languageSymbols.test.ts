@@ -4,7 +4,7 @@ import { getEditorView } from "../widgets/Editor/registry/editorRegistry";
 import { openFile } from "../documents/fileOpenBus";
 import { expect, it, vi } from "vitest";
 import { languageIntelligence } from "./languageIntelligence";
-import { languageSymbols, showLanguageSymbols, symbolDocumentationAt } from "./languageSymbols";
+import { languageSymbols, resolvedSymbolAt, showLanguageSymbols, symbolDocumentationAt } from "./languageSymbols";
 
 vi.mock("../widgets/Editor/registry/editorRegistry", () => ({ getEditorView: vi.fn() }));
 vi.mock("../documents/fileOpenBus", () => ({ openFile: vi.fn() }));
@@ -112,5 +112,28 @@ it("renders deprecation independently of symbol colors and removes it on refresh
     expect(editor.contentDOM.querySelectorAll(".cm-language-symbol-method")).toHaveLength(2);
     showLanguageSymbols(editor, text, marks);
     expect(editor.contentDOM.querySelector(".cm-language-deprecated")).toBeNull();
+  } finally { editor.destroy(); }
+});
+
+
+it("paints constants in warm neutral color and contextual keywords as keywords", async () => {
+  const { resolveEditorTheme } = await import("../widgets/Editor/code/editorThemes");
+  const { vsDarkColorScheme } = await import("../infra/theme/presets");
+  const source = "LIMIT Property get";
+  const editor = new EditorView({
+    state: EditorState.create({ doc: source, extensions: [resolveEditorTheme(vsDarkColorScheme), languageSymbols] }),
+    parent: document.body,
+  });
+  try {
+    showLanguageSymbols(editor, source, [
+      { from: 0, to: 5, kind: "constant" },
+      { from: 6, to: 14, kind: "property" },
+      { from: 15, to: 18, kind: "keyword" },
+    ]);
+    const color = (kind: string) => getComputedStyle(editor.contentDOM.querySelector(`.cm-language-symbol-${kind}`)!).color;
+    expect(["#f1e7d2", "rgb(241, 231, 210)"]).toContain(color("constant"));
+    expect(["#ffffff", "rgb(255, 255, 255)"]).toContain(color("property"));
+    expect(color("keyword")).not.toBe(color("constant"));
+    expect(resolvedSymbolAt(editor.state, 16)).toBeUndefined();
   } finally { editor.destroy(); }
 });

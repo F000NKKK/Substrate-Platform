@@ -112,3 +112,14 @@ it("keeps labels distinct from values with the same spelling", () => {
     {from: 7, to: 13, kind: "label"},
   ]);
 });
+
+it("decodes contextual keywords separately from ordinary identifiers and constants", () => {
+  const doc = Text.of(["get field LIMIT get"]);
+  expect(semanticTokenClientCapability().tokenTypes).toContain("keyword");
+  expect(lspSemanticRanges(doc, ["constant", "keyword", "variable"], [0,0,3,1,0, 0,4,5,1,0, 0,6,5,0,1, 0,6,3,2,0])).toEqual([
+    {from: 0, to: 3, kind: "keyword"},
+    {from: 4, to: 9, kind: "keyword"},
+    {from: 10, to: 15, kind: "constant"},
+    {from: 16, to: 19, kind: "variable"},
+  ]);
+});

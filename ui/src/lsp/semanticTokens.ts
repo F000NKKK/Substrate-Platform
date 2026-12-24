@@ -6,7 +6,7 @@ const tokenRoles = new Map<string, SymbolRole>([
   ["class", "type"], ["interface", "type"], ["struct", "type"], ["type", "type"], ["typeParameter", "type_parameter"],
   ["enum", "enum"], ["enumMember", "enum_variant"], ["function", "method"], ["method", "method"],
   ["property", "property"], ["parameter", "parameter"], ["variable", "variable"],
-  ["constant", "constant"], ["const", "constant"], ["lifetime", "lifetime"], ["label", "label"], ["decorator", "decorator"], ["attribute", "decorator"], ["macro", "macro"], ["procMacro", "macro"], ["derive", "macro"], ["constParameter", "type_parameter"],
+  ["constant", "constant"], ["const", "constant"], ["lifetime", "lifetime"], ["label", "label"], ["decorator", "decorator"], ["attribute", "decorator"], ["macro", "macro"], ["procMacro", "macro"], ["derive", "macro"], ["constParameter", "type_parameter"], ["keyword", "keyword"],
 ]);
 
 /** Translate explicit server roles, including completion metadata, independently of legend order. */
