@@ -97,3 +97,74 @@ describe("HexColorField", () => {
     press(dialog, "Escape"); expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
+
+describe("floating color picker drag", () => {
+  function dragPointer(target: HTMLElement, type: string, init: PointerEventInit = {}) {
+    const event = new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 7, isPrimary: true,
+      pointerType: "mouse", button: 0, buttons: 1, clientX: 225, clientY: 145,
+      ...init,
+    });
+    act(() => target.dispatchEvent(event));
+    return event;
+  }
+
+  function picker() {
+    const outerPointer = vi.fn();
+    const host = mount(<div onPointerDown={outerPointer}><HexColorField value="#12ab34" onChange={vi.fn()} /></div>);
+    act(() => host.querySelector<HTMLButtonElement>("button")!.click());
+    const dialog = document.querySelector<HTMLElement>(".sp-color-picker")!;
+    const header = dialog.querySelector<HTMLElement>(".sp-color-picker-header")!;
+    const capture = new Set<number>();
+    header.setPointerCapture = vi.fn((id: number) => { capture.add(id); });
+    header.hasPointerCapture = (id: number) => capture.has(id);
+    header.releasePointerCapture = vi.fn((id: number) => { capture.delete(id); });
+    return { dialog, header, outerPointer };
+  }
+
+  it("uses one captured pointer, suppresses native drag/selection, moves past the header, and releases on cancel", () => {
+    const { dialog, header, outerPointer } = picker();
+    const title = header.querySelector<HTMLElement>(".sp-label")!;
+    expect(dragPointer(title, "pointerdown").defaultPrevented).toBe(true);
+    expect(outerPointer).not.toHaveBeenCalled(); // portal events must not drag the resource row
+    expect(header.setPointerCapture).toHaveBeenCalledWith(7);
+    const nativeDrag = new Event("dragstart", { bubbles: true, cancelable: true });
+    act(() => title.dispatchEvent(nativeDrag));
+    expect(nativeDrag.defaultPrevented).toBe(true);
+    // Captured pointer events keep arriving on the header even when its
+    // coordinates are far beyond its bounds.
+    dragPointer(header, "pointermove", { clientX: 650, clientY: 400, pointerId: 8 });
+    expect(dialog.style.left).toBe("200px");
+    dragPointer(header, "pointermove", { clientX: 650, clientY: 400 });
+    expect(dialog.style.left).toBe("625px");
+    expect(dialog.style.top).toBe("395px");
+    expect(document.querySelectorAll(".sp-color-picker")).toHaveLength(1);
+    expect(document.querySelectorAll(".sp-color-wheel-canvas")).toHaveLength(1);
+    dragPointer(header, "pointercancel");
+    expect(header.releasePointerCapture).toHaveBeenCalledWith(7);
+    dragPointer(header, "pointermove", { clientX: 700, clientY: 500 });
+    expect(dialog.style.left).toBe("625px");
+    expect(dialog.style.top).toBe("395px");
+  });
+
+  it("ignores nonprimary, right button and child controls, and clears lost capture", () => {
+    const { dialog, header } = picker();
+    const close = header.querySelector<HTMLButtonElement>("button")!;
+    expect(dragPointer(close, "pointerdown").defaultPrevented).toBe(false);
+    expect(dragPointer(header, "pointerdown", { button: 2, buttons: 2 }).defaultPrevented).toBe(false);
+    expect(dragPointer(header, "pointerdown", { isPrimary: false }).defaultPrevented).toBe(false);
+    expect(header.setPointerCapture).not.toHaveBeenCalled();
+    dragPointer(header, "pointerdown");
+    dragPointer(header, "lostpointercapture");
+    dragPointer(header, "pointermove", { clientX: 700, clientY: 500 });
+    expect(dialog.style.left).toBe("200px");
+    dragPointer(header, "pointerdown");
+    dragPointer(header, "pointermove", { clientX: 245, clientY: 165 });
+    expect(dialog.style.left).toBe("220px");
+    dragPointer(header, "pointerup", { buttons: 0 });
+    dragPointer(header, "pointermove", { clientX: 700, clientY: 500 });
+    expect(dialog.style.left).toBe("220px");
+    act(() => close.click());
+    expect(document.querySelector(".sp-color-picker")).toBeNull();
+  });
+});

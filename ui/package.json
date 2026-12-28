@@ -13,7 +13,8 @@
     "bench": "vitest bench --run",
     "test:layout": "node e2e/layout.mjs",
     "test:document-outline": "node e2e/documentOutline.mjs",
-    "test:lsp-refresh": "node e2e/lspRefresh.mjs"
+    "test:lsp-refresh": "node e2e/lspRefresh.mjs",
+    "test:color-picker": "node e2e/floatingColorPicker.mjs"
   },
   "peerDependencies": {
     "react": "^19",

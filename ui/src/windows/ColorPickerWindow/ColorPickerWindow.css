@@ -22,7 +22,9 @@
   background: var(--sp-surface-2);
   border-bottom: 1px solid var(--sp-border);
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
+  touch-action: none;
 }
 
 .sp-color-picker-header:active {

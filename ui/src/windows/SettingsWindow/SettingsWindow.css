@@ -26,7 +26,9 @@
   border-bottom: 1px solid var(--sp-border);
   color: var(--sp-text-muted);
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
+  touch-action: none;
 }
 
 .sp-settings-header:active {
