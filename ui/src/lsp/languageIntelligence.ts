@@ -430,6 +430,7 @@ function sharedLanguageIntelligence(): Extension {
       { key: "F12", run: (view) => goToDefinition(view) },
       { key: "Mod-F12", run: goToImplementation },
       { key: "Shift-F12", run: findReferences },
+      { key: "Mod-k Mod-t", run: view => showHierarchy(view,"callers") },
       { key: "Shift-Alt-f", run: view => {
         if(!canFormat(view))return false;
         void formatLanguageDocument(view).catch(error=>reportError(errorText(error)));

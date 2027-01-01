@@ -23,6 +23,8 @@ This guide covers Substrate [0.7.0](releases/0.7.0.md). Match the UI source and 
 
 Rust and Yog Script use the same presentation. Actual analyzer support differs: the tested rust-analyzer 1.100 advertises neither type hierarchy nor range formatting; Yog's server can advertise them. A product does not fabricate the missing features.
 
+Open Call Hierarchy or Type Hierarchy directly from a symbol’s context menu. Ctrl+K Ctrl+T opens Call Hierarchy. A single resolved root expands immediately; use the direction buttons to switch incoming/outgoing calls or base/derived types without losing the root. Double-click a symbol or call site to navigate to its source.
+
 ## Reviewed workspace edits
 
 Ordinary F2 rename supports text edits only. A code action may additionally request **one** standard LSP `CreateFile` with plain text in an existing workspace directory, only if the matching host and renderer negotiated resource create. `Client::initialize_with_features` accepts `ClientFeatures`; the old `initialize` does not advertise resource creation. The native `file_create_workspace` command validates the workspace and canonical parent, exclusively creates the file, and never overwrites an existing path.

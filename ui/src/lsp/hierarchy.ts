@@ -11,6 +11,11 @@ const methods = {
 } as const;
 
 export type HierarchyDirection = keyof typeof methods;
+/** Directions that share a single prepared hierarchy and server item. */
+export function hierarchyDirections(direction: HierarchyDirection): readonly [HierarchyDirection, HierarchyDirection] {
+  return direction === "callers" || direction === "callees" ? ["callers", "callees"] : ["supertypes", "subtypes"];
+}
+
 export type HierarchyRequest = (method: string, params: unknown) => Promise<unknown>;
 
 export interface HierarchyItem {

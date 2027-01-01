@@ -865,10 +865,10 @@ export function lspExtension(
             if (!await confirmed(valid)) return undefined;
             return prepareHierarchy(request, direction, params, valid);
           },
-          async expand(node: HierarchyNode, live) {
+          async expand(node: HierarchyNode, live, relationDirection) {
             const valid = () => live() && current();
             if (!await confirmed(valid)) return undefined;
-            return expandHierarchy(request, direction, node, valid);
+            return expandHierarchy(request, relationDirection, node, valid);
           },
           subscribeRefresh(notify) {
             return onHierarchyChange(session, update => {

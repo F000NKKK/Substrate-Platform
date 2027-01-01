@@ -4,6 +4,8 @@ import { runScopeHandlers, type EditorView } from "@codemirror/view";
 import { expect,it,vi } from "vitest";
 import { ThemeProvider } from "../../../infra/theme";
 import { languageIntelligence } from "../../../lsp/languageIntelligence";
+import { getDockHierarchy, registerHierarchyDock } from "../../../lsp/hierarchyDockStore";
+import type { HierarchyDirection } from "../../../lsp/hierarchy";
 import { TextEditor,type TextEditorProps } from "./TextEditor";
 
 async function mount(props:Partial<TextEditorProps>={}){
@@ -162,4 +164,31 @@ it("keeps the complete menu reachable through Ctrl+. without a ready analyzer",a
     expect(m.get("Quick Actions and Refactorings").disabled).toBe(true);
     expect(m.get("Copy")).toBeDefined();
   }finally{await m.close();}
+});
+
+it("opens hierarchy directly at the selected symbol, including the Visual Studio call-hierarchy chord", async()=>{
+  const detach=registerHierarchyDock();
+  const hierarchy=vi.fn((_input,direction:HierarchyDirection)=>({
+    direction,current:()=>true,prepare:async()=>[],expand:async()=>[],
+  }));
+  const m=await mount({extensions:[languageIntelligence({hierarchy,supportsHierarchy:()=>true})]});
+  try {
+    await m.open(5);
+    expect(m.get("Call Hierarchy").getAttribute("aria-haspopup")).toBeNull();
+    expect(m.get("Call Hierarchy").textContent).toContain("Ctrl+K Ctrl+T");
+    await act(async()=>m.get("Call Hierarchy").click());
+    expect(document.querySelector(".sp-contextmenu-submenu")).toBeNull();
+    expect(hierarchy).toHaveBeenLastCalledWith(expect.objectContaining({offset:5}),"callers");
+    expect(getDockHierarchy().direction).toBe("callers");
+    await m.open(1);
+    expect(m.get("Type Hierarchy").getAttribute("aria-haspopup")).toBeNull();
+    await act(async()=>m.get("Type Hierarchy").click());
+    expect(hierarchy).toHaveBeenLastCalledWith(expect.objectContaining({offset:1}),"subtypes");
+    expect(getDockHierarchy().direction).toBe("subtypes");
+    m.view.dispatch({selection:{anchor:4}});
+    await act(async()=>{
+      for(const key of ["k","t"])runScopeHandlers(m.view,new KeyboardEvent("keydown",{key,ctrlKey:true,bubbles:true,cancelable:true}),"editor");
+    });
+    expect(hierarchy).toHaveBeenLastCalledWith(expect.objectContaining({offset:4}),"callers");
+  } finally {detach();await m.close();}
 });

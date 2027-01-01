@@ -8,6 +8,7 @@ import { applyRenamePlan } from "./renameApply";
 import { registerEditorView } from "../widgets/Editor/registry/editorRegistry";
 import type { LanguageInfo,LspHost } from "./lspHost";
 import { uriFromPath } from "./uri";
+import { messages } from "../infra/host/host.generated";
 
 const language:LanguageInfo={id:"test",extensions:["ys"],fileNames:[],hasServer:true};
 const root="/workspace",first=root+"/first.ys",second=root+"/second.ys";
@@ -53,6 +54,83 @@ describe("project code cleanup",()=>{
       await applyRenamePlan(edits,()=>true);
       expect([...files.values()]).toEqual([expected,expected]);
     }finally{anchor.destroy();}
+  });
+  it("bounds concurrent formatting requests and keeps every authored document in order",async()=>{
+    const {transport,files,calls,snapshots}=host(),anchor=new EditorView();
+    const paths=Array.from({length:12},(_,i)=>root+`/file${i}.ys`);
+    for(const path of paths)files.set(path,original);
+    const started:string[]=[],finish:(()=>void)[]=[];
+    let active=0,peak=0;
+    transport.start=vi.fn(async()=>({documentFormattingProvider:true}));
+    transport.request=async<T>(_root:string,_language:string,method:string,params:unknown)=>{
+      expect(method).toBe("textDocument/formatting");
+      const {textDocument}=params as {textDocument:{uri:string}};
+      expect(snapshots.size).toBe(paths.length);
+      started.push(textDocument.uri);active++;peak=Math.max(peak,active);
+      await new Promise<void>(resolve=>finish.push(resolve));
+      active--;
+      return [{range:range(0,0,2,0),newText:formatting}] as T;
+    };
+    try{
+      const pending=prepareWorkspaceCleanup(transport,root,[language],paths,anchor,()=>true);
+      for(let batch=1;batch<=3;batch++){
+        await vi.waitFor(()=>expect(started).toHaveLength(batch*4));
+        expect(active).toBe(4);
+        while(finish.length)finish.pop()!();
+      }
+      const edits=await pending;
+      expect(peak).toBe(4);
+      expect(edits.map(edit=>edit.uri)).toEqual(paths.map(uriFromPath));
+      expect(calls.filter(call=>call.startsWith("close:"))).toHaveLength(paths.length);
+      expect(paths.every(path=>files.get(path)===original)).toBe(true);
+    }finally{while(finish.length)finish.pop()!();anchor.destroy();}
+  });
+  it("retries a transient ContentModified response without reopening or changing the snapshot",async()=>{
+    const {transport,files,calls,snapshots}=host(),anchor=new EditorView();
+    let attempts=0;
+    transport.start=vi.fn(async()=>({documentFormattingProvider:true}));
+    transport.request=async<T>()=>{
+      expect(snapshots.get(first)).toBe(original);
+      if(++attempts===1)throw {text:messages.lsp.error,args:{server:"rust",method:"textDocument/formatting",error:"content modified"}};
+      return [{range:range(0,0,2,0),newText:formatting}] as T;
+    };
+    try{
+      const edits=await prepareWorkspaceCleanup(transport,root,[language],[first],anchor,()=>true);
+      expect(attempts).toBe(2);
+      expect(calls).toEqual(["open:"+first,"close:"+first]);
+      expect(files.get(first)).toBe(original);
+      await applyRenamePlan(edits,()=>true);
+      expect(files.get(first)).toBe(formatting);
+    }finally{anchor.destroy();}
+  });
+  it("keeps temporary documents alive until every in-flight request drains after an error",async()=>{
+    const {transport,files,snapshots,calls}=host(),anchor=new EditorView();
+    const paths=Array.from({length:8},(_,i)=>root+`/file${i}.ys`);
+    for(const path of paths)files.set(path,original);
+    let started=0;
+    const finish:{resolve:()=>void;reject:(reason:Error)=>void}[]=[];
+    transport.start=vi.fn(async()=>({documentFormattingProvider:true}));
+    transport.request=async<T>()=>{
+      started++;
+      await new Promise<void>((resolve,reject)=>finish.push({resolve,reject}));
+      expect(snapshots.size).toBe(paths.length);
+      return [] as T;
+    };
+    try{
+      const pending=prepareWorkspaceCleanup(transport,root,[language],paths,anchor,()=>true);
+      const rejection=expect(pending).rejects.toThrow("request handler failure");
+      await vi.waitFor(()=>expect(started).toBe(4));
+      finish.shift()!.reject(Error("request handler failure"));
+      await new Promise(resolve=>setTimeout(resolve,0));
+      expect(calls.filter(call=>call.startsWith("close:"))).toHaveLength(0);
+      expect(snapshots.size).toBe(paths.length);
+      while(finish.length)finish.pop()!.resolve();
+      await rejection;
+      expect(started).toBe(4);
+      expect(snapshots.size).toBe(0);
+      expect(calls.filter(call=>call.startsWith("close:"))).toHaveLength(paths.length);
+      expect(paths.every(path=>files.get(path)===original)).toBe(true);
+    }finally{while(finish.length)finish.pop()!.resolve();anchor.destroy();}
   });
   it("reads unsaved live buffer and applies to buffer without saving it; refuses stale closed file atomically",async()=>{
     const {transport,files,snapshots}=host(),anchor=new EditorView();

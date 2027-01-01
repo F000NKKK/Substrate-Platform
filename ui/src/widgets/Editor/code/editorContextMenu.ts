@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { IconAlphabetical,IconArrowDown,IconArrowLeft,IconArrowRight,IconArrowUp,IconClipboard,IconCode,IconComment,IconCut,IconFiles,IconFormat,IconHierarchy,IconInfo,IconLightbulb,IconLink,IconLocate,IconPuzzle,IconRenameSymbol,IconRedo,IconReplace,IconSearch,IconTrash,IconUndo } from "../../../infra/icons";
+import { IconAlphabetical,IconArrowRight,IconClipboard,IconCode,IconComment,IconCut,IconFiles,IconFormat,IconHierarchy,IconInfo,IconLightbulb,IconLink,IconLocate,IconPuzzle,IconRenameSymbol,IconRedo,IconReplace,IconSearch,IconTrash,IconUndo } from "../../../infra/icons";
 import { startCompletion } from "@codemirror/autocomplete";
 import { forEachDiagnostic } from "@codemirror/lint";
 import { runScopeHandlers, type EditorView } from "@codemirror/view";
@@ -39,14 +39,10 @@ export function editorContextMenuItems(view:EditorView,pos:number,hostItems:Cont
     {label:t("Go To Definition"),icon:createElement(IconArrowRight,{size:15}),shortcut:"F12",disabled:!canGoToDefinition(view,pos),onSelect:action(()=>{goToDefinition(view,pos);})},
     {label:t("Go To Type Definition"),icon:createElement(IconLocate,{size:15}),disabled:!canGoToTypeDefinition(view),onSelect:action(()=>{goToTypeDefinition(view,pos);})},
     {label:t("Go To Implementation"),icon:createElement(IconPuzzle,{size:15}),shortcut:"Ctrl+F12",disabled:!canGoToImplementation(view),onSelect:action(()=>{goToImplementation(view,pos);})},
-    {label:t("Call Hierarchy"),icon:createElement(IconHierarchy,{size:15}),disabled:!canShowHierarchy(view,"callers")&&!canShowHierarchy(view,"callees"),submenu:[
-      {label:t("Incoming Calls"),icon:createElement(IconArrowLeft,{size:15}),disabled:!canShowHierarchy(view,"callers"),onSelect:action(()=>{showHierarchy(view,"callers",pos);})},
-      {label:t("Outgoing Calls"),icon:createElement(IconArrowRight,{size:15}),disabled:!canShowHierarchy(view,"callees"),onSelect:action(()=>{showHierarchy(view,"callees",pos);})},
-    ]},
-    {label:t("Type Hierarchy"),icon:createElement(IconHierarchy,{size:15}),disabled:!canShowHierarchy(view,"supertypes")&&!canShowHierarchy(view,"subtypes"),submenu:[
-      {label:t("Supertypes"),icon:createElement(IconArrowUp,{size:15}),disabled:!canShowHierarchy(view,"supertypes"),onSelect:action(()=>{showHierarchy(view,"supertypes",pos);})},
-      {label:t("Subtypes"),icon:createElement(IconArrowDown,{size:15}),disabled:!canShowHierarchy(view,"subtypes"),onSelect:action(()=>{showHierarchy(view,"subtypes",pos);})},
-    ]},
+    {label:t("Call Hierarchy"),icon:createElement(IconHierarchy,{size:15}),shortcut:"Ctrl+K Ctrl+T",
+      disabled:!canShowHierarchy(view,"callers"),onSelect:action(()=>{showHierarchy(view,"callers",pos);})},
+    {label:t("Type Hierarchy"),icon:createElement(IconHierarchy,{size:15}),
+      disabled:!canShowHierarchy(view,"subtypes"),onSelect:action(()=>{showHierarchy(view,"subtypes",pos);})},
     {label:t("Find All References"),icon:createElement(IconLink,{size:15}),shortcut:"Shift+F12",disabled:!canFindReferences(view),onSelect:action(()=>{findReferences(view,pos);})},
     {label:t("Rename Symbol"),icon:createElement(IconRenameSymbol,{size:15}),shortcut:"F2",disabled:!canRenameSymbol(view),onSelect:action(()=>{renameSymbol(view,pos);})},
     {label:t("Complete Word"),icon:createElement(IconCode,{size:15}),shortcut:"Ctrl+Space",separatorBefore:true,disabled:!canComplete(view),onSelect:action(()=>{startCompletion(view);})},

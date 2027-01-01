@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { errorText } from "../infra/i18n";
 import { t } from "../infra/i18n/i18n";
-import type { HierarchyDirection, HierarchyNode } from "./hierarchy";
+import { hierarchyDirections, type HierarchyDirection, type HierarchyNode } from "./hierarchy";
 
 export const HIERARCHY_PANEL = "hierarchy";
 export interface DockHierarchyRequest {
   readonly direction: HierarchyDirection;
   current(): boolean;
   prepare(current: () => boolean): Promise<HierarchyNode[] | undefined>;
-  expand(node: HierarchyNode, current: () => boolean): Promise<HierarchyNode[] | undefined>;
+  expand(node: HierarchyNode, current: () => boolean, direction: HierarchyDirection): Promise<HierarchyNode[] | undefined>;
   subscribeRefresh?(notify: () => void): () => void;
   refresh?(): DockHierarchyRequest | undefined;
 }
@@ -20,6 +20,8 @@ export interface HierarchyBranch {
 interface DockHierarchyState {
   readonly id: number;
   readonly request: DockHierarchyRequest | null;
+  readonly direction: HierarchyDirection | null;
+  readonly relationRevision: number;
   readonly roots: readonly HierarchyNode[];
   readonly pending: boolean;
   readonly error?: string;
@@ -27,7 +29,7 @@ interface DockHierarchyState {
   readonly expanded: Set<string>;
 }
 function empty(id = 0): DockHierarchyState {
-  return { id, request: null, roots: [], pending: false, branches: new Map(), expanded: new Set() };
+  return { id, request: null, direction: null, relationRevision: 0, roots: [], pending: false, branches: new Map(), expanded: new Set() };
 }
 let state = empty(), sequence = 0, hosts = 0;
 const listeners = new Set<() => void>();
@@ -66,17 +68,22 @@ function restoredRoots(old: readonly HierarchyNode[], expanded: ReadonlySet<stri
     return wanted.has(key) && keys.get(key) === 1 && newKeys.get(key) === 1 && !root.cycle;
   }).map(root => root.id));
 }
+function initialExpansion(roots: readonly HierarchyNode[]): Set<string> {
+  const root = roots.length === 1 ? roots[0] : undefined;
+  return new Set(root && !root.cycle ? [root.id] : []);
+}
 function prepare(id: number, request: DockHierarchyRequest, preserve: boolean) {
   const same = () => state.id === id && state.request === request;
   const current = () => same() && request.current();
-  const { roots, expanded, branches } = state;
-  set({ ...empty(id), request, pending: true, ...(preserve ? { roots, expanded, branches } : {}) });
+  const { roots, expanded, branches, direction } = state;
+  set({ ...empty(id), request, direction: preserve ? direction : request.direction, pending: true,
+    ...(preserve ? { roots, expanded, branches } : {}) });
   void (async () => {
     try {
       const fresh = await request.prepare(current);
       if (!same()) return;
       if (!current() || !fresh) throw new Error(t("Source changed; reopen the hierarchy."));
-      const restored = preserve ? restoredRoots(roots, expanded, fresh) : new Set<string>();
+      const restored = preserve ? restoredRoots(roots, expanded, fresh) : initialExpansion(fresh);
       set({ ...state, roots: fresh, expanded: restored, branches: new Map(), pending: false });
       for (const rootId of restored) void expandNode(rootId);
     } catch (error) {
@@ -125,14 +132,14 @@ function setBranch(nodeId: string, value: HierarchyBranch) {
   set({ ...state, branches });
 }
 async function expandNode(nodeId: string) {
-  const { id, request } = state, node = nodeWithId(nodeId), branch = state.branches.get(nodeId);
-  if (!request || !node || node.cycle || branch?.pending || branch?.children !== undefined) return;
-  const same = () => state.id === id && state.request === request;
+  const { id, request, direction, relationRevision } = state, node = nodeWithId(nodeId), branch = state.branches.get(nodeId);
+  if (!request || !direction || !node || node.cycle || branch?.pending || branch?.children !== undefined) return;
+  const same = () => state.id === id && state.request === request && state.relationRevision === relationRevision;
   const current = () => same() && request.current();
   if (!current()) return;
   setBranch(nodeId, { pending: true });
   try {
-    const children = await request.expand(node, current);
+    const children = await request.expand(node, current, direction);
     if (!same()) return;
     if (!current() || !children) throw new Error(t("Source changed; reopen the hierarchy."));
     setBranch(nodeId, { pending: false, children });
@@ -145,4 +152,15 @@ export function setHierarchyExpanded(ids: Set<string>) {
   const added = [...ids].filter(id => !state.expanded.has(id));
   set({ ...state, expanded: new Set(ids) });
   for (const id of added) void expandNode(id);
+}
+
+/** Navigate the opposite relation from the same semantic root. Stale
+ * responses from the previous direction cannot attach to the new tree. */
+export function setHierarchyDirection(direction: HierarchyDirection) {
+  const request = state.request;
+  if (!request || !state.direction || state.pending || !request.current()
+      || state.direction === direction || !hierarchyDirections(state.direction).includes(direction)) return;
+  const expanded = initialExpansion(state.roots);
+  set({ ...state, direction, relationRevision: state.relationRevision + 1, branches: new Map(), expanded });
+  for (const rootId of expanded) void expandNode(rootId);
 }

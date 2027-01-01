@@ -1,7 +1,8 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { indentUnit } from "@codemirror/language";
-import { t } from "../infra/i18n";
+import { isBackendMessage,t } from "../infra/i18n";
+import { messages } from "../infra/host/host.generated";
 import { resolveEditorTheme } from "../widgets/Editor/code/editorThemes";
 import { languageForPath } from "../widgets/Editor/code/languageEditors";
 import type { EditorColorScheme } from "../infra/theme";
@@ -16,6 +17,7 @@ import { openDockRename, previewDockRename } from "./renameDockStore";
 import { refinedSourceChanges } from "./sourceEdits";
 import { semanticLegend,lspSemanticRanges } from "./semanticTokens";
 import { uriFromPath } from "./uri";
+import { parallelMap } from "./parallel";
 
 const organizeImports = "source.organizeImports";
 interface Capabilities {
@@ -41,23 +43,38 @@ function combine(buffer:RenameBuffer,imports:readonly RenameDocumentEdit[],forma
   return [...semantic,...fineEdits(buffer,format).filter(edit=>!semantic.some(other=>conflict(edit,other)))].sort((a,b)=>a.from-b.from||a.to-b.to);
 }
 
-async function documentCleanup(session:LspSession, uri:string,buffer:RenameBuffer,caps:Capabilities):Promise<RenameDocumentEdit|undefined>{
+/** A server can be indexing while it already accepts document requests.
+ * Retry only its exact ContentModified rejection, against the same guarded
+ * protocol snapshot. A panic or other backend failure remains an error. */
+async function cleanupRequest<T>(session:LspSession,current:()=>boolean,method:string,params:unknown):Promise<T>{
+  for(let attempt=0;;attempt++){
+    if(!current())throw new Error(t("Source changed; repeat the rename."));
+    try{return await session.request<T>(method,params);}
+    catch(error){
+      if(attempt===5||!isBackendMessage(error)||error.text!==messages.lsp.error||error.args?.error?.toLowerCase()!=="content modified")throw error;
+      await new Promise(resolve=>setTimeout(resolve,50*2**attempt));
+    }
+  }
+}
+
+async function documentCleanup(session:LspSession, uri:string,buffer:RenameBuffer,caps:Capabilities,current:()=>boolean):Promise<RenameDocumentEdit|undefined>{
+  const request=<T>(method:string,params:unknown)=>cleanupRequest<T>(session,current,method,params);
   const checked=(response:unknown)=>renameWorkspaceEdit(response,new Map([[uri,buffer]]))??[];
   const provider=caps.codeActionProvider;
   let imports:readonly RenameDocumentEdit[]=[];
   if(typeof provider==="object"&&provider.codeActionKinds?.includes(organizeImports)){
-    const candidates=codeActionCandidates(await session.request("textDocument/codeAction",{
+    const candidates=codeActionCandidates(await request("textDocument/codeAction",{
       textDocument:{uri},range:{start:{line:0,character:0},end:toPosition(buffer.doc,buffer.doc.length)},
       context:{diagnostics:[],only:[organizeImports],triggerKind:1},
     }),provider.resolveProvider===true).filter(action=>action.kind===organizeImports);
     // Do not guess which of multiple alternative actions to apply.
     const action=candidates.length===1?candidates[0]:candidates.filter(candidate=>candidate.isPreferred).length===1?candidates.find(candidate=>candidate.isPreferred):undefined;
-    if(action)imports=checked(await resolvedActionEdit(action,action=>session.request("codeAction/resolve",action)));
+    if(action)imports=checked(await resolvedActionEdit(action,action=>request("codeAction/resolve",action)));
   }
   let format:readonly RenameDocumentEdit[]=[];
   if(caps.documentFormattingProvider){
     const state=buffer.view.state;
-    const edits=await session.request<unknown[]|null>("textDocument/formatting",{
+    const edits=await request<unknown[]|null>("textDocument/formatting",{
       textDocument:{uri},options:{tabSize:state.tabSize,insertSpaces:!state.facet(indentUnit).includes("\t")},
     });
     if(edits)format=checked({changes:{[uri]:edits}});
@@ -81,7 +98,6 @@ export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages
     const entries=groups.get(language.id)??[];
     entries.push(path);groups.set(language.id,entries);
   }
-  const edits:RenameDocumentEdit[]=[];
   const stale=()=>new Error(t("Source changed; repeat the rename."));
   const checks:(()=>boolean)[]=[];
   let prepared=false;
@@ -101,41 +117,45 @@ export async function prepareWorkspaceCleanup(host:LspHost,root:string,languages
   }));
   const available=sessions.filter(session=>session!==null);
   if(groups.size&&!available.length)throw new Error(t("No language server supports formatting."));
-  for(const {session,files,capabilities} of available){
+  // Every language owns a separate session. Keep a small number of jobs
+  // in flight rather than doing the whole solution one RPC at a time.
+  const edits=await parallelMap(available,3,async({session,files,capabilities})=>{
     if(!valid())throw stale();
-    const buffers=new Map<string,RenameBuffer>(),temporary:{path:string;text:string}[]=[];
-    for(const path of files){
+    const snapshots=await parallelMap(files,8,async path=>{
+      if(!valid())throw stale();
       const view=getEditorView(path);
       if(view){
-        if(view.state.readOnly)continue;
+        if(view.state.readOnly)return null;
         const version=session.documentVersion(path);
         if(version===undefined)throw stale();
-        buffers.set(uriFromPath(path),{view,doc:view.state.doc,version});
-      }else{
-        const text=await workspace.read(path);
-        temporary.push({path,text});
-        buffers.set(uriFromPath(path),diskRenameBuffer(anchorForPath?.(path)??anchor,path,text,workspace,1));
+        return {uri:uriFromPath(path),buffer:{view,doc:view.state.doc,version}};
       }
-    }
-    await session.withTemporaryDocuments(temporary,async()=>{
-      for(const [uri,buffer] of buffers){
+      const text=await workspace.read(path);
+      if(!valid())throw stale();
+      return {uri:uriFromPath(path),buffer:diskRenameBuffer(anchorForPath?.(path)??anchor,path,text,workspace,1),temporary:{path,text}};
+    });
+    const buffers=snapshots.filter(snapshot=>snapshot!==null);
+    const temporary=buffers.flatMap(snapshot=>snapshot.temporary?[snapshot.temporary]:[]);
+    if(!valid())throw stale();
+    return session.withTemporaryDocuments(temporary,async()=>{
+      const legend=semanticLegend(capabilities);
+      return parallelMap(buffers,4,async({uri,buffer})=>{
         if(!valid())throw stale();
-        let edit=await documentCleanup(session,uri,buffer,capabilities);
+        let edit=await documentCleanup(session,uri,buffer,capabilities,valid);
         // Only changed closed files need semantic roles for the dock. The
         // existing session analyzes the exact temporary snapshot, once.
-        const legend=semanticLegend(capabilities);
         if(edit?.disk&&legend&&anchorForPath){
           const tokens=await session.request<{data:number[]}|null>("textDocument/semanticTokens/full",{textDocument:{uri}}).catch(()=>null);
           if(tokens&&Array.isArray(tokens.data))edit={...edit,disk:{...edit.disk,semantic:lspSemanticRanges(edit.doc,legend,tokens.data)}};
         }
-        if(edit)edits.push(edit);
-      }
+        return edit;
+      });
     },valid);
-  }
+  });
   if(!valid())throw stale();
   prepared=true;
   retainGuard?.(valid);
-  return edits;
+  return edits.flat().filter(edit=>edit!==undefined);
 }
 
 /** Existing dock preview and transactional apply, even when no editor is open. */

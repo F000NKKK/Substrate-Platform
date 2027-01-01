@@ -8,6 +8,7 @@ import { reportError } from "../output/reportError";
 import { toDiagnostics, type LspDiagnostic } from "./convert";
 import type { ClientAction, LspHost } from "./lspHost";
 import { pathFromUri, uriFromPath } from "./uri";
+import { parallelMap } from "./parallel";
 
 /** The Error List's set for a server's diagnostics of one file. */
 function diagnosticsKey(host: LspHost, root: string, language: string, path: string): string {
@@ -105,7 +106,11 @@ export class LspSession {
   /** Serialize a path across editor lifetimes as well as within a single view. */
   private documentOperation(path:string, action:()=>Promise<void>):Promise<void> {
     const key=canonicalPath(path), previous=this.documentJobs.get(key)??Promise.resolve();
-    const next=previous.catch(()=>{}).then(action);
+    // Capture the active overlay reservation at admission, not when this
+    // path's previous operation eventually completes. Otherwise an overlay
+    // awaiting the older path operation can deadlock with that operation.
+    const overlay=this.temporaryDocuments;
+    const next=previous.catch(()=>{}).then(()=>overlay).then(action);
     this.documentJobs.set(key,next);
     void next.finally(()=>{if(this.documentJobs.get(key)===next)this.documentJobs.delete(key);}).catch(()=>{});
     return next;
@@ -114,7 +119,6 @@ export class LspSession {
   async didOpen(path: string, version: number, text: string): Promise<void> {
     return this.documentOperation(path,async()=>{
       await this.start();
-      while(this.temporaryDocuments) await this.temporaryDocuments;
       if (this.closing) throw new Error("Language server session closed");
       const key = canonicalPath(path), previous=this.documentVersions.get(key);
       if (previous!==undefined && previous>=version) return;
@@ -129,7 +133,6 @@ export class LspSession {
 
   async didChange(path: string, version: number, text: string): Promise<void> {
     return this.documentOperation(path,async()=>{
-      while(this.temporaryDocuments) await this.temporaryDocuments;
       if (this.closing) return;
       const key = canonicalPath(path), current=this.documentVersions.get(key);
       if(current===undefined || current>=version) return;
@@ -141,7 +144,6 @@ export class LspSession {
 
   async didSave(path: string): Promise<void> {
     return this.documentOperation(path,async()=>{
-      while(this.temporaryDocuments) await this.temporaryDocuments;
       if(this.closing || !this.documentVersions.has(canonicalPath(path)))return;
       await this.observe(this.host.didSave(this.root, this.language, path));
     });
@@ -149,7 +151,6 @@ export class LspSession {
 
   async didClose(path: string, expectedVersion?: number): Promise<void> {
     return this.documentOperation(path,async()=>{
-      while(this.temporaryDocuments) await this.temporaryDocuments;
       const key=canonicalPath(path), current=this.documentVersions.get(key);
       if(current===undefined || expectedVersion!==undefined && current!==expectedVersion)return;
       this.documentVersions.delete(key);
@@ -163,25 +164,50 @@ export class LspSession {
    * used in the preview. Ordinary editor open/change/close operations wait
    * until the temporary overlays have been closed. */
   async withTemporaryDocuments<T>(files:readonly {path:string;text:string}[], operation:()=>Promise<T>, current:()=>boolean):Promise<T>{
-    await this.start();
-    while(this.temporaryDocuments) await this.temporaryDocuments;
-    if(this.closing||!current())throw new Error("Source changed; repeat the rename.");
+    // Reserve the entire session before the first await. Operations already
+    // admitted (especially a deferred didClose) must finish before didOpen
+    // of an overlay; newly admitted operations wait for our reservation.
+    const previous=this.temporaryDocuments;
+    const earlier=[...this.documentJobs.values()];
     let release!:()=>void;
-    this.temporaryDocuments=new Promise<void>(resolve=>{release=resolve;});
+    const reservation=new Promise<void>(resolve=>{release=resolve;});
+    this.temporaryDocuments=reservation;
     const opened:string[]=[];
+    let completed=false;
+    const stale=()=>new Error(t("Source changed; repeat the rename."));
     try{
+      await previous;
+      const earlierResults=await Promise.allSettled(earlier);
+      const failedJob=earlierResults.find(result=>result.status==="rejected");
+      if(failedJob?.status==="rejected")throw failedJob.reason;
+      await this.start();
+      if(this.closing||!current())throw stale();
+      const seen=new Set<string>();
       for(const file of files){
-        if(!current())throw new Error("Source changed; repeat the rename.");
-        await this.host.didOpen(this.root,this.language,file.path,1,file.text);
-        opened.push(file.path);
+        const key=canonicalPath(file.path);
+        if(seen.has(key)||this.documentVersions.has(key))throw stale();
+        seen.add(key);
       }
-      return await operation();
+      await parallelMap(files,4,async file=>{
+        if(this.closing||!current())throw stale();
+        await this.observe(this.host.didOpen(this.root,this.language,file.path,1,file.text));
+        opened.push(file.path);
+      });
+      if(this.closing||!current())throw stale();
+      const result=await operation();
+      if(this.closing||!current())throw stale();
+      completed=true;
+      return result;
     }finally{
       try{
-        const results=await Promise.allSettled(opened.reverse().map(path=>this.host.didClose(this.root,this.language,path)));
+        // Do not close a document while its open (or the caller's queries)
+        // are in flight. Preserve the original operation error on failure.
+        // A stopped session has lost ownership of every protocol document.
+        // Never send its late closes into a replacement server generation.
+        const results=this.closing?[]:await Promise.allSettled(opened.reverse().map(path=>this.host.didClose(this.root,this.language,path)));
         const failed=results.find(result=>result.status==="rejected");
-        if(failed?.status==="rejected")throw failed.reason;
-      }finally{this.temporaryDocuments=undefined;release();}
+        if(completed&&failed?.status==="rejected")throw failed.reason;
+      }finally{if(this.temporaryDocuments===reservation)this.temporaryDocuments=undefined;release();}
     }
   }
 

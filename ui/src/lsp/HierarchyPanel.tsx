@@ -10,8 +10,8 @@ import { Spacer } from "../widgets/Layout/Layout";
 import { reportError } from "../output/reportError";
 import { exactPositionOffset } from "./convert";
 import { documentSymbolIcon } from "./documentSymbols";
-import { hierarchyLocation, hierarchySiteLocation, type HierarchyDirection, type HierarchyNode, type HierarchySite } from "./hierarchy";
-import { HIERARCHY_PANEL, clearDockHierarchy, getDockHierarchy, registerHierarchyDock, setHierarchyExpanded, useDockHierarchy, type HierarchyBranch } from "./hierarchyDockStore";
+import { hierarchyDirections, hierarchyLocation, hierarchySiteLocation, type HierarchyDirection, type HierarchyNode, type HierarchySite } from "./hierarchy";
+import { HIERARCHY_PANEL, clearDockHierarchy, getDockHierarchy, registerHierarchyDock, setHierarchyExpanded, setHierarchyDirection, useDockHierarchy, type HierarchyBranch } from "./hierarchyDockStore";
 import "./hierarchyPanel.css";
 
 type Row = { node: HierarchyNode } | { site: HierarchySite };
@@ -74,7 +74,7 @@ export function HierarchyPanel() {
   const request = hierarchy.request, stale = !!request && !request.current();
   const nodes = useMemo(() => treeNodes(hierarchy.roots, hierarchy.branches, t), [hierarchy.roots, hierarchy.branches, t]);
   const activate = (row: Row) => {
-    if (hierarchy.pending || !request?.current() || getDockHierarchy().id !== hierarchy.id || getDockHierarchy().request !== request) return;
+    if (hierarchy.pending || !request?.current() || getDockHierarchy().id !== hierarchy.id || getDockHierarchy().request !== request || getDockHierarchy().relationRevision !== hierarchy.relationRevision) return;
     const location = "node" in row ? hierarchyLocation(row.node) : hierarchySiteLocation(row.site);
     const range = "node" in row ? row.node.item.selectionRange : row.site.range;
     const editor = getEditorView(location.path);
@@ -91,8 +91,12 @@ export function HierarchyPanel() {
     : hierarchy.error || (stale ? t("Source changed; reopen the hierarchy.") : !nodes.length ? t("No hierarchy items.") : undefined);
   return <section className="sp-hierarchy-panel" aria-busy={hierarchy.pending}>
     <Toolbar>
-      <ToolbarLabel>{request ? directionLabel(request.direction, t) : t("Hierarchy")}</ToolbarLabel>
+      <ToolbarLabel>{request && hierarchy.direction ? directionLabel(hierarchy.direction, t) : t("Hierarchy")}</ToolbarLabel>
       <Spacer />
+      {hierarchy.direction && hierarchyDirections(hierarchy.direction).map(direction => <ToolbarButton key={direction}
+        icon={{ callers: "arrowLeft", callees: "arrowRight", supertypes: "arrowUp", subtypes: "arrowDown" }[direction]}
+        label={directionLabel(direction, t)} active={hierarchy.direction === direction}
+        disabled={hierarchy.pending || stale} onClick={() => setHierarchyDirection(direction)} />)}
       {hierarchy.pending && nodes.length > 0 && <ToolbarLabel>{t("Loading…")}</ToolbarLabel>}
       <ToolbarButton icon="trash" label="Clear All" disabled={!request} onClick={clearDockHierarchy} />
     </Toolbar>

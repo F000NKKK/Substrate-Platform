@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDockHierarchy, getDockHierarchy, openDockHierarchy, registerHierarchyDock, setHierarchyExpanded, type DockHierarchyRequest } from "./hierarchyDockStore";
+import { clearDockHierarchy, getDockHierarchy, openDockHierarchy, registerHierarchyDock, setHierarchyExpanded, setHierarchyDirection, type DockHierarchyRequest } from "./hierarchyDockStore";
 import { prepareHierarchy, type HierarchyNode } from "./hierarchy";
 
 const current = () => true;
@@ -92,9 +92,25 @@ describe("hierarchy dock lifecycle", () => {
       expect(getDockHierarchy().id).toBe(id);
       expect(getDockHierarchy().roots).toEqual([fresh]);
       expect(getDockHierarchy().expanded.has(fresh.id)).toBe(true);
-      expect(newExpand).toHaveBeenCalledWith(fresh, expect.any(Function));
+      expect(newExpand).toHaveBeenCalledWith(fresh, expect.any(Function), "callers");
       clearDockHierarchy(); expect(detach).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); }
+  });
+  it("automatically loads one root, switches directions without repreparing, and drops late results", async () => {
+    const first = await root("first"), incoming = await root("incoming"), outgoing = await root("outgoing");
+    const late = deferred<HierarchyNode[]>(), prepare = vi.fn(async () => [first]);
+    const expand = vi.fn((_node, _current, direction) => direction === "callers" ? late.promise : Promise.resolve([outgoing]));
+    openDockHierarchy(request([first], {prepare, expand}));
+    await vi.waitFor(() => expect(expand).toHaveBeenCalledTimes(1));
+    expect(getDockHierarchy().expanded.has(first.id)).toBe(true);
+    setHierarchyDirection("subtypes"); // incompatible with call items
+    expect(getDockHierarchy().direction).toBe("callers");
+    setHierarchyDirection("callees");
+    await vi.waitFor(() => expect(getDockHierarchy().branches.get(first.id)?.children).toEqual([outgoing]));
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(expand).toHaveBeenCalledWith(first, expect.any(Function), "callees");
+    late.resolve([incoming]); await late.promise; await Promise.resolve();
+    expect(getDockHierarchy().branches.get(first.id)?.children).toEqual([outgoing]);
   });
   it("never publishes stale refresh replies and does not reopen a cleared pane", async () => {
     vi.useFakeTimers();

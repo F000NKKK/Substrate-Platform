@@ -1490,6 +1490,82 @@ it("queues an ordinary editor open until a temporary rename snapshot has closed"
   expect(open).toBeGreaterThan(close);
 });
 
+it("drains a previously admitted editor close before opening a temporary protocol document",async()=>{
+  const {host}=fakeHost();
+  const session=lspSession(host,"/overlay-close","rust"),path="/overlay-close/file.rs";
+  const server=new Map<string,string>();
+  const events:string[]=[];
+  let finishClose!:()=>void,started=false;
+  host.didOpen=async(_root,_language,file,_version,text)=>{events.push("open:"+text);server.set(file,text);};
+  host.didClose=async(_root,_language,file)=>{
+    if(!started){started=true;await new Promise<void>(resolve=>{finishClose=resolve;});}
+    events.push("close");server.delete(file);
+  };
+  await session.didOpen(path,1,"editor");
+  const close=session.didClose(path,1);
+  await vi.waitFor(()=>expect(started).toBe(true));
+  const overlay=session.withTemporaryDocuments([{path,text:"snapshot"}],async()=>{
+    events.push("format:"+server.get(path));
+    expect(server.get(path)).toBe("snapshot");
+  },()=>true);
+  await settle();
+  const before=events.slice();
+  finishClose();
+  await Promise.all([close,overlay]);
+  expect(before).toEqual(["open:editor"]);
+  expect(events).toEqual(["open:editor","close","open:snapshot","format:snapshot","close"]);
+});
+
+it("does not replace or close a protocol document still owned by an editor",async()=>{
+  const {host,calls}=fakeHost();
+  const session=lspSession(host,"/overlay-owned","rust"),path="/overlay-owned/file.rs";
+  await session.didOpen(path,1,"editor");
+  const work=vi.fn(async()=>{});
+  await expect(session.withTemporaryDocuments([{path,text:"disk"}],work,()=>true)).rejects.toThrow("Source changed");
+  expect(work).not.toHaveBeenCalled();
+  expect(calls.filter(call=>call.startsWith("didOpen"))).toHaveLength(1);
+  expect(calls.filter(call=>call.startsWith("didClose"))).toHaveLength(0);
+  expect(session.documentVersion(path)).toBe(1);
+  // The rejected transaction must not strand later edits behind its gate.
+  await session.didChange(path,2,"new text");
+  expect(session.documentVersion(path)).toBe(2);
+});
+
+it("preserves admission order between an overlay, live editor, and another overlay",async()=>{
+  const {host,calls}=fakeHost();
+  const root="/overlay-order",session=lspSession(host,root,"rust");
+  let finish!:()=>void;
+  const first=session.withTemporaryDocuments([{path:root+"/first.rs",text:"first"}],()=>new Promise<void>(resolve=>{finish=resolve;}),()=>true);
+  await vi.waitFor(()=>expect(finish).toBeTypeOf("function"));
+  const live=session.didOpen(root+"/live.rs",2,"live");
+  const second=session.withTemporaryDocuments([{path:root+"/second.rs",text:"second"}],async()=>{},()=>true);
+  const later=session.didOpen(root+"/later.rs",2,"later");
+  finish();
+  await Promise.all([first,live,second,later]);
+  expect(calls.filter(call=>call.startsWith("didOpen")||call.startsWith("didClose"))).toEqual([
+    `didOpen ${root} rust ${root}/first.rs 1 first`, `didClose ${root} rust ${root}/first.rs`,
+    `didOpen ${root} rust ${root}/live.rs 2 live`,
+    `didOpen ${root} rust ${root}/second.rs 1 second`, `didClose ${root} rust ${root}/second.rs`,
+    `didOpen ${root} rust ${root}/later.rs 2 later`,
+  ]);
+});
+
+it("does not close a replacement session's editor when an old overlay completes late",async()=>{
+  const {host,calls}=fakeHost();
+  const root="/overlay-restart",path=root+"/file.rs",session=lspSession(host,root,"rust");
+  let finish!:()=>void;
+  const overlay=session.withTemporaryDocuments([{path,text:"snapshot"}],()=>new Promise<void>(resolve=>{finish=resolve;}),()=>true);
+  const rejected=expect(overlay).rejects.toThrow("Source changed");
+  await vi.waitFor(()=>expect(finish).toBeTypeOf("function"));
+  await session.stop();
+  const replacement=lspSession(host,root,"rust");
+  await replacement.didOpen(path,1,"new editor");
+  finish();
+  await rejected;
+  expect(calls.filter(call=>call.startsWith("didClose"))).toHaveLength(0);
+  expect(replacement.documentVersion(path)).toBe(1);
+});
+
 describe("workspace file operations",()=>{
   it("prepares edits only from matching sessions and notifies only after committing the move",async()=>{
     const root="/refactor-test", path=root+"/lib.rs";

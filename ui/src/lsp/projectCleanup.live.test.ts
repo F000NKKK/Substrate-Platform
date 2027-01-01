@@ -13,6 +13,7 @@ import { prepareWorkspaceCleanup } from "./projectCleanup";
 import { lspSession,stopLspSessions } from "./lspSession";
 import { uriFromPath } from "./uri";
 import type { LanguageInfo,LspHost } from "./lspHost";
+import { messages } from "../infra/host/host.generated";
 
 /** Match the native host's bounded shutdown rather than deleting files during exit. */
 async function within<T>(operation:Promise<T>,limit:number):Promise<T>{
@@ -25,14 +26,14 @@ async function within<T>(operation:Promise<T>,limit:number):Promise<T>{
 function stdio(executable:string,root:string,language:LanguageInfo,args:string[]=[]){
   let process:ChildProcessWithoutNullStreams|undefined,bytes=Buffer.alloc(0),sequence=0;
   let closed:Promise<void>|undefined,stopping:Promise<void>|undefined;
-  const requests=new Map<number,{resolve:(value:unknown)=>void;reject:(reason:unknown)=>void}>();
+  const requests=new Map<number,{method:string;resolve:(value:unknown)=>void;reject:(reason:unknown)=>void}>();
   const send=(message:object)=>{
     const payload=Buffer.from(JSON.stringify({jsonrpc:"2.0",...message}));
     process!.stdin.write(Buffer.concat([Buffer.from(`Content-Length: ${payload.length}\r\n\r\n`),payload]));
   };
   const request=<T>(method:string,params:unknown):Promise<T>=>new Promise((resolve,reject)=>{
     const id=++sequence;
-    requests.set(id,{resolve:resolve as (value:unknown)=>void,reject});
+    requests.set(id,{method,resolve:resolve as (value:unknown)=>void,reject});
     send({id,method,params});
   });
   const notify=(method:string,params:unknown)=>send({method,params});
@@ -55,7 +56,7 @@ function stdio(executable:string,root:string,language:LanguageInfo,args:string[]
             send({id:message.id,result:message.method==="workspace/configuration"?message.params.items.map(()=>null):null});
           }else if(message.id!==undefined){
             const pending=requests.get(message.id);requests.delete(message.id);
-            if(message.error)pending?.reject(Error(JSON.stringify(message.error)));else pending?.resolve(message.result);
+            if(message.error)pending?.reject({text:messages.lsp.error,args:{server:language.id,method:pending.method,error:message.error.message}});else pending?.resolve(message.result);
           }
         }
       });
@@ -127,6 +128,44 @@ for(const [id,extension,executable,original] of [
     }finally{await stopLspSessions(root);anchor.destroy();await host.stop(root,language.id);await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
   },60_000);
 }
+
+it.skipIf(!process.env.RUST_ANALYZER)("keeps every real Rust module available throughout project cleanup",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"cleanup-real-project-")),anchor=new EditorView();
+  const language={id:"rust",extensions:["rs"],fileNames:[],hasServer:true};
+  const host=stdio(process.env.RUST_ANALYZER!,root,language);
+  const count=64,original="pub fn value()->i32{42}\n",expected="pub fn value() -> i32 {\n    42\n}\n";
+  const names=Array.from({length:count},(_,index)=>`module${index}`);
+  const paths=names.map(name=>join(root,"src",name+".rs"));
+  try{
+    await mkdir(join(root,"src"));
+    await writeFile(join(root,"Cargo.toml"),'[package]\nname="cleanup-project"\nversion="0.1.0"\nedition="2024"\n');
+    await writeFile(join(root,"src","lib.rs"),names.map(name=>`pub mod ${name};\n`).join(""));
+    await Promise.all(paths.map(path=>writeFile(path,original)));
+    // Use real requests after an editor's earlier close has been admitted,
+    // but deliberately hold that transport write until cleanup is underway.
+    const session=lspSession(host,root,language.id);
+    await session.didOpen(paths[0],1,original);
+    const closeDocument=host.didClose;
+    let release!:()=>void,closing=false;
+    host.didClose=async(...args)=>{
+      if(!closing){closing=true;await new Promise<void>(resolve=>{release=resolve;});}
+      await closeDocument(...args);
+    };
+    const editorClose=session.didClose(paths[0],1);
+    await vi.waitFor(()=>expect(closing).toBe(true));
+    const before=performance.now();
+    const pending=prepareWorkspaceCleanup(host,root,[language],paths,anchor,()=>true);
+    await new Promise(resolve=>setTimeout(resolve,30));
+    release();
+    await editorClose;
+    const edits=await pending;
+    console.info(`real rust-analyzer cleanup: ${count} modules in ${Math.round(performance.now()-before)} ms`);
+    expect(edits.map(edit=>edit.uri)).toEqual(paths.map(uriFromPath));
+    expect(await Promise.all(paths.map(path=>readFile(path,"utf8")))).toEqual(paths.map(()=>original));
+    await applyRenamePlan(edits,()=>true);
+    expect(await Promise.all(paths.map(path=>readFile(path,"utf8")))).toEqual(paths.map(()=>expected));
+  }finally{await stopLspSessions(root);anchor.destroy();await host.stop(root,language.id);await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
+},60_000);
 
 for(const [prefix,suffix,typed,candidate] of [
  ["public i32 Compute() { i32 measurement = 42; return ","; }\n","meas","measurement"],
